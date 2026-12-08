@@ -652,7 +652,7 @@ export class ProtocolStage {
         }
       }
       if (maxBottom > 40) {
-        safeTop = Math.ceil(maxBottom + 8);
+        safeTop = Math.ceil(maxBottom + 6);
       }
 
       const colophon = document.querySelector('.colophon');
@@ -664,7 +664,7 @@ export class ProtocolStage {
       }
     }
 
-    safeTop = clamp(safeTop, 88, Math.min(220, height * 0.36));
+    safeTop = clamp(safeTop, 88, Math.max(88, Math.floor(height * 0.34)));
     safeBottom = clamp(safeBottom, 24, 52);
     return { safeTop, safeBottom };
   }
@@ -1428,7 +1428,6 @@ export class ProtocolStage {
           nodPhase,
           hopHeight,
           flapPhase: this.elapsedSeconds * (voters.active ? 4.4 : 1.5) + idx,
-          voteSlip: voters.active ? (idx % 2 === 0 ? 0 : 1) : null,
           lod: 'compact',
           boilFrame,
           seed: 620 + idx * 17,
@@ -1510,7 +1509,20 @@ export class ProtocolStage {
     if (k.speechTimer > 0 && k.speechText.length > 0) {
       const alpha = clamp(k.speechTimer * 1.8, 0, 1);
       const bubbleScale = isMobile ? 0.76 : 0.96;
-      const bubbleX = clamp(k.x, meadow.x + 62, meadow.x + meadow.w - 62);
+      const maxBubbleOuterW = Math.max(44 * bubbleScale, meadow.w - 20);
+      const maxBubbleTextW = Math.max(24, maxBubbleOuterW / bubbleScale - 24);
+      ctx.save();
+      ctx.font = `700 10.5px ${MONO_FONT}`;
+      const speechText = truncateText(ctx, k.speechText, maxBubbleTextW);
+      const measuredW = Math.max(44, Math.ceil(ctx.measureText(speechText).width + 18));
+      ctx.restore();
+      const halfBubbleW = measuredW * bubbleScale * 0.5 + 3;
+      const minBubbleX = meadow.x + 10 + halfBubbleW;
+      const maxBubbleX = meadow.x + meadow.w - 10 - halfBubbleW;
+      const bubbleX =
+        minBubbleX <= maxBubbleX
+          ? clamp(k.x, minBubbleX, maxBubbleX)
+          : meadow.x + meadow.w * 0.5;
       const minBubbleTop = isMobile
         ? this.layout.producerBand.y + this.layout.producerBand.h + 2
         : meadow.y + 4;
@@ -1521,7 +1533,7 @@ export class ProtocolStage {
         ctx,
         bubbleX,
         bubbleY,
-        k.speechText,
+        speechText,
         theme,
         k.speechAccent ?? theme.ochre,
         {
@@ -2210,16 +2222,20 @@ export class ProtocolStage {
       ctx.font = `700 ${isMobile ? 7.1 : 8.3}px ${MONO_FONT}`;
       ctx.textBaseline = 'top';
 
+      const maxHalfW = Math.max(16, metersW * 0.48);
+      const valText = truncateText(ctx, meter.valueText, maxHalfW);
+      const valColor =
+        !theme.isDark && (meter.tone === 'warning' || meter.tone === 'neutral')
+          ? theme.inkSoft
+          : color;
       ctx.textAlign = 'right';
-      ctx.fillStyle = color;
-      const valText = meter.valueText;
-      const valW = ctx.measureText(valText).width + 4;
+      ctx.fillStyle = valColor;
       ctx.fillText(valText, meterX + metersW, y);
 
       ctx.textAlign = 'left';
       ctx.fillStyle = theme.ink;
       ctx.fillText(
-        truncateText(ctx, meter.label, Math.max(20, metersW - valW)),
+        truncateText(ctx, meter.label, maxHalfW),
         meterX,
         y,
       );
@@ -2372,7 +2388,11 @@ export class ProtocolStage {
     }
 
     const maxCols = isMobile || rect.w < 240 ? 3 : 4;
-    const columns = [...byColumn.keys()].sort((a, b) => a - b).slice(-maxCols);
+    const sortedColumns = [...byColumn.keys()].sort((a, b) => a - b);
+    const columns =
+      sortedColumns.length > maxCols
+        ? [sortedColumns[0]!, ...sortedColumns.slice(-(maxCols - 1))]
+        : sortedColumns;
     if (columns.length === 0) {
       ctx.restore();
       return;
@@ -2426,37 +2446,45 @@ export class ProtocolStage {
     ctx.lineJoin = 'round';
     for (const node of visibleNodes) {
       const childRect = nodeRects.get(node.id);
-      if (childRect === undefined || node.parentId === null) {
+      if (childRect === undefined) {
         continue;
       }
-      const parentRect = nodeRects.get(node.parentId);
-      if (parentRect === undefined) {
-        continue;
-      }
+      const parentIds =
+        node.parentIds !== undefined && node.parentIds.length > 0
+          ? node.parentIds
+          : node.parentId !== null
+            ? [node.parentId]
+            : [];
+      for (const parentId of parentIds) {
+        const parentRect = nodeRects.get(parentId);
+        if (parentRect === undefined) {
+          continue;
+        }
 
-      const x0 = parentRect.x + parentRect.w;
-      const y0 = parentRect.y + parentRect.h * 0.5;
-      const x1 = childRect.x;
-      const y1 = childRect.y + childRect.h * 0.5;
-      const midX = (x0 + x1) * 0.5;
+        const x0 = parentRect.x + parentRect.w;
+        const y0 = parentRect.y + parentRect.h * 0.5;
+        const x1 = childRect.x;
+        const y1 = childRect.y + childRect.h * 0.5;
+        const midX = (x0 + x1) * 0.5;
 
-      ctx.strokeStyle = node.isOrphaned
-        ? hexToRgba(theme.vermilion, 0.45)
-        : node.isHead
-          ? theme.verdigris
-          : hexToRgba(theme.inkSoft, 0.55);
-      ctx.lineWidth = node.isHead ? 2 : 1.2;
-      if (node.isOrphaned) {
-        ctx.setLineDash([3, 3]);
-      } else {
-        ctx.setLineDash([]);
+        ctx.strokeStyle = node.isOrphaned
+          ? hexToRgba(theme.vermilion, 0.45)
+          : node.isHead
+            ? theme.verdigris
+            : hexToRgba(theme.inkSoft, 0.55);
+        ctx.lineWidth = node.isHead ? 2 : 1.2;
+        if (node.isOrphaned) {
+          ctx.setLineDash([3, 3]);
+        } else {
+          ctx.setLineDash([]);
+        }
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(midX, y0);
+        ctx.lineTo(midX, y1);
+        ctx.lineTo(x1, y1);
+        ctx.stroke();
       }
-      ctx.beginPath();
-      ctx.moveTo(x0, y0);
-      ctx.lineTo(midX, y0);
-      ctx.lineTo(midX, y1);
-      ctx.lineTo(x1, y1);
-      ctx.stroke();
     }
     ctx.setLineDash([]);
 
@@ -2721,17 +2749,26 @@ export class ProtocolStage {
       ctx.strokeRect(ex, rect.y, boxW, rect.h);
 
       const useSeal = isStrong && cell.badge.length > 0 && cell.badge.length <= 4;
-      const badgeReserve = useSeal ? (isMobile ? 22 : 28) : cell.badge.length > 0 ? 38 : 6;
+      let badgeReserve = 6;
+      if (useSeal) {
+        badgeReserve = isMobile ? 22 : 28;
+      } else if (cell.badge.length > 0) {
+        ctx.font = `700 ${isMobile ? 6.8 : 7.6}px ${MONO_FONT}`;
+        badgeReserve = Math.max(38, Math.ceil(ctx.measureText(cell.badge).width) + 14);
+      }
 
       ctx.font = `700 ${isMobile ? 7.4 : 8.5}px ${MONO_FONT}`;
       ctx.fillStyle = theme.ink;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      ctx.fillText(
-        truncateText(ctx, cell.label, Math.max(20, boxW - badgeReserve - 4)),
-        ex + 5,
-        rect.y + 3,
-      );
+      const labelAvailW = boxW - badgeReserve - 8;
+      if (labelAvailW > 12) {
+        ctx.fillText(
+          truncateText(ctx, cell.label, labelAvailW),
+          ex + 5,
+          rect.y + 3,
+        );
+      }
 
       const pipSize = isMobile ? 3.5 : 4.5;
       const pipGap = 2.5;
@@ -2745,13 +2782,14 @@ export class ProtocolStage {
       }
 
       const pipsEndX = ex + 5 + pipCount * (pipSize + pipGap) + 4;
-      if (!isMobile && boxW >= 104 && cell.meta.length > 0) {
+      const metaAvailW = ex + boxW - badgeReserve - pipsEndX;
+      if (!isMobile && boxW >= 104 && cell.meta.length > 0 && metaAvailW >= 18) {
         ctx.font = `600 7.4px ${MONO_FONT}`;
         ctx.fillStyle = theme.inkMuted;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'bottom';
         ctx.fillText(
-          truncateText(ctx, cell.meta, Math.max(18, ex + boxW - badgeReserve - pipsEndX)),
+          truncateText(ctx, cell.meta, metaAvailW),
           pipsEndX,
           rect.y + rect.h - 3,
         );

@@ -1246,15 +1246,17 @@ export function drawWaxSeal(
 
   const fontSize =
     label.length <= 2
-      ? Math.max(10, radius * 0.62)
+      ? Math.max(9.5, radius * 0.58)
       : label.length <= 5
-        ? Math.max(8, radius * 0.38)
-        : Math.max(7.2, radius * 0.28);
+        ? Math.max(7.5, radius * 0.36)
+        : label.length <= 7
+          ? Math.max(6.4, radius * 0.26)
+          : Math.max(5.8, radius * 0.22);
   ctx.font = `700 ${fontSize}px ${MONO_FONT}`;
   ctx.fillStyle = contrastInkFor(fillColor, theme);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(label, 0, 0.5);
+  ctx.fillText(label, 0, 0.5, radius * 1.55);
 
   ctx.restore();
 }

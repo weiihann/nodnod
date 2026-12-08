@@ -1,8 +1,14 @@
+import { BSC_ACCENT } from '../chains/bsc/constants.ts';
 import { createBscEngine } from '../chains/bsc/index.ts';
+import { HYPERLIQUID_ACCENT } from '../chains/hyperliquid/constants.ts';
 import { createHyperliquidEngine } from '../chains/hyperliquid/index.ts';
+import { MONAD_ACCENT } from '../chains/monad/constants.ts';
 import { createMonadEngine } from '../chains/monad/index.ts';
+import { SEI_ACCENT } from '../chains/sei/constants.ts';
 import { createSeiEngine } from '../chains/sei/index.ts';
+import { SOLANA_ACCENT } from '../chains/solana/constants.ts';
 import { createSolanaEngine } from '../chains/solana/index.ts';
+import { TEMPO_ACCENT } from '../chains/tempo/constants.ts';
 import { createTempoEngine } from '../chains/tempo/index.ts';
 import type { ChainAccent, LiveChainId, ProtocolEngine } from './protocol.ts';
 
@@ -53,12 +59,7 @@ export const LIVE_CHAIN_BY_ID: Readonly<Record<LiveChainId, LiveChainEntry>> = {
     cadenceLabel: '300ms round',
     clientRef: 'category-labs/monad-bft@d008766',
     clientUrl: 'https://github.com/category-labs/monad-bft/tree/d008766007e5e8e5560ccad9e1831ad2b8ce369c',
-    accent: {
-      primaryLight: '#8566E6',
-      primaryDark: '#C4A8FF',
-      softLight: '#ECE5FE',
-      softDark: '#2E264F',
-    },
+    accent: MONAD_ACCENT,
     hash: 'monad',
     tagline: 'Pipelined 2-chain HotStuff with No-Endorsement Certificates, RaptorCast, and deferred execution.',
   },
@@ -72,12 +73,7 @@ export const LIVE_CHAIN_BY_ID: Readonly<Record<LiveChainId, LiveChainEntry>> = {
     cadenceLabel: '400ms slot',
     clientRef: 'anza-xyz/agave@b9b952e',
     clientUrl: 'https://github.com/anza-xyz/agave/tree/b9b952e8cff664772328ca22ba00a6b5d4c71316',
-    accent: {
-      primaryLight: '#36B398',
-      primaryDark: '#74DFC4',
-      softLight: '#DCF6EF',
-      softDark: '#1C3F3A',
-    },
+    accent: SOLANA_ACCENT,
     hash: 'solana',
     tagline: 'Votor 80% fast / 60% conservative dual-path finality over Rotor erasure-coded shred relays.',
   },
@@ -91,12 +87,7 @@ export const LIVE_CHAIN_BY_ID: Readonly<Record<LiveChainId, LiveChainEntry>> = {
     cadenceLabel: '450ms block',
     clientRef: 'bnb-chain/bsc@64c544e',
     clientUrl: 'https://github.com/bnb-chain/bsc/tree/64c544ee39151a0cee0130b13ec6a76d2102c711',
-    accent: {
-      primaryLight: '#CFA027',
-      primaryDark: '#F5D678',
-      softLight: '#FCF4D6',
-      softDark: '#423819',
-    },
+    accent: BSC_ACCENT,
     hash: 'bsc',
     tagline: '21-validator PoSA Cabinet with BEP-590 BLS fast finality and 16-block Fermi turns.',
   },
@@ -110,12 +101,7 @@ export const LIVE_CHAIN_BY_ID: Readonly<Record<LiveChainId, LiveChainEntry>> = {
     cadenceLabel: '550ms view',
     clientRef: 'tempoxyz/tempo@8c65c26',
     clientUrl: 'https://github.com/tempoxyz/tempo/tree/8c65c26ff1d81f644c64e25d5dfcb42359ad030b',
-    accent: {
-      primaryLight: '#DE7368',
-      primaryDark: '#F7A69C',
-      softLight: '#FDE8E5',
-      softDark: '#472524',
-    },
+    accent: TEMPO_ACCENT,
     hash: 'tempo',
     tagline: 'Commonware Simplex 3-hop single-slot finality with BLS12-381 VRF leaders and TIP-20 lanes.',
   },
@@ -129,12 +115,7 @@ export const LIVE_CHAIN_BY_ID: Readonly<Record<LiveChainId, LiveChainEntry>> = {
     cadenceLabel: '~54ms round',
     clientRef: 'hl-node (5f658a69) + docs',
     clientUrl: 'https://hyperliquid.gitbook.io/hyperliquid-docs/hypercore/hyperbft',
-    accent: {
-      primaryLight: '#2FA89B',
-      primaryDark: '#7AE6D8',
-      softLight: '#DCF5F1',
-      softDark: '#173A38',
-    },
+    accent: HYPERLIQUID_ACCENT,
     hash: 'hyperliquid',
     tagline: 'Optimistically responsive 2-chain HotStuff powering unified HyperCore CLOB and dual HyperEVM blocks.',
   },
@@ -148,12 +129,7 @@ export const LIVE_CHAIN_BY_ID: Readonly<Record<LiveChainId, LiveChainEntry>> = {
     cadenceLabel: '~250ms cut',
     clientRef: 'sei-protocol/sei-chain@99c7be7',
     clientUrl: 'https://github.com/sei-protocol/sei-chain/tree/99c7be78e6b6e1f240c93ee4dfdc5c6e611e08ae',
-    accent: {
-      primaryLight: '#D8647A',
-      primaryDark: '#F59BAA',
-      softLight: '#FCE6EB',
-      softDark: '#47212A',
-    },
+    accent: SEI_ACCENT,
     hash: 'sei',
     tagline: 'Autobahn multi-lane DAG dissemination with async BFT cuts, PoA certificates, and parallel Giga EVM.',
   },

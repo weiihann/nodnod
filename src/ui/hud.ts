@@ -858,6 +858,7 @@ export class HudController {
     if (this.lastEpochText !== epochText) {
       this.lastEpochText = epochText;
       this.epochTextEl.textContent = epochText;
+      this.epochTextEl.title = epochText;
     }
     if (this.lastTimeText !== timeText) {
       this.lastTimeText = timeText;

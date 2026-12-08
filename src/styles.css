@@ -371,7 +371,7 @@ a:focus-visible,
 .chain-card-badge.is-active {
   background-color: var(--active-chain-accent);
   border-color: var(--active-chain-accent);
-  color: var(--on-eth);
+  color: var(--active-chain-on-accent, var(--on-eth));
 }
 
 .chain-card-badge.is-planned {
@@ -423,6 +423,17 @@ a:focus-visible,
 
 .slot-readout-epoch {
   color: var(--ink-muted);
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 1260px) {
+  .slot-readout-epoch,
+  .slot-readout-epoch + .slot-readout-sep {
+    display: none;
+  }
 }
 
 .slot-readout-time {
@@ -444,6 +455,12 @@ a:focus-visible,
   touch-action: none;
   user-select: none;
   overflow: hidden;
+}
+
+@media (min-width: 1080px) {
+  .vernier-ruler {
+    min-width: 260px;
+  }
 }
 
 .vernier-fill {
@@ -482,6 +499,7 @@ a:focus-visible,
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
+  gap: 4px;
   padding: 2px 6px 4px;
   border-right: 1px solid var(--hairline);
   font-size: 9px;
@@ -503,9 +521,11 @@ a:focus-visible,
 
 .vernier-q-sec {
   font-weight: 700;
+  flex: none;
 }
 
 .vernier-q-tag {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -561,7 +581,7 @@ a:focus-visible,
 .hud-btn.is-active {
   background-color: var(--active-chain-accent);
   border-color: var(--active-chain-accent);
-  color: var(--on-eth);
+  color: var(--active-chain-on-accent, var(--on-eth));
 }
 
 .hud-btn-icon {
@@ -636,7 +656,7 @@ a:focus-visible,
 .chain-tab.is-active {
   background-color: var(--active-chain-accent);
   border-color: var(--active-chain-accent);
-  color: var(--on-eth);
+  color: var(--active-chain-on-accent, var(--on-eth));
   box-shadow: 0 2px 8px color-mix(in srgb, var(--active-chain-accent) 28%, transparent);
 }
 
@@ -649,7 +669,7 @@ a:focus-visible,
 }
 
 .chain-tab.is-active .chain-tab-dot {
-  background-color: var(--on-eth);
+  background-color: var(--active-chain-on-accent, var(--on-eth));
 }
 
 .chain-tab-name {
@@ -666,7 +686,7 @@ a:focus-visible,
 
 .chain-tab.is-active .chain-tab-sep,
 .chain-tab.is-active .chain-tab-fork {
-  color: color-mix(in srgb, var(--on-eth) 84%, transparent);
+  color: color-mix(in srgb, var(--active-chain-on-accent, var(--on-eth)) 84%, transparent);
 }
 
 @media (max-width: 1239px) {
@@ -735,12 +755,12 @@ a:focus-visible,
 .scenario-pill.is-active {
   background-color: var(--active-chain-accent);
   border-color: var(--active-chain-accent);
-  color: var(--on-eth);
+  color: var(--active-chain-on-accent, var(--on-eth));
   box-shadow: 0 2px 8px color-mix(in srgb, var(--active-chain-accent) 28%, transparent);
 }
 
 .scenario-pill.is-active .scenario-pill-dot {
-  background-color: var(--on-eth);
+  background-color: var(--active-chain-on-accent, var(--on-eth));
 }
 
 .scenario-pill-dot {
@@ -802,7 +822,7 @@ a:focus-visible,
   border: 1px solid var(--active-chain-accent);
   border-radius: 8px;
   background-color: var(--active-chain-accent);
-  color: var(--on-eth);
+  color: var(--active-chain-on-accent, var(--on-eth));
   white-space: nowrap;
   flex: none;
   box-shadow: 0 2px 10px color-mix(in srgb, var(--active-chain-accent) 28%, transparent);
@@ -878,7 +898,7 @@ a:focus-visible,
   letter-spacing: 0.05em;
   text-transform: uppercase;
   background-color: var(--active-chain-accent);
-  color: var(--on-eth);
+  color: var(--active-chain-on-accent, var(--on-eth));
   white-space: nowrap;
   flex: none;
   margin-top: 1px;
@@ -933,7 +953,7 @@ a:focus-visible,
 .phase-guide-btn:hover {
   background-color: var(--active-chain-accent);
   border-color: var(--active-chain-accent);
-  color: var(--on-eth);
+  color: var(--active-chain-on-accent, var(--on-eth));
 }
 
 .phase-toggle {
@@ -1060,7 +1080,7 @@ a:focus-visible,
 .loupe-badge[data-tone='accent'] {
   background-color: var(--active-chain-accent);
   border-color: var(--active-chain-accent);
-  color: var(--on-eth);
+  color: var(--active-chain-on-accent, var(--on-eth));
 }
 
 .loupe-title {
@@ -1198,7 +1218,7 @@ a:focus-visible,
 .ticket-close:hover {
   background-color: var(--active-chain-accent);
   border-color: var(--active-chain-accent);
-  color: var(--on-eth);
+  color: var(--active-chain-on-accent, var(--on-eth));
 }
 
 .ticket-title-row {
@@ -1250,7 +1270,7 @@ a:focus-visible,
 .ticket-badge[data-tone='accent'] {
   background-color: var(--active-chain-accent);
   border-color: var(--active-chain-accent);
-  color: var(--on-eth);
+  color: var(--active-chain-on-accent, var(--on-eth));
 }
 
 .ticket-subtitle {
@@ -1338,7 +1358,7 @@ a:focus-visible,
   padding: 2px 8px;
   border-radius: 999px;
   background-color: var(--active-chain-accent);
-  color: var(--on-eth);
+  color: var(--active-chain-on-accent, var(--on-eth));
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -1581,13 +1601,13 @@ a:focus-visible,
 .guide-scenario-btn.is-active {
   border-color: var(--active-chain-accent);
   background-color: var(--active-chain-accent);
-  color: var(--on-eth);
+  color: var(--active-chain-on-accent, var(--on-eth));
 }
 
 .guide-scenario-btn.is-active .guide-scenario-desc,
 .guide-scenario-btn.is-active .guide-scenario-badge {
-  color: var(--on-eth);
-  border-color: color-mix(in srgb, var(--on-eth) 45%, transparent);
+  color: var(--active-chain-on-accent, var(--on-eth));
+  border-color: color-mix(in srgb, var(--active-chain-on-accent, var(--on-eth)) 45%, transparent);
 }
 
 .guide-scenario-top {
@@ -2099,13 +2119,16 @@ a:focus-visible,
   }
 
   .phase-banner-text {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
     font-size: 11px;
     line-height: 1.3;
   }
 
   .phase-banner-note {
-    font-size: 10px;
-    line-height: 1.3;
+    display: none;
   }
 
   .phase-guide-btn {
@@ -2117,11 +2140,22 @@ a:focus-visible,
     bottom: 8px;
     max-width: calc(100vw - 16px);
     font-size: 9px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex-wrap: nowrap;
   }
 
   .colophon-controls {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .colophon-sep,
+  .colophon-link {
+    flex: none;
     white-space: nowrap;
   }
 

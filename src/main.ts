@@ -36,6 +36,7 @@ import {
   DEFAULT_THEME_ID,
   THEME_ORDER,
   applyThemeCssVars,
+  contrastInkFor,
   getTheme,
   isThemeId,
   type ThemeId,
@@ -265,8 +266,10 @@ function bootstrap(): void {
     const entry = getLiveChainEntry(chainId);
     const accent = palette.isDark ? entry.accent.primaryDark : entry.accent.primaryLight;
     const soft = palette.isDark ? entry.accent.softDark : entry.accent.softLight;
+    const onAccent = contrastInkFor(accent, palette);
     document.documentElement.style.setProperty('--active-chain-accent', accent);
     document.documentElement.style.setProperty('--active-chain-soft', soft);
+    document.documentElement.style.setProperty('--active-chain-on-accent', onAccent);
     colophonClient.textContent = entry.clientRef;
     colophonClient.href = entry.clientUrl;
     document.title = `nodnod - ${entry.name} ${entry.forkName} visualizer`;
@@ -706,7 +709,14 @@ function bootstrap(): void {
       return;
     }
 
-    if (event.code.startsWith('Digit') && event.code.length === 6) {
+    if (
+      !event.shiftKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      event.code.startsWith('Digit') &&
+      event.code.length === 6
+    ) {
       const digit = Number.parseInt(event.code.slice(5), 10);
       const targetChain = digit >= 1 && digit <= LIVE_CHAIN_ORDER.length
         ? LIVE_CHAIN_ORDER[digit - 1]
