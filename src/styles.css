@@ -10,6 +10,8 @@
   --cobalt: #4C7CF0;
   --eth-blue: #4C7CF0;
   --cobalt-soft: #DCE7FE;
+  --active-chain-accent: var(--cobalt);
+  --active-chain-soft: var(--cobalt-soft);
   --ochre: #EBC35B;
   --tangerine: #E88677;
   --plum: #9A7CE8;
@@ -24,6 +26,7 @@
   --on-accent: #1F2B46;
   --on-eth: #FFFFFF;
   --hud-height: 50px;
+  --chain-bar-height: 34px;
   --scenario-height: 40px;
   --font-sans: 'Plus Jakarta Sans', 'Inter', 'Nunito', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', 'IBM Plex Mono', 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
@@ -155,7 +158,7 @@ button {
 button:focus-visible,
 a:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid var(--cobalt);
+  outline: 2px solid var(--active-chain-accent);
   outline-offset: 2px;
 }
 
@@ -216,7 +219,7 @@ a:focus-visible,
 }
 
 .hud-brand-mark {
-  color: var(--cobalt);
+  color: var(--active-chain-accent);
   font-size: 14px;
   line-height: 1;
 }
@@ -235,8 +238,8 @@ a:focus-visible,
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  background-color: var(--cobalt-soft);
-  border-color: color-mix(in srgb, var(--cobalt) 35%, transparent);
+  background-color: var(--active-chain-soft);
+  border-color: color-mix(in srgb, var(--active-chain-accent) 35%, transparent);
   color: var(--ink);
   border-radius: 8px;
   white-space: nowrap;
@@ -244,16 +247,16 @@ a:focus-visible,
 
 .chain-trigger:hover,
 .chain-trigger[aria-expanded='true'] {
-  background-color: color-mix(in srgb, var(--cobalt) 22%, var(--surface));
-  border-color: var(--cobalt);
+  background-color: color-mix(in srgb, var(--active-chain-accent) 22%, var(--surface));
+  border-color: var(--active-chain-accent);
 }
 
 .chain-dot {
   width: 7px;
   height: 7px;
   border-radius: 999px;
-  background-color: var(--cobalt);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--cobalt) 26%, transparent);
+  background-color: var(--active-chain-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--active-chain-accent) 26%, transparent);
   flex: none;
 }
 
@@ -274,8 +277,10 @@ a:focus-visible,
   position: absolute;
   top: calc(100% + 8px);
   left: 0;
-  width: 348px;
+  width: 360px;
   max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 110px);
+  overflow-y: auto;
   background-color: var(--surface);
   border: 1px solid var(--hairline-strong);
   border-radius: 12px;
@@ -283,7 +288,7 @@ a:focus-visible,
   padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
   z-index: 60;
 }
 
@@ -305,18 +310,25 @@ a:focus-visible,
 }
 
 .chain-card {
+  width: 100%;
+  text-align: left;
   border: 1px solid var(--hairline);
   border-radius: 10px;
   background-color: var(--bg-warm);
-  padding: 9px 10px;
+  padding: 8px 10px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
+}
+
+.chain-card:hover {
+  border-color: var(--tab-dot, var(--active-chain-accent));
+  background-color: var(--surface);
 }
 
 .chain-card.is-active {
-  border-color: var(--cobalt);
-  background-color: var(--cobalt-soft);
+  border-color: var(--active-chain-accent);
+  background-color: var(--active-chain-soft);
 }
 
 .chain-card.is-planned {
@@ -329,6 +341,13 @@ a:focus-visible,
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.chain-card-name-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
 }
 
 .chain-card-name {
@@ -346,11 +365,12 @@ a:focus-visible,
   border-radius: 999px;
   border: 1px solid var(--hairline-strong);
   text-transform: uppercase;
+  flex: none;
 }
 
 .chain-card-badge.is-active {
-  background-color: var(--cobalt);
-  border-color: var(--cobalt);
+  background-color: var(--active-chain-accent);
+  border-color: var(--active-chain-accent);
   color: var(--on-eth);
 }
 
@@ -406,7 +426,7 @@ a:focus-visible,
 }
 
 .slot-readout-time {
-  color: var(--cobalt);
+  color: var(--active-chain-accent);
   font-weight: 700;
   min-width: 44px;
   text-align: right;
@@ -431,7 +451,7 @@ a:focus-visible,
   inset: 0;
   transform-origin: left center;
   transform: scaleX(0);
-  background-color: color-mix(in srgb, var(--cobalt) 22%, transparent);
+  background-color: color-mix(in srgb, var(--active-chain-accent) 22%, transparent);
   will-change: transform;
   pointer-events: none;
 }
@@ -477,7 +497,7 @@ a:focus-visible,
 }
 
 .vernier-q.is-active {
-  color: var(--cobalt);
+  color: var(--active-chain-accent);
   font-weight: 700;
 }
 
@@ -505,7 +525,7 @@ a:focus-visible,
   left: -1px;
   width: 2.5px;
   border-radius: 999px;
-  background-color: var(--cobalt);
+  background-color: var(--active-chain-accent);
 }
 
 .hud-controls {
@@ -534,13 +554,13 @@ a:focus-visible,
 }
 
 .hud-btn:hover {
-  background-color: var(--cobalt-soft);
-  border-color: var(--cobalt);
+  background-color: var(--active-chain-soft);
+  border-color: var(--active-chain-accent);
 }
 
 .hud-btn.is-active {
-  background-color: var(--cobalt);
-  border-color: var(--cobalt);
+  background-color: var(--active-chain-accent);
+  border-color: var(--active-chain-accent);
   color: var(--on-eth);
 }
 
@@ -562,13 +582,103 @@ a:focus-visible,
   height: 8px;
   border-radius: 999px;
   border: 1px solid currentColor;
-  background-color: var(--cobalt);
+  background-color: var(--active-chain-accent);
   flex: none;
+}
+
+.chain-bar {
+  position: fixed;
+  top: var(--hud-height);
+  left: 0;
+  right: 0;
+  height: var(--chain-bar-height);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  background-color: color-mix(in srgb, var(--surface) 90%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--hairline);
+  overflow-x: auto;
+  scrollbar-width: none;
+  pointer-events: auto;
+  z-index: 28;
+}
+
+.chain-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.chain-tab {
+  height: 24px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background-color: var(--bg-warm);
+  color: var(--ink-soft);
+  white-space: nowrap;
+  flex: none;
+}
+
+.chain-tab:hover {
+  border-color: var(--tab-dot, var(--active-chain-accent));
+  background-color: var(--surface);
+  color: var(--ink);
+}
+
+.chain-tab.is-active {
+  background-color: var(--active-chain-accent);
+  border-color: var(--active-chain-accent);
+  color: var(--on-eth);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--active-chain-accent) 28%, transparent);
+}
+
+.chain-tab-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background-color: var(--tab-dot, var(--active-chain-accent));
+  flex: none;
+}
+
+.chain-tab.is-active .chain-tab-dot {
+  background-color: var(--on-eth);
+}
+
+.chain-tab-name {
+  font-weight: 700;
+}
+
+.chain-tab-sep,
+.chain-tab-fork {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.chain-tab.is-active .chain-tab-sep,
+.chain-tab.is-active .chain-tab-fork {
+  color: color-mix(in srgb, var(--on-eth) 84%, transparent);
+}
+
+@media (max-width: 1239px) {
+  .chain-tab-sep,
+  .chain-tab-fork {
+    display: none;
+  }
 }
 
 .scenario-bar {
   position: fixed;
-  top: var(--hud-height);
+  top: calc(var(--hud-height) + var(--chain-bar-height));
   left: 0;
   right: 0;
   height: var(--scenario-height);
@@ -617,16 +727,16 @@ a:focus-visible,
 }
 
 .scenario-pill:hover {
-  border-color: var(--cobalt);
+  border-color: var(--active-chain-accent);
   color: var(--ink);
-  background-color: var(--cobalt-soft);
+  background-color: var(--active-chain-soft);
 }
 
 .scenario-pill.is-active {
-  background-color: var(--cobalt);
-  border-color: var(--cobalt);
+  background-color: var(--active-chain-accent);
+  border-color: var(--active-chain-accent);
   color: var(--on-eth);
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--cobalt) 28%, transparent);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--active-chain-accent) 28%, transparent);
 }
 
 .scenario-pill.is-active .scenario-pill-dot {
@@ -637,11 +747,12 @@ a:focus-visible,
   width: 6px;
   height: 6px;
   border-radius: 999px;
-  background-color: var(--cobalt);
+  background-color: var(--active-chain-accent);
   flex: none;
 }
 
-.scenario-pill[data-tone='FULL'] .scenario-pill-dot {
+.scenario-pill[data-tone='FULL'] .scenario-pill-dot,
+.scenario-pill[data-tone='positive'] .scenario-pill-dot {
   background-color: var(--verdigris);
 }
 
@@ -649,16 +760,26 @@ a:focus-visible,
   background-color: var(--tangerine);
 }
 
-.scenario-pill[data-tone='MISSED'] .scenario-pill-dot {
+.scenario-pill[data-tone='MISSED'] .scenario-pill-dot,
+.scenario-pill[data-tone='warning'] .scenario-pill-dot {
   background-color: var(--ochre);
 }
 
-.scenario-pill[data-tone='REORGED'] .scenario-pill-dot {
+.scenario-pill[data-tone='REORGED'] .scenario-pill-dot,
+.scenario-pill[data-tone='danger'] .scenario-pill-dot {
   background-color: var(--vermilion);
 }
 
 .scenario-pill[data-tone='FINALIZED'] .scenario-pill-dot {
   background-color: var(--plum);
+}
+
+.scenario-pill[data-tone='accent'] .scenario-pill-dot {
+  background-color: var(--active-chain-accent);
+}
+
+.scenario-pill[data-tone='neutral'] .scenario-pill-dot {
+  background-color: var(--ink-muted);
 }
 
 .scenario-actions {
@@ -678,18 +799,18 @@ a:focus-visible,
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.02em;
-  border: 1px solid var(--cobalt);
+  border: 1px solid var(--active-chain-accent);
   border-radius: 8px;
-  background-color: var(--cobalt);
+  background-color: var(--active-chain-accent);
   color: var(--on-eth);
   white-space: nowrap;
   flex: none;
-  box-shadow: 0 2px 10px color-mix(in srgb, var(--cobalt) 28%, transparent);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--active-chain-accent) 28%, transparent);
 }
 
 .scenario-guide-btn:hover {
-  background-color: color-mix(in srgb, var(--cobalt) 88%, var(--ink));
-  border-color: color-mix(in srgb, var(--cobalt) 88%, var(--ink));
+  background-color: color-mix(in srgb, var(--active-chain-accent) 88%, var(--ink));
+  border-color: color-mix(in srgb, var(--active-chain-accent) 88%, var(--ink));
 }
 
 .guide-label-short {
@@ -712,14 +833,14 @@ a:focus-visible,
 }
 
 .scenario-spec-btn:hover {
-  border-color: var(--cobalt);
+  border-color: var(--active-chain-accent);
   color: var(--ink);
-  background-color: var(--cobalt-soft);
+  background-color: var(--active-chain-soft);
 }
 
 .phase-banner {
   position: fixed;
-  top: calc(var(--hud-height) + var(--scenario-height) + 8px);
+  top: calc(var(--hud-height) + var(--chain-bar-height) + var(--scenario-height) + 8px);
   left: 12px;
   width: calc(100vw - 24px);
   max-width: calc(100vw - 24px);
@@ -756,7 +877,7 @@ a:focus-visible,
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  background-color: var(--cobalt);
+  background-color: var(--active-chain-accent);
   color: var(--on-eth);
   white-space: nowrap;
   flex: none;
@@ -803,15 +924,15 @@ a:focus-visible,
   font-size: 11px;
   font-weight: 700;
   border-radius: 8px;
-  border-color: color-mix(in srgb, var(--cobalt) 35%, transparent);
-  background-color: var(--cobalt-soft);
-  color: var(--cobalt);
+  border-color: color-mix(in srgb, var(--active-chain-accent) 35%, transparent);
+  background-color: var(--active-chain-soft);
+  color: var(--active-chain-accent);
   white-space: nowrap;
 }
 
 .phase-guide-btn:hover {
-  background-color: var(--cobalt);
-  border-color: var(--cobalt);
+  background-color: var(--active-chain-accent);
+  border-color: var(--active-chain-accent);
   color: var(--on-eth);
 }
 
@@ -830,9 +951,9 @@ a:focus-visible,
 }
 
 .phase-toggle:hover {
-  border-color: var(--cobalt);
+  border-color: var(--active-chain-accent);
   color: var(--ink);
-  background-color: var(--cobalt-soft);
+  background-color: var(--active-chain-soft);
 }
 
 .colophon {
@@ -859,14 +980,14 @@ a:focus-visible,
 }
 
 .colophon-link {
-  color: var(--cobalt);
+  color: var(--active-chain-accent);
   text-decoration: none;
   font-weight: 600;
   border-bottom: 1px solid transparent;
 }
 
 .colophon-link:hover {
-  border-bottom-color: var(--cobalt);
+  border-bottom-color: var(--active-chain-accent);
 }
 
 .loupe {
@@ -937,8 +1058,8 @@ a:focus-visible,
 }
 
 .loupe-badge[data-tone='accent'] {
-  background-color: var(--cobalt);
-  border-color: var(--cobalt);
+  background-color: var(--active-chain-accent);
+  border-color: var(--active-chain-accent);
   color: var(--on-eth);
 }
 
@@ -989,7 +1110,7 @@ a:focus-visible,
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.03em;
-  color: var(--cobalt);
+  color: var(--active-chain-accent);
 }
 
 @media (hover: none), (pointer: coarse) {
@@ -1011,7 +1132,7 @@ a:focus-visible,
 
 .ticket-drawer {
   position: fixed;
-  top: calc(var(--hud-height) + var(--scenario-height) + 8px);
+  top: calc(var(--hud-height) + var(--chain-bar-height) + var(--scenario-height) + 8px);
   right: 12px;
   bottom: 12px;
   width: 432px;
@@ -1059,7 +1180,7 @@ a:focus-visible,
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--cobalt);
+  color: var(--active-chain-accent);
 }
 
 .ticket-close {
@@ -1075,8 +1196,8 @@ a:focus-visible,
 }
 
 .ticket-close:hover {
-  background-color: var(--cobalt);
-  border-color: var(--cobalt);
+  background-color: var(--active-chain-accent);
+  border-color: var(--active-chain-accent);
   color: var(--on-eth);
 }
 
@@ -1127,8 +1248,8 @@ a:focus-visible,
 }
 
 .ticket-badge[data-tone='accent'] {
-  background-color: var(--cobalt);
-  border-color: var(--cobalt);
+  background-color: var(--active-chain-accent);
+  border-color: var(--active-chain-accent);
   color: var(--on-eth);
 }
 
@@ -1167,8 +1288,8 @@ a:focus-visible,
 .entity-explainer {
   padding: 11px 12px;
   border-radius: 12px;
-  background-color: var(--cobalt-soft);
-  border: 1px solid color-mix(in srgb, var(--cobalt) 28%, transparent);
+  background-color: var(--active-chain-soft);
+  border: 1px solid color-mix(in srgb, var(--active-chain-accent) 28%, transparent);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -1179,7 +1300,7 @@ a:focus-visible,
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--cobalt);
+  color: var(--active-chain-accent);
 }
 
 .entity-explainer-title {
@@ -1203,10 +1324,10 @@ a:focus-visible,
   border-radius: 12px;
   background: linear-gradient(
     135deg,
-    var(--cobalt-soft) 0%,
-    color-mix(in srgb, var(--plum) 14%, var(--surface)) 100%
+    var(--active-chain-soft) 0%,
+    color-mix(in srgb, var(--active-chain-accent) 14%, var(--surface)) 100%
   );
-  border: 1px solid color-mix(in srgb, var(--cobalt) 30%, transparent);
+  border: 1px solid color-mix(in srgb, var(--active-chain-accent) 30%, transparent);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1216,7 +1337,7 @@ a:focus-visible,
   align-self: flex-start;
   padding: 2px 8px;
   border-radius: 999px;
-  background-color: var(--cobalt);
+  background-color: var(--active-chain-accent);
   color: var(--on-eth);
   font-size: 9px;
   font-weight: 700;
@@ -1270,8 +1391,8 @@ a:focus-visible,
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.04em;
-  background-color: var(--cobalt-soft);
-  color: var(--cobalt);
+  background-color: var(--active-chain-soft);
+  color: var(--active-chain-accent);
 }
 
 .guide-quarter-bps {
@@ -1329,7 +1450,11 @@ a:focus-visible,
   height: 9px;
   border-radius: 999px;
   flex: none;
-  background-color: var(--cobalt);
+  background-color: var(--active-chain-accent);
+}
+
+.guide-cast-dot[data-tone='neutral'] {
+  background-color: var(--ink-muted);
 }
 
 .guide-cast-dot[data-tone='positive'] {
@@ -1379,7 +1504,7 @@ a:focus-visible,
   padding: 11px 12px;
   border-radius: 12px;
   background-color: var(--bg-warm);
-  border: 1px solid color-mix(in srgb, var(--cobalt) 28%, transparent);
+  border: 1px solid color-mix(in srgb, var(--active-chain-accent) 28%, transparent);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1449,13 +1574,13 @@ a:focus-visible,
 }
 
 .guide-scenario-btn:hover {
-  border-color: var(--cobalt);
-  background-color: var(--cobalt-soft);
+  border-color: var(--active-chain-accent);
+  background-color: var(--active-chain-soft);
 }
 
 .guide-scenario-btn.is-active {
-  border-color: var(--cobalt);
-  background-color: var(--cobalt);
+  border-color: var(--active-chain-accent);
+  background-color: var(--active-chain-accent);
   color: var(--on-eth);
 }
 
@@ -1486,7 +1611,7 @@ a:focus-visible,
   padding: 2px 7px;
   border-radius: 999px;
   border: 1px solid var(--hairline-strong);
-  color: var(--cobalt);
+  color: var(--active-chain-accent);
   flex: none;
 }
 
@@ -1564,7 +1689,7 @@ a:focus-visible,
 }
 
 .ticket-cell-value[data-tone='accent'] {
-  color: var(--cobalt);
+  color: var(--active-chain-accent);
 }
 
 .bayer-block {
@@ -1629,7 +1754,7 @@ a:focus-visible,
 }
 
 .bayer-fill[data-tone='accent'] {
-  background-color: var(--cobalt);
+  background-color: var(--active-chain-accent);
 }
 
 .bayer-fill[data-tone='ochre'] {
@@ -1648,7 +1773,7 @@ a:focus-visible,
 .ticket-note {
   margin: 0;
   padding: 9px 11px;
-  border-left: 3px solid var(--cobalt);
+  border-left: 3px solid var(--active-chain-accent);
   border-radius: 0 10px 10px 0;
   background-color: var(--bg-warm);
   font-family: var(--font-sans);
@@ -1745,6 +1870,11 @@ a:focus-visible,
   border-color: var(--vermilion);
 }
 
+.ticket-list-tag[data-tone='accent'] {
+  color: var(--active-chain-accent);
+  border-color: var(--active-chain-accent);
+}
+
 .ref-list {
   display: flex;
   flex-direction: column;
@@ -1767,8 +1897,8 @@ a:focus-visible,
 }
 
 .ref-chip:hover {
-  background-color: var(--cobalt-soft);
-  border-color: var(--cobalt);
+  background-color: var(--active-chain-soft);
+  border-color: var(--active-chain-accent);
 }
 
 .ref-chip-text {
@@ -1779,7 +1909,7 @@ a:focus-visible,
 }
 
 .ref-chip-file {
-  color: var(--cobalt);
+  color: var(--active-chain-accent);
   font-weight: 600;
 }
 
@@ -1788,7 +1918,7 @@ a:focus-visible,
 }
 
 .ref-chip-arrow {
-  color: var(--cobalt);
+  color: var(--active-chain-accent);
   font-weight: 700;
   flex: none;
 }
@@ -1826,13 +1956,14 @@ a:focus-visible,
   [data-theme='aurora'],
   [data-theme='cloud-blush'],
   [data-theme='fjord-mint'] {
-    --hud-height: 86px;
-    --scenario-height: 38px;
+    --hud-height: 78px;
+    --chain-bar-height: 30px;
+    --scenario-height: 34px;
   }
 
   .hud-top {
     grid-template-columns: 1fr auto;
-    grid-template-rows: 42px 42px;
+    grid-template-rows: 38px 38px;
     gap: 0 6px;
     padding: 0 8px;
   }
@@ -1911,9 +2042,27 @@ a:focus-visible,
     display: none;
   }
 
+  .chain-bar {
+    padding: 0 8px;
+    gap: 5px;
+  }
+
+  .chain-tab {
+    height: 22px;
+    padding: 0 8px;
+    font-size: 10px;
+    gap: 5px;
+  }
+
   .scenario-bar {
     padding: 0 8px;
     gap: 6px;
+  }
+
+  .scenario-pill {
+    height: 24px;
+    padding: 0 8px;
+    font-size: 9.5px;
   }
 
   .guide-label-long {
@@ -1935,11 +2084,12 @@ a:focus-visible,
   }
 
   .phase-banner {
+    top: calc(var(--hud-height) + var(--chain-bar-height) + var(--scenario-height) + 6px);
     left: 8px;
     right: 8px;
     width: auto;
     max-width: calc(100vw - 16px);
-    padding: 6px 8px;
+    padding: 5px 8px;
     gap: 7px;
   }
 
@@ -1949,11 +2099,13 @@ a:focus-visible,
   }
 
   .phase-banner-text {
-    font-size: 11.5px;
+    font-size: 11px;
+    line-height: 1.3;
   }
 
   .phase-banner-note {
-    font-size: 10.5px;
+    font-size: 10px;
+    line-height: 1.3;
   }
 
   .phase-guide-btn {

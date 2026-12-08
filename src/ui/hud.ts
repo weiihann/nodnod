@@ -4,8 +4,18 @@ import {
 } from '../chains/ethereum-glamsterdam/constants.ts';
 import type { GlamsterdamSnapshot } from '../chains/ethereum-glamsterdam/engine.ts';
 import { GLAMSTERDAM_SCENARIOS } from '../chains/ethereum-glamsterdam/scenarios.ts';
-import { CHAIN_REGISTRY } from '../core/registry.ts';
-import type { ChainSpec, ScenarioId } from '../core/types.ts';
+import {
+  LIVE_CHAINS,
+  getLiveChainEntry,
+  type LiveChainEntry,
+} from '../core/liveCatalog.ts';
+import type {
+  LiveChainId,
+  ProtocolFrame,
+  ProtocolPhase,
+  ProtocolScenario,
+} from '../core/protocol.ts';
+import type { ScenarioId } from '../core/types.ts';
 
 export type UiThemeId = 'eth-sky' | 'aurora' | 'cloud-blush' | 'fjord-mint';
 
@@ -19,6 +29,7 @@ export const UI_THEMES: readonly UiThemeId[] = [
 export type PlaybackSpeed = 0.5 | 1 | 2;
 
 export interface HudViewState {
+  readonly activeChainId: LiveChainId;
   readonly paused: boolean;
   readonly speed: PlaybackSpeed;
   readonly sfxEnabled: boolean;
@@ -27,6 +38,7 @@ export interface HudViewState {
 }
 
 export interface HudCallbacks {
+  readonly onSelectChain: (chainId: LiveChainId) => void;
   readonly onSeek: (slotTimeMs: number) => void;
   readonly onScrubChange?: (scrubbing: boolean) => void;
   readonly onTogglePause: () => void;
@@ -35,18 +47,37 @@ export interface HudCallbacks {
   readonly onToggleSfx: () => void;
   readonly onToggleAudio: () => void;
   readonly onCycleTheme: () => void;
-  readonly onSelectScenario: (scenario: ScenarioId) => void;
+  readonly onSelectScenario: (scenarioId: string) => void;
   readonly onOpenGuide?: () => void;
   readonly onOpenSpec?: () => void;
 }
 
 export interface HudElements {
   readonly topBar: HTMLElement;
+  readonly chainBar: HTMLElement;
   readonly scenarioBar: HTMLElement;
   readonly phaseBanner: HTMLElement;
 }
 
-const SCENARIO_PILL_LABELS = {
+interface QuarterSlotRefs {
+  readonly container: HTMLElement;
+  readonly secEl: HTMLElement;
+  readonly tagEl: HTMLElement;
+}
+
+interface ScenarioItemDescriptor {
+  readonly id: string;
+  readonly label: string;
+  readonly tone: string;
+  readonly title: string;
+}
+
+interface ChainCardRefs {
+  readonly button: HTMLButtonElement;
+  readonly badge: HTMLElement;
+}
+
+const ETH_SCENARIO_PILL_LABELS = {
   'live-loop': 'LIVE LOOP',
   'happy-full': 'HAPPY FULL',
   'late-payload-empty': 'LATE PAYLOAD',
@@ -56,22 +87,28 @@ const SCENARIO_PILL_LABELS = {
   'epoch-finality': 'EPOCH FINALITY',
 } as const satisfies Record<ScenarioId, string>;
 
-const QUARTER_STEP_LABELS = {
+const ETH_QUARTER_STEP_LABELS = {
   Q1_PROPOSAL: 'STEP 1/4 · 0s–3s',
   Q2_ATTESTATION: 'STEP 2/4 · 3s–6s',
   Q3_PAYLOAD_REVEAL: 'STEP 3/4 · 6s–9s',
   Q4_PTC_VERDICT: 'STEP 4/4 · 9s–12s',
 } as const satisfies Record<GlamsterdamQuarterId, string>;
 
-const QUARTER_SEGMENTS: readonly {
-  readonly id: GlamsterdamQuarterId;
+const ETH_QUARTER_INDEX = {
+  Q1_PROPOSAL: 0,
+  Q2_ATTESTATION: 1,
+  Q3_PAYLOAD_REVEAL: 2,
+  Q4_PTC_VERDICT: 3,
+} as const satisfies Record<GlamsterdamQuarterId, number>;
+
+const ETH_QUARTER_SEGMENTS: readonly {
   readonly sec: string;
   readonly tag: string;
 }[] = [
-  { id: 'Q1_PROPOSAL', sec: '0s', tag: 'PROPOSE' },
-  { id: 'Q2_ATTESTATION', sec: '3s', tag: 'ATTEST' },
-  { id: 'Q3_PAYLOAD_REVEAL', sec: '6s', tag: 'PAYLOAD' },
-  { id: 'Q4_PTC_VERDICT', sec: '9s', tag: 'PTC · 12s' },
+  { sec: '0s', tag: 'PROPOSE' },
+  { sec: '3s', tag: 'ATTEST' },
+  { sec: '6s', tag: 'PAYLOAD' },
+  { sec: '9s', tag: 'PTC · 12s' },
 ];
 
 const THEME_LABELS = {
@@ -85,58 +122,75 @@ function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
 }
 
-function buildChainCard(spec: ChainSpec): HTMLElement {
-  const card = document.createElement('div');
-  card.className = spec.status === 'active' ? 'chain-card is-active' : 'chain-card is-planned';
+function isDarkTheme(theme: UiThemeId): boolean {
+  return theme === 'aurora';
+}
 
-  const top = document.createElement('div');
-  top.className = 'chain-card-top';
+function accentForTheme(entry: LiveChainEntry, dark: boolean): string {
+  return dark ? entry.accent.primaryDark : entry.accent.primaryLight;
+}
 
-  const name = document.createElement('span');
-  name.className = 'chain-card-name';
-  name.textContent = `${spec.name} · ${spec.forkName}`;
+function extractPhaseStartLabel(realTimeRange: string, index: number): string {
+  const trimmed = realTimeRange.trim();
+  if (trimmed.length === 0) {
+    return `P${index + 1}`;
+  }
+  const parts = trimmed.split(/(?:->|–|—|-|\bto\b)/);
+  const first = (parts[0] ?? '').trim();
+  if (first.length === 0) {
+    return `P${index + 1}`;
+  }
+  if (/[a-zA-Z%]$/.test(first)) {
+    return first;
+  }
+  const unitMatch = trimmed.match(/(ms|s)\b/i);
+  return unitMatch !== null ? `${first}${unitMatch[1]}` : first;
+}
 
-  const badge = document.createElement('span');
-  badge.className =
-    spec.status === 'active' ? 'chain-card-badge is-active' : 'chain-card-badge is-planned';
-  badge.textContent = spec.status === 'active' ? 'ACTIVE' : 'PLANNED';
+function buildEthereumScenarioItems(): readonly ScenarioItemDescriptor[] {
+  return GLAMSTERDAM_SCENARIOS.map((def) => ({
+    id: def.id,
+    label: ETH_SCENARIO_PILL_LABELS[def.id],
+    tone: def.outcomeBadge,
+    title: def.summary,
+  }));
+}
 
-  top.append(name, badge);
-
-  const meta = document.createElement('div');
-  meta.className = 'chain-card-meta';
-  const slotLabel =
-    spec.slotDurationMs >= 1000
-      ? `${(spec.slotDurationMs / 1000).toFixed(1)}s slot`
-      : `${spec.slotDurationMs}ms slot`;
-  meta.textContent = `${slotLabel} · ${spec.slotsPerEpoch.toLocaleString()} slots/epoch`;
-
-  const desc = document.createElement('div');
-  desc.className = 'chain-card-desc';
-  desc.textContent = spec.status === 'active' ? spec.tagline : spec.plannedSummary;
-
-  card.append(top, meta, desc);
-  return card;
+function buildProtocolScenarioItems(
+  scenarios: readonly ProtocolScenario[],
+): readonly ScenarioItemDescriptor[] {
+  return scenarios.map((item) => ({
+    id: item.id,
+    label: item.shortLabel.toUpperCase(),
+    tone: item.badgeTone,
+    title: item.summary,
+  }));
 }
 
 export class HudController {
   private readonly callbacks: HudCallbacks;
   private readonly chainTrigger: HTMLButtonElement;
+  private readonly chainLabelEl: HTMLElement;
   private readonly chainPopover: HTMLElement;
+  private readonly chainTabs = new Map<LiveChainId, HTMLButtonElement>();
+  private readonly chainCards = new Map<LiveChainId, ChainCardRefs>();
   private readonly slotTextEl: HTMLElement;
   private readonly epochTextEl: HTMLElement;
   private readonly timeTextEl: HTMLElement;
   private readonly vernierRuler: HTMLElement;
   private readonly vernierFill: HTMLElement;
+  private readonly vernierQuartersEl: HTMLElement;
   private readonly vernierNeedleRail: HTMLElement;
-  private readonly quarterEls = new Map<GlamsterdamQuarterId, HTMLElement>();
+  private readonly quarterRefs: QuarterSlotRefs[] = [];
   private readonly pauseBtn: HTMLButtonElement;
   private readonly speedBtn: HTMLButtonElement;
   private readonly sfxBtn: HTMLButtonElement;
   private readonly audioBtn: HTMLButtonElement;
   private readonly themeBtn: HTMLButtonElement;
   private readonly themeLabelEl: HTMLElement;
-  private readonly scenarioBtns = new Map<ScenarioId, HTMLButtonElement>();
+  private readonly scenarioStripEl: HTMLElement;
+  private readonly scenarioBtns = new Map<string, HTMLButtonElement>();
+  private readonly specBtnEl: HTMLButtonElement | null;
   private readonly phaseBannerEl: HTMLElement;
   private readonly phaseBadgeEl: HTMLElement;
   private readonly phaseTextEl: HTMLElement;
@@ -149,12 +203,16 @@ export class HudController {
   private popoverOpen = false;
   private bannerCollapsed = false;
 
-  private lastSlot = -1;
-  private lastEpoch = -1;
+  private renderedChainId: LiveChainId | null = null;
+  private lastDurationMs = SLOT_DURATION_MS;
+  private lastQuarterDigest = '';
+  private lastSlotText = '';
+  private lastEpochText = '';
   private lastTimeText = '';
   private lastRatioPermille = -1;
-  private lastQuarter: GlamsterdamQuarterId | null = null;
-  private lastScenario: ScenarioId | null = null;
+  private lastActivePhaseIndex = -1;
+  private lastPhaseBadge = '';
+  private lastScenarioId: string | null = null;
   private lastPlainEnglish = '';
   private lastScenarioNote = '';
   private lastPaused: boolean | null = null;
@@ -196,16 +254,16 @@ export class HudController {
     chainDot.className = 'chain-dot';
     chainDot.setAttribute('aria-hidden', 'true');
 
-    const chainLabel = document.createElement('span');
-    chainLabel.className = 'chain-label';
-    chainLabel.textContent = 'ETHEREUM · GLAMSTERDAM';
+    this.chainLabelEl = document.createElement('span');
+    this.chainLabelEl.className = 'chain-label';
+    this.chainLabelEl.textContent = 'ETHEREUM · GLAMSTERDAM';
 
     const chainCaret = document.createElement('span');
     chainCaret.className = 'chain-caret';
     chainCaret.setAttribute('aria-hidden', 'true');
     chainCaret.textContent = '▾';
 
-    this.chainTrigger.append(chainDot, chainLabel, chainCaret);
+    this.chainTrigger.append(chainDot, this.chainLabelEl, chainCaret);
     this.chainTrigger.addEventListener('click', (event) => {
       event.stopPropagation();
       this.setPopoverOpen(!this.popoverOpen);
@@ -218,15 +276,23 @@ export class HudController {
     const popHead = document.createElement('div');
     popHead.className = 'chain-popover-head';
     const popTitle = document.createElement('span');
-    popTitle.textContent = 'Protocol Registry';
+    popTitle.textContent = 'Live Consensus Chains';
     const popCount = document.createElement('span');
-    popCount.textContent = `${CHAIN_REGISTRY.list().length} CHAINS`;
+    popCount.textContent = `${LIVE_CHAINS.length} LIVE`;
     popHead.append(popTitle, popCount);
     this.chainPopover.appendChild(popHead);
 
-    for (const spec of CHAIN_REGISTRY.list()) {
-      this.chainPopover.appendChild(buildChainCard(spec));
+    const chainTabFragment = document.createDocumentFragment();
+    for (const entry of LIVE_CHAINS) {
+      const tab = this.buildChainTab(entry);
+      this.chainTabs.set(entry.id, tab);
+      chainTabFragment.appendChild(tab);
+
+      const cardRefs = this.buildChainPopoverCard(entry);
+      this.chainCards.set(entry.id, cardRefs);
+      this.chainPopover.appendChild(cardRefs.button);
     }
+    elements.chainBar.replaceChildren(chainTabFragment);
 
     switcher.append(this.chainTrigger, this.chainPopover);
     brandGroup.append(brand, switcher);
@@ -263,7 +329,7 @@ export class HudController {
     this.vernierRuler.className = 'vernier-ruler';
     this.vernierRuler.setAttribute('role', 'slider');
     this.vernierRuler.setAttribute('tabindex', '0');
-    this.vernierRuler.setAttribute('aria-label', '12-second Glamsterdam slot vernier scrubber');
+    this.vernierRuler.setAttribute('aria-label', 'Consensus round vernier scrubber');
     this.vernierRuler.setAttribute('aria-valuemin', '0');
     this.vernierRuler.setAttribute('aria-valuemax', String(SLOT_DURATION_MS));
     this.vernierRuler.setAttribute('aria-valuenow', '0');
@@ -274,25 +340,12 @@ export class HudController {
     const ticks = document.createElement('div');
     ticks.className = 'vernier-ticks';
 
-    const quarters = document.createElement('div');
-    quarters.className = 'vernier-quarters';
+    this.vernierQuartersEl = document.createElement('div');
+    this.vernierQuartersEl.className = 'vernier-quarters';
 
-    for (const seg of QUARTER_SEGMENTS) {
-      const qEl = document.createElement('div');
-      qEl.className = 'vernier-q';
-
-      const secSpan = document.createElement('span');
-      secSpan.className = 'vernier-q-sec';
-      secSpan.textContent = seg.sec;
-
-      const tagSpan = document.createElement('span');
-      tagSpan.className = 'vernier-q-tag';
-      tagSpan.textContent = seg.tag;
-
-      qEl.append(secSpan, tagSpan);
-      quarters.appendChild(qEl);
-      this.quarterEls.set(seg.id, qEl);
-    }
+    this.setQuarterLabels(
+      ETH_QUARTER_SEGMENTS.map((seg) => ({ sec: seg.sec, tag: seg.tag, weight: 1 })),
+    );
 
     this.vernierNeedleRail = document.createElement('div');
     this.vernierNeedleRail.className = 'vernier-needle-rail';
@@ -300,7 +353,12 @@ export class HudController {
     needle.className = 'vernier-needle';
     this.vernierNeedleRail.appendChild(needle);
 
-    this.vernierRuler.append(this.vernierFill, ticks, quarters, this.vernierNeedleRail);
+    this.vernierRuler.append(
+      this.vernierFill,
+      ticks,
+      this.vernierQuartersEl,
+      this.vernierNeedleRail,
+    );
     this.bindVernierEvents();
 
     vernierWrap.append(readout, this.vernierRuler);
@@ -325,8 +383,8 @@ export class HudController {
     const nextSlotBtn = document.createElement('button');
     nextSlotBtn.type = 'button';
     nextSlotBtn.className = 'hud-btn hud-btn-icon';
-    nextSlotBtn.setAttribute('aria-label', 'Advance to next slot');
-    nextSlotBtn.title = 'Next slot';
+    nextSlotBtn.setAttribute('aria-label', 'Advance to next slot or round');
+    nextSlotBtn.title = 'Next slot / round';
     nextSlotBtn.textContent = '▸|';
     nextSlotBtn.addEventListener('click', () => this.callbacks.onNextSlot());
 
@@ -388,28 +446,8 @@ export class HudController {
 
     elements.topBar.replaceChildren(brandGroup, vernierWrap, controls);
 
-    const strip = document.createElement('div');
-    strip.className = 'scenario-strip';
-
-    for (const def of GLAMSTERDAM_SCENARIOS) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'scenario-pill';
-      btn.dataset.tone = def.outcomeBadge;
-      btn.title = def.summary;
-
-      const dot = document.createElement('span');
-      dot.className = 'scenario-pill-dot';
-      dot.setAttribute('aria-hidden', 'true');
-
-      const label = document.createElement('span');
-      label.textContent = SCENARIO_PILL_LABELS[def.id];
-
-      btn.append(dot, label);
-      btn.addEventListener('click', () => this.callbacks.onSelectScenario(def.id));
-      strip.appendChild(btn);
-      this.scenarioBtns.set(def.id, btn);
-    }
+    this.scenarioStripEl = document.createElement('div');
+    this.scenarioStripEl.className = 'scenario-strip';
 
     const scenarioActions = document.createElement('div');
     scenarioActions.className = 'scenario-actions';
@@ -418,7 +456,7 @@ export class HudController {
       const guideBtn = document.createElement('button');
       guideBtn.type = 'button';
       guideBtn.className = 'scenario-guide-btn';
-      guideBtn.setAttribute('aria-label', 'Open interactive Glamsterdam visual guide');
+      guideBtn.setAttribute('aria-label', 'Open interactive consensus visual guide');
       const longLabel = document.createElement('span');
       longLabel.className = 'guide-label-long';
       longLabel.textContent = '? HOW IT WORKS';
@@ -437,17 +475,20 @@ export class HudController {
       specBtn.textContent = 'GLOAS SPEC';
       specBtn.addEventListener('click', () => this.callbacks.onOpenSpec?.());
       scenarioActions.appendChild(specBtn);
+      this.specBtnEl = specBtn;
+    } else {
+      this.specBtnEl = null;
     }
 
     if (scenarioActions.childElementCount > 0) {
-      elements.scenarioBar.replaceChildren(strip, scenarioActions);
+      elements.scenarioBar.replaceChildren(this.scenarioStripEl, scenarioActions);
     } else {
-      elements.scenarioBar.replaceChildren(strip);
+      elements.scenarioBar.replaceChildren(this.scenarioStripEl);
     }
 
     this.phaseBadgeEl = document.createElement('span');
     this.phaseBadgeEl.className = 'phase-badge';
-    this.phaseBadgeEl.textContent = QUARTER_STEP_LABELS.Q1_PROPOSAL;
+    this.phaseBadgeEl.textContent = ETH_QUARTER_STEP_LABELS.Q1_PROPOSAL;
 
     const bannerBody = document.createElement('div');
     bannerBody.className = 'phase-banner-body';
@@ -468,7 +509,7 @@ export class HudController {
       inlineGuideBtn.type = 'button';
       inlineGuideBtn.className = 'phase-guide-btn';
       inlineGuideBtn.textContent = 'Guide →';
-      inlineGuideBtn.setAttribute('aria-label', 'Open interactive Glamsterdam guide');
+      inlineGuideBtn.setAttribute('aria-label', 'Open interactive consensus guide');
       inlineGuideBtn.addEventListener('click', () => this.callbacks.onOpenGuide?.());
       bannerActions.appendChild(inlineGuideBtn);
     }
@@ -511,64 +552,377 @@ export class HudController {
   }
 
   update(snapshot: GlamsterdamSnapshot, state: HudViewState): void {
-    this.slotDurationMs = snapshot.slotDurationMs > 0 ? snapshot.slotDurationMs : SLOT_DURATION_MS;
+    this.ensureChainLayout('ethereum-glamsterdam', buildEthereumScenarioItems());
+    this.setQuarterLabels(
+      ETH_QUARTER_SEGMENTS.map((seg) => ({ sec: seg.sec, tag: seg.tag, weight: 1 })),
+    );
 
-    if (this.lastSlot !== snapshot.slot) {
-      this.lastSlot = snapshot.slot;
-      this.slotTextEl.textContent = `S${snapshot.slot}`;
+    const durationMs = snapshot.slotDurationMs > 0 ? snapshot.slotDurationMs : SLOT_DURATION_MS;
+    this.syncDuration(durationMs);
+
+    const slotText = `S${snapshot.slot}`;
+    const epochText = `EP ${snapshot.epoch}`;
+    const timeText = `${(snapshot.slotTimeMs / 1000).toFixed(1).padStart(4, '0')}s`;
+    this.syncReadout(slotText, epochText, timeText);
+    this.syncProgress(snapshot.slotTimeMs, durationMs);
+
+    const quarterIdx = ETH_QUARTER_INDEX[snapshot.quarter];
+    this.syncActivePhase(
+      quarterIdx,
+      ETH_QUARTER_STEP_LABELS[snapshot.quarter],
+      snapshot.activePhase.plainEnglish,
+      snapshot.scenarioNote,
+    );
+    this.syncScenarioHighlight(snapshot.scenario);
+    this.syncControls(state);
+  }
+
+  updateProtocol(
+    frame: ProtocolFrame,
+    scenarios: readonly ProtocolScenario[],
+    state: HudViewState,
+  ): void {
+    this.ensureChainLayout(frame.chainId, buildProtocolScenarioItems(scenarios));
+    this.setQuarterLabels(this.buildProtocolQuarterLabels(frame.phases, frame.realCadenceTag));
+
+    const durationMs = frame.visualDurationMs > 0 ? frame.visualDurationMs : 8000;
+    this.syncDuration(durationMs);
+
+    this.syncReadout(frame.roundLabel, frame.epochLabel, frame.realTimeDisplay);
+    this.syncProgress(frame.visualTimeMs, durationMs);
+
+    const activePhase = frame.phases[frame.activePhaseIndex] ?? frame.phases[0];
+    const badgeText =
+      activePhase !== undefined
+        ? `${activePhase.stepLabel} · ${activePhase.realTimeRange}`
+        : `STEP ${frame.activePhaseIndex + 1}/4`;
+    const plainEnglish = activePhase?.plainEnglish ?? frame.scenarioNote;
+    this.syncActivePhase(frame.activePhaseIndex, badgeText, plainEnglish, frame.scenarioNote);
+    this.syncScenarioHighlight(frame.scenarioId);
+    this.syncControls(state);
+  }
+
+  setTheme(theme: UiThemeId): void {
+    this.lastTheme = theme;
+    document.documentElement.setAttribute('data-theme', theme);
+    this.themeLabelEl.textContent = THEME_LABELS[theme];
+    const dark = isDarkTheme(theme);
+    for (const entry of LIVE_CHAINS) {
+      const dotColor = accentForTheme(entry, dark);
+      const tab = this.chainTabs.get(entry.id);
+      tab?.style.setProperty('--tab-dot', dotColor);
+      const card = this.chainCards.get(entry.id);
+      card?.button.style.setProperty('--tab-dot', dotColor);
+    }
+  }
+
+  destroy(): void {
+    document.removeEventListener('click', this.handleDocClick);
+    window.removeEventListener('keydown', this.handleKeyDown);
+  }
+
+  private buildChainTab(entry: LiveChainEntry): HTMLButtonElement {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'chain-tab';
+    btn.dataset.chain = entry.id;
+    btn.setAttribute('aria-pressed', 'false');
+    btn.style.setProperty('--tab-dot', entry.accent.primaryLight);
+    btn.title = `${entry.name} · ${entry.forkName} (${entry.cadenceLabel} · ${entry.mascotName})`;
+
+    const dot = document.createElement('span');
+    dot.className = 'chain-tab-dot';
+    dot.setAttribute('aria-hidden', 'true');
+
+    const name = document.createElement('span');
+    name.className = 'chain-tab-name';
+    name.textContent = entry.name;
+
+    const sep = document.createElement('span');
+    sep.className = 'chain-tab-sep';
+    sep.setAttribute('aria-hidden', 'true');
+    sep.textContent = '·';
+
+    const fork = document.createElement('span');
+    fork.className = 'chain-tab-fork';
+    fork.textContent = entry.forkName;
+
+    btn.append(dot, name, sep, fork);
+    btn.addEventListener('click', () => {
+      this.callbacks.onSelectChain(entry.id);
+    });
+    return btn;
+  }
+
+  private buildChainPopoverCard(entry: LiveChainEntry): ChainCardRefs {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'chain-card';
+    card.dataset.chain = entry.id;
+    card.style.setProperty('--tab-dot', entry.accent.primaryLight);
+
+    const top = document.createElement('div');
+    top.className = 'chain-card-top';
+
+    const nameWrap = document.createElement('span');
+    nameWrap.className = 'chain-card-name-wrap';
+
+    const dot = document.createElement('span');
+    dot.className = 'chain-tab-dot';
+    dot.setAttribute('aria-hidden', 'true');
+
+    const name = document.createElement('span');
+    name.className = 'chain-card-name';
+    name.textContent = `${entry.name} · ${entry.forkName}`;
+
+    nameWrap.append(dot, name);
+
+    const badge = document.createElement('span');
+    badge.className = 'chain-card-badge';
+    badge.textContent = 'LIVE';
+
+    top.append(nameWrap, badge);
+
+    const meta = document.createElement('div');
+    meta.className = 'chain-card-meta';
+    meta.textContent = `${entry.cadenceLabel} · ${entry.mascotName} · ${entry.clientRef}`;
+
+    const desc = document.createElement('div');
+    desc.className = 'chain-card-desc';
+    desc.textContent = entry.tagline;
+
+    card.append(top, meta, desc);
+    card.addEventListener('click', () => {
+      this.setPopoverOpen(false);
+      this.callbacks.onSelectChain(entry.id);
+    });
+
+    return { button: card, badge };
+  }
+
+  private ensureChainLayout(
+    chainId: LiveChainId,
+    scenarioItems: readonly ScenarioItemDescriptor[],
+  ): void {
+    if (this.renderedChainId === chainId) {
+      return;
     }
 
-    if (this.lastEpoch !== snapshot.epoch) {
-      this.lastEpoch = snapshot.epoch;
-      this.epochTextEl.textContent = `EP ${snapshot.epoch}`;
+    this.renderedChainId = chainId;
+    const entry = getLiveChainEntry(chainId);
+    this.chainLabelEl.textContent = `${entry.name.toUpperCase()} · ${entry.forkName.toUpperCase()}`;
+
+    if (this.specBtnEl !== null) {
+      this.specBtnEl.textContent = entry.specButtonLabel;
     }
 
-    const secondsText = `${(snapshot.slotTimeMs / 1000).toFixed(1).padStart(4, '0')}s`;
-    if (this.lastTimeText !== secondsText) {
-      this.lastTimeText = secondsText;
-      this.timeTextEl.textContent = secondsText;
+    for (const [id, tab] of this.chainTabs.entries()) {
+      const isActive = id === chainId;
+      tab.classList.toggle('is-active', isActive);
+      tab.setAttribute('aria-pressed', String(isActive));
     }
 
-    const ratio = clamp01(snapshot.slotTimeMs / this.slotDurationMs);
+    for (const [id, refs] of this.chainCards.entries()) {
+      const isActive = id === chainId;
+      refs.button.classList.toggle('is-active', isActive);
+      refs.button.setAttribute('aria-pressed', String(isActive));
+      refs.badge.classList.toggle('is-active', isActive);
+      refs.badge.textContent = isActive ? 'ACTIVE' : 'LIVE';
+    }
+
+    this.rebuildScenarioStrip(scenarioItems);
+
+    this.lastSlotText = '';
+    this.lastEpochText = '';
+    this.lastTimeText = '';
+    this.lastRatioPermille = -1;
+    this.lastActivePhaseIndex = -1;
+    this.lastPhaseBadge = '';
+    this.lastScenarioId = null;
+    this.lastPlainEnglish = '';
+    this.lastScenarioNote = '';
+  }
+
+  private rebuildScenarioStrip(items: readonly ScenarioItemDescriptor[]): void {
+    this.scenarioBtns.clear();
+    const fragment = document.createDocumentFragment();
+
+    for (const item of items) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'scenario-pill';
+      btn.dataset.scenario = item.id;
+      btn.dataset.tone = item.tone;
+      btn.setAttribute('aria-pressed', 'false');
+      btn.title = item.title;
+
+      const dot = document.createElement('span');
+      dot.className = 'scenario-pill-dot';
+      dot.setAttribute('aria-hidden', 'true');
+
+      const label = document.createElement('span');
+      label.textContent = item.label;
+
+      btn.append(dot, label);
+      btn.addEventListener('click', () => this.callbacks.onSelectScenario(item.id));
+      fragment.appendChild(btn);
+      this.scenarioBtns.set(item.id, btn);
+    }
+
+    this.scenarioStripEl.replaceChildren(fragment);
+  }
+
+  private buildProtocolQuarterLabels(
+    phases: readonly ProtocolPhase[],
+    cadenceTag: string,
+  ): readonly { readonly sec: string; readonly tag: string; readonly weight: number }[] {
+    const count = Math.max(1, phases.length);
+    const result: { readonly sec: string; readonly tag: string; readonly weight: number }[] = [];
+    for (let i = 0; i < count; i += 1) {
+      const phase = phases[i];
+      if (phase === undefined) {
+        result.push({ sec: `P${i + 1}`, tag: cadenceTag, weight: 1 });
+      } else {
+        const sec = extractPhaseStartLabel(phase.realTimeRange, i);
+        const isLast = i === count - 1;
+        const tag =
+          isLast && cadenceTag.length > 0 && !phase.shortLabel.includes(cadenceTag)
+            ? `${phase.shortLabel.toUpperCase()} · ${cadenceTag}`
+            : phase.shortLabel.toUpperCase();
+        const weight = Math.max(1, phase.endMs - phase.startMs);
+        result.push({ sec, tag, weight });
+      }
+    }
+    return result;
+  }
+
+  private setQuarterLabels(
+    segments: readonly { readonly sec: string; readonly tag: string; readonly weight: number }[],
+  ): void {
+    const digest = segments.map((s) => `${s.sec}|${s.tag}|${s.weight}`).join('||');
+    if (digest === this.lastQuarterDigest) {
+      return;
+    }
+    this.lastQuarterDigest = digest;
+
+    if (this.quarterRefs.length !== segments.length) {
+      this.quarterRefs.length = 0;
+      const frag = document.createDocumentFragment();
+      for (const seg of segments) {
+        const qEl = document.createElement('div');
+        qEl.className = 'vernier-q';
+
+        const secSpan = document.createElement('span');
+        secSpan.className = 'vernier-q-sec';
+        secSpan.textContent = seg.sec;
+
+        const tagSpan = document.createElement('span');
+        tagSpan.className = 'vernier-q-tag';
+        tagSpan.textContent = seg.tag;
+
+        qEl.append(secSpan, tagSpan);
+        frag.appendChild(qEl);
+        this.quarterRefs.push({ container: qEl, secEl: secSpan, tagEl: tagSpan });
+      }
+      this.vernierQuartersEl.replaceChildren(frag);
+      this.lastActivePhaseIndex = -1;
+    } else {
+      for (let i = 0; i < this.quarterRefs.length; i += 1) {
+        const ref = this.quarterRefs[i];
+        const seg = segments[i];
+        if (ref !== undefined && seg !== undefined) {
+          ref.secEl.textContent = seg.sec;
+          ref.tagEl.textContent = seg.tag;
+        }
+      }
+    }
+
+    this.vernierQuartersEl.style.gridTemplateColumns = segments
+      .map((seg) => `${seg.weight}fr`)
+      .join(' ');
+  }
+
+  private syncDuration(durationMs: number): void {
+    this.slotDurationMs = durationMs;
+    if (this.lastDurationMs !== durationMs) {
+      this.lastDurationMs = durationMs;
+      this.vernierRuler.setAttribute('aria-valuemax', String(durationMs));
+    }
+  }
+
+  private syncReadout(slotText: string, epochText: string, timeText: string): void {
+    if (this.lastSlotText !== slotText) {
+      this.lastSlotText = slotText;
+      this.slotTextEl.textContent = slotText;
+    }
+    if (this.lastEpochText !== epochText) {
+      this.lastEpochText = epochText;
+      this.epochTextEl.textContent = epochText;
+    }
+    if (this.lastTimeText !== timeText) {
+      this.lastTimeText = timeText;
+      this.timeTextEl.textContent = timeText;
+    }
+  }
+
+  private syncProgress(timeMs: number, durationMs: number): void {
+    const ratio = clamp01(timeMs / Math.max(1, durationMs));
     const permille = Math.round(ratio * 1000);
     if (this.lastRatioPermille !== permille) {
       this.lastRatioPermille = permille;
       this.vernierFill.style.transform = `scaleX(${ratio.toFixed(4)})`;
       this.vernierNeedleRail.style.transform = `translate3d(${(ratio * 100).toFixed(2)}%, 0, 0)`;
-      this.vernierRuler.setAttribute('aria-valuenow', String(Math.round(snapshot.slotTimeMs)));
+      this.vernierRuler.setAttribute('aria-valuenow', String(Math.round(timeMs)));
     }
+  }
 
-    if (this.lastQuarter !== snapshot.quarter) {
-      if (this.lastQuarter !== null) {
-        this.quarterEls.get(this.lastQuarter)?.classList.remove('is-active');
+  private syncActivePhase(
+    phaseIndex: number,
+    badgeText: string,
+    plainEnglish: string,
+    scenarioNote: string,
+  ): void {
+    const clampedIndex = Math.max(0, Math.min(this.quarterRefs.length - 1, phaseIndex));
+    if (this.lastActivePhaseIndex !== clampedIndex) {
+      if (this.lastActivePhaseIndex >= 0) {
+        this.quarterRefs[this.lastActivePhaseIndex]?.container.classList.remove('is-active');
       }
-      this.quarterEls.get(snapshot.quarter)?.classList.add('is-active');
-      this.lastQuarter = snapshot.quarter;
-      this.phaseBadgeEl.textContent = QUARTER_STEP_LABELS[snapshot.quarter];
+      this.quarterRefs[clampedIndex]?.container.classList.add('is-active');
+      this.lastActivePhaseIndex = clampedIndex;
     }
 
-    if (this.lastPlainEnglish !== snapshot.activePhase.plainEnglish) {
-      this.lastPlainEnglish = snapshot.activePhase.plainEnglish;
-      this.phaseTextEl.textContent = snapshot.activePhase.plainEnglish;
+    if (this.lastPhaseBadge !== badgeText) {
+      this.lastPhaseBadge = badgeText;
+      this.phaseBadgeEl.textContent = badgeText;
     }
 
-    if (this.lastScenarioNote !== snapshot.scenarioNote) {
-      this.lastScenarioNote = snapshot.scenarioNote;
-      this.phaseNoteEl.textContent = `Scenario: ${snapshot.scenarioNote}`;
+    if (this.lastPlainEnglish !== plainEnglish) {
+      this.lastPlainEnglish = plainEnglish;
+      this.phaseTextEl.textContent = plainEnglish;
     }
 
-    if (this.lastScenario !== snapshot.scenario) {
-      if (this.lastScenario !== null) {
-        const prevBtn = this.scenarioBtns.get(this.lastScenario);
-        prevBtn?.classList.remove('is-active');
-        prevBtn?.setAttribute('aria-pressed', 'false');
-      }
-      const nextBtn = this.scenarioBtns.get(snapshot.scenario);
-      nextBtn?.classList.add('is-active');
-      nextBtn?.setAttribute('aria-pressed', 'true');
-      this.lastScenario = snapshot.scenario;
+    if (this.lastScenarioNote !== scenarioNote) {
+      this.lastScenarioNote = scenarioNote;
+      this.phaseNoteEl.textContent = `Scenario: ${scenarioNote}`;
     }
+  }
 
+  private syncScenarioHighlight(scenarioId: string): void {
+    if (this.lastScenarioId === scenarioId) {
+      return;
+    }
+    if (this.lastScenarioId !== null) {
+      const prevBtn = this.scenarioBtns.get(this.lastScenarioId);
+      prevBtn?.classList.remove('is-active');
+      prevBtn?.setAttribute('aria-pressed', 'false');
+    }
+    const nextBtn = this.scenarioBtns.get(scenarioId);
+    nextBtn?.classList.add('is-active');
+    nextBtn?.setAttribute('aria-pressed', 'true');
+    this.lastScenarioId = scenarioId;
+  }
+
+  private syncControls(state: HudViewState): void {
     if (this.lastPaused !== state.paused) {
       this.lastPaused = state.paused;
       this.pauseBtn.textContent = state.paused ? '▶' : '❚❚';
@@ -596,17 +950,6 @@ export class HudController {
     if (this.lastTheme !== state.theme) {
       this.setTheme(state.theme);
     }
-  }
-
-  setTheme(theme: UiThemeId): void {
-    this.lastTheme = theme;
-    document.documentElement.setAttribute('data-theme', theme);
-    this.themeLabelEl.textContent = THEME_LABELS[theme];
-  }
-
-  destroy(): void {
-    document.removeEventListener('click', this.handleDocClick);
-    window.removeEventListener('keydown', this.handleKeyDown);
   }
 
   private setPopoverOpen(open: boolean): void {

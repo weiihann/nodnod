@@ -24,6 +24,12 @@ import type { GlamsterdamSnapshot } from '../chains/ethereum-glamsterdam/engine.
 import { PAYLOAD_STATUS_CODE, type ReorgConditionKey } from '../chains/ethereum-glamsterdam/forkChoice.ts';
 import { ETHEREUM_GLAMSTERDAM_SPEC } from '../core/registry.ts';
 import type {
+  FrameTone,
+  ProtocolFrame,
+  ProtocolInspectable,
+  ProtocolScenario,
+} from '../core/protocol.ts';
+import type {
   ClientReference,
   InspectableAttesters,
   InspectableBlock,
@@ -249,6 +255,18 @@ export function formatLighthouseRefUrl(ref: ClientReference): string {
   return ref.line === undefined ? base : `${base}#L${ref.line}`;
 }
 
+export function formatClientRefUrl(ref: ClientReference): string {
+  const firstSegment = ref.repo.split('/')[0] ?? '';
+  if (firstSegment.includes('.')) {
+    const cleanFile = ref.file.replace(/^\/+/, '');
+    return cleanFile.length > 0 ? `https://${ref.repo}/${cleanFile}` : `https://${ref.repo}`;
+  }
+  if (ref.branch === 'binary-release' || ref.file.includes(' ')) {
+    return `https://github.com/${ref.repo}`;
+  }
+  return formatLighthouseRefUrl(ref);
+}
+
 function shortenPath(filePath: string): string {
   const segments = filePath.split('/');
   if (segments.length <= 2) {
@@ -401,15 +419,19 @@ function createEntityExplainer(kind: InspectableEntity['kind']): HTMLElement {
   return card;
 }
 
-function createReferencesSection(references: readonly ClientReference[]): HTMLElement {
-  const section = createSection('Lighthouse Source Citations', `${LIGHTHOUSE_COMMIT.slice(0, 7)}`);
+function createReferencesSection(
+  references: readonly ClientReference[],
+  heading = 'Lighthouse Source Citations',
+  meta = LIGHTHOUSE_COMMIT.slice(0, 7),
+): HTMLElement {
+  const section = createSection(heading, meta);
   const list = document.createElement('div');
   list.className = 'ref-list';
 
   for (const ref of references) {
     const anchor = document.createElement('a');
     anchor.className = 'ref-chip';
-    anchor.href = formatLighthouseRefUrl(ref);
+    anchor.href = formatClientRefUrl(ref);
     anchor.target = '_blank';
     anchor.rel = 'noopener noreferrer';
 
@@ -1122,7 +1144,7 @@ function buildChainSpecTicket(snapshot: GlamsterdamSnapshot): TicketViewModel {
 function buildGuideTicket(
   snapshot: GlamsterdamSnapshot,
   onSelectScenario: (scenario: ScenarioId) => void,
-  scenarioButtons: Map<ScenarioId, HTMLButtonElement>,
+  scenarioButtons: Map<string, HTMLButtonElement>,
 ): TicketViewModel {
   const hero = document.createElement('section');
   hero.className = 'guide-hero';
@@ -1393,14 +1415,354 @@ function getEntityIdentityKey(entity: InspectableEntity): string {
   }
 }
 
+function mapFrameToneToMeterTone(tone: FrameTone): BayerMeter['tone'] {
+  switch (tone) {
+    case 'positive':
+      return 'positive';
+    case 'warning':
+      return 'warning';
+    case 'danger':
+      return 'danger';
+    case 'accent':
+    case 'neutral':
+      return 'accent';
+    default: {
+      const _exhaustive: never = tone;
+      return _exhaustive;
+    }
+  }
+}
+
+function createProtocolExplainerCard(titleText: string, bodyText: string): HTMLElement {
+  const card = document.createElement('section');
+  card.className = 'entity-explainer';
+
+  const eyebrow = document.createElement('span');
+  eyebrow.className = 'entity-explainer-eyebrow';
+  eyebrow.textContent = 'WHAT IS THIS?';
+
+  const title = document.createElement('h3');
+  title.className = 'entity-explainer-title';
+  title.textContent = titleText;
+
+  const body = document.createElement('p');
+  body.className = 'entity-explainer-body';
+  body.textContent = bodyText;
+
+  card.append(eyebrow, title, body);
+  return card;
+}
+
+function buildProtocolInspectableTicket(
+  inspectable: ProtocolInspectable,
+  frame: ProtocolFrame,
+): TicketViewModel {
+  const sections: HTMLElement[] = [
+    createProtocolExplainerCard(inspectable.title, inspectable.explainer),
+  ];
+
+  if (inspectable.meter !== undefined) {
+    const meterSection = createSection('Live Protocol Threshold', frame.realCadenceTag);
+    meterSection.appendChild(
+      createBayerMeter({
+        label: inspectable.meter.label,
+        valueText: inspectable.meter.valueText,
+        pct: inspectable.meter.pct,
+        tone: mapFrameToneToMeterTone(inspectable.meter.tone),
+      }),
+    );
+    sections.push(meterSection);
+  }
+
+  if (inspectable.rows.length > 0) {
+    const telemetry = createSection('Live Telemetry', `${frame.roundLabel} · ${frame.epochLabel}`);
+    telemetry.appendChild(
+      createTelemetryGrid(
+        inspectable.rows.map((row) => {
+          const wide = row.value.length > 26;
+          return row.tone !== undefined
+            ? { label: row.label, value: row.value, tone: row.tone, wide }
+            : { label: row.label, value: row.value, wide };
+        }),
+      ),
+    );
+    sections.push(telemetry);
+  }
+
+  if (inspectable.references.length > 0) {
+    sections.push(
+      createReferencesSection(
+        inspectable.references,
+        'Client Source Citations',
+        frame.spec.clientRef,
+      ),
+    );
+  }
+
+  return {
+    eyebrow: inspectable.eyebrow,
+    title: inspectable.title,
+    badge: inspectable.badge,
+    badgeTone: inspectable.badgeTone,
+    subtitle: frame.scenarioNote,
+    barcodeSeed: `protocol:${frame.chainId}:${inspectable.id}:${frame.roundLabel}`,
+    serialLeft: `${frame.shortName.toUpperCase()} · ${frame.roundLabel}`,
+    serialRight: frame.forkName.toUpperCase(),
+    sections,
+  };
+}
+
+function buildProtocolGuideTicket(
+  frame: ProtocolFrame,
+  scenarios: readonly ProtocolScenario[],
+  onSelectScenario: (id: string) => void,
+  scenarioButtons: Map<string, HTMLButtonElement>,
+): TicketViewModel {
+  const guide = frame.guide;
+
+  const hero = document.createElement('section');
+  hero.className = 'guide-hero';
+
+  const heroTag = document.createElement('span');
+  heroTag.className = 'guide-hero-tag';
+  heroTag.textContent = `${frame.chainName.toUpperCase()} · ${frame.forkName.toUpperCase()}`;
+
+  const heroTitle = document.createElement('h3');
+  heroTitle.className = 'guide-hero-title';
+  heroTitle.textContent = guide.whyHeading;
+
+  const heroBody = document.createElement('p');
+  heroBody.className = 'guide-hero-body';
+  heroBody.textContent = guide.whyBody;
+
+  const mascotNote = document.createElement('p');
+  mascotNote.className = 'guide-hero-body';
+  mascotNote.textContent = guide.mascotNote;
+
+  hero.append(heroTag, heroTitle, heroBody, mascotNote);
+
+  const clockSection = createSection('Consensus Round Clock', frame.realCadenceTag);
+  const quarterGrid = document.createElement('div');
+  quarterGrid.className = 'guide-quarter-grid';
+
+  for (const item of guide.clockItems) {
+    const card = document.createElement('div');
+    card.className = 'guide-quarter-card';
+
+    const top = document.createElement('div');
+    top.className = 'guide-quarter-top';
+
+    const win = document.createElement('span');
+    win.className = 'guide-quarter-window';
+    win.textContent = item.timing;
+
+    top.appendChild(win);
+
+    const title = document.createElement('div');
+    title.className = 'guide-quarter-title';
+    title.textContent = item.label;
+
+    const desc = document.createElement('p');
+    desc.className = 'guide-quarter-desc';
+    desc.textContent = item.detail;
+
+    card.append(top, title, desc);
+    quarterGrid.appendChild(card);
+  }
+  clockSection.appendChild(quarterGrid);
+
+  const castSection = createSection('Protocol Cast', `${guide.castItems.length} ROLES`);
+  const castList = document.createElement('div');
+  castList.className = 'guide-cast-list';
+
+  for (const role of guide.castItems) {
+    const card = document.createElement('div');
+    card.className = 'guide-cast-card';
+
+    const head = document.createElement('div');
+    head.className = 'guide-cast-head';
+
+    const nameWrap = document.createElement('span');
+    nameWrap.className = 'guide-cast-name-wrap';
+
+    const dot = document.createElement('span');
+    dot.className = 'guide-cast-dot';
+    dot.dataset.tone = role.tone;
+    dot.setAttribute('aria-hidden', 'true');
+
+    const name = document.createElement('span');
+    name.className = 'guide-cast-name';
+    name.textContent = role.name;
+
+    nameWrap.append(dot, name);
+
+    const pill = document.createElement('span');
+    pill.className = 'guide-cast-pill';
+    pill.textContent = role.badge;
+
+    head.append(nameWrap, pill);
+
+    const desc = document.createElement('p');
+    desc.className = 'guide-cast-desc';
+    desc.textContent = role.detail;
+
+    card.append(head, desc);
+    castList.appendChild(card);
+  }
+  castSection.appendChild(castList);
+
+  const deepDiveSection = createSection(guide.deepDiveHeading, 'DEEP DIVE');
+  const callout = document.createElement('div');
+  callout.className = 'guide-callout';
+  const calloutText = document.createElement('p');
+  calloutText.className = 'guide-callout-text';
+  calloutText.textContent = guide.deepDiveBody;
+  callout.appendChild(calloutText);
+  deepDiveSection.appendChild(callout);
+
+  const expSection = createSection('Guided Experiments (Try Clicking!)', 'LIVE SCENARIOS');
+  const expList = document.createElement('div');
+  expList.className = 'guide-scenario-list';
+
+  for (const item of scenarios) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className =
+      frame.scenarioId === item.id ? 'guide-scenario-btn is-active' : 'guide-scenario-btn';
+    btn.setAttribute('aria-pressed', String(frame.scenarioId === item.id));
+
+    const top = document.createElement('div');
+    top.className = 'guide-scenario-top';
+
+    const title = document.createElement('span');
+    title.className = 'guide-scenario-title';
+    title.textContent = item.name;
+
+    const badge = document.createElement('span');
+    badge.className = 'guide-scenario-badge';
+    badge.textContent = item.badge;
+
+    top.append(title, badge);
+
+    const desc = document.createElement('span');
+    desc.className = 'guide-scenario-desc';
+    desc.textContent = item.summary;
+
+    btn.append(top, desc);
+    btn.addEventListener('click', () => onSelectScenario(item.id));
+    scenarioButtons.set(item.id, btn);
+    expList.appendChild(btn);
+  }
+  expSection.appendChild(expList);
+
+  const sections: HTMLElement[] = [hero, clockSection, castSection, deepDiveSection, expSection];
+  if (guide.references.length > 0) {
+    sections.push(createReferencesSection(guide.references, 'Client Grounding', guide.sourceLabel));
+  }
+
+  return {
+    eyebrow: `${frame.chainName.toUpperCase()} · VISUAL GUIDE`,
+    title: guide.title,
+    badge: 'GUIDE',
+    badgeTone: 'accent',
+    subtitle: guide.subtitle,
+    barcodeSeed: `guide:${frame.chainId}:${frame.spec.clientRef}`,
+    serialLeft: `GUIDE · ${frame.shortName.toUpperCase()}`,
+    serialRight: frame.realCadenceTag.toUpperCase(),
+    sections,
+  };
+}
+
+function buildProtocolSpecTicket(frame: ProtocolFrame): TicketViewModel {
+  const spec = frame.spec;
+
+  const telemetry = createSection('Active Simulation Context');
+  telemetry.appendChild(
+    createTelemetryGrid([
+      { label: 'Client Reference', value: spec.clientRef, wide: true },
+      { label: 'Protocol / Fork', value: spec.forkName },
+      { label: 'Cadence', value: spec.cadenceLabel },
+      { label: 'Round / Epoch', value: `${frame.roundLabel} · ${frame.epochLabel}` },
+      { label: 'Current Scenario', value: frame.scenarioNote, wide: true },
+    ]),
+  );
+
+  const featuresSection = createSection('Core Protocol Mechanisms', `${spec.features.length} ITEMS`);
+  const featuresList = document.createElement('ul');
+  featuresList.className = 'ticket-list';
+  for (const item of spec.features) {
+    const li = document.createElement('li');
+    li.className = 'ticket-list-item';
+
+    const main = document.createElement('span');
+    main.className = 'ticket-list-main';
+    main.textContent = `${item.name} · ${item.summary}`;
+    main.title = `${item.name}: ${item.summary}`;
+
+    const tag = document.createElement('span');
+    tag.className = 'ticket-list-tag';
+    tag.dataset.tone = 'positive';
+    tag.textContent = item.code;
+
+    li.append(main, tag);
+    featuresList.appendChild(li);
+  }
+  featuresSection.appendChild(featuresList);
+
+  const sections: HTMLElement[] = [telemetry, featuresSection];
+
+  if (spec.notes.length > 0) {
+    const notesSection = createSection('Protocol Notes & Caveats', `${spec.notes.length} NOTES`);
+    const notesList = document.createElement('ul');
+    notesList.className = 'ticket-list';
+    for (const item of spec.notes) {
+      const li = document.createElement('li');
+      li.className = 'ticket-list-item';
+
+      const main = document.createElement('span');
+      main.className = 'ticket-list-main';
+      main.textContent = `${item.name} · ${item.summary}`;
+      main.title = `${item.name}: ${item.summary}`;
+
+      const tag = document.createElement('span');
+      tag.className = 'ticket-list-tag';
+      tag.dataset.tone = 'warning';
+      tag.textContent = item.code;
+
+      li.append(main, tag);
+      notesList.appendChild(li);
+    }
+    notesSection.appendChild(notesList);
+    sections.push(notesSection);
+  }
+
+  if (spec.references.length > 0) {
+    sections.push(
+      createReferencesSection(spec.references, 'Pinned Client Citations', spec.clientRef),
+    );
+  }
+
+  return {
+    eyebrow: `${spec.chainName.toUpperCase()} SPECIFICATION`,
+    title: `${spec.chainName} · ${spec.forkName}`,
+    badge: frame.shortName.toUpperCase(),
+    badgeTone: 'accent',
+    subtitle: spec.tagline,
+    barcodeSeed: `spec:${frame.chainId}:${spec.clientRef}`,
+    serialLeft: `SPEC-${frame.shortName.toUpperCase()}`,
+    serialRight: spec.cadenceLabel.toUpperCase(),
+    sections,
+  };
+}
+
 export class DrawerController {
   private readonly drawerEl: HTMLElement;
   private readonly scrimEl: HTMLElement;
   private readonly callbacks: DrawerCallbacks;
   private openState = false;
   private activeIdentityKey: string | null = null;
-  private lastSpecScenario: ScenarioId | null = null;
-  private readonly guideScenarioBtns = new Map<ScenarioId, HTMLButtonElement>();
+  private lastSpecScenario: string | null = null;
+  private readonly guideScenarioBtns = new Map<string, HTMLButtonElement>();
   private readonly handleKeyDown: (event: KeyboardEvent) => void;
   private readonly handleScrimClick: () => void;
 
@@ -1460,6 +1822,49 @@ export class DrawerController {
     this.renderTicket(model, 'spec');
   }
 
+  openProtocolInspectable(inspectable: ProtocolInspectable, frame: ProtocolFrame): void {
+    const model = buildProtocolInspectableTicket(inspectable, frame);
+    this.lastSpecScenario = null;
+    this.guideScenarioBtns.clear();
+    this.renderTicket(model, `protocol:${frame.chainId}:${inspectable.id}`);
+  }
+
+  openProtocolGuide(
+    frame: ProtocolFrame,
+    scenarios: readonly ProtocolScenario[],
+    onSelectScenario: (id: string) => void,
+  ): void {
+    const identityKey = `protocol-guide:${frame.chainId}`;
+    if (this.openState && this.activeIdentityKey === identityKey) {
+      this.syncGuideScenarioHighlight(frame.scenarioId);
+      return;
+    }
+    this.lastSpecScenario = null;
+    this.guideScenarioBtns.clear();
+    const model = buildProtocolGuideTicket(
+      frame,
+      scenarios,
+      onSelectScenario,
+      this.guideScenarioBtns,
+    );
+    this.renderTicket(model, identityKey);
+  }
+
+  openProtocolSpec(frame: ProtocolFrame): void {
+    const identityKey = `protocol-spec:${frame.chainId}`;
+    if (
+      this.openState &&
+      this.activeIdentityKey === identityKey &&
+      this.lastSpecScenario === frame.scenarioId
+    ) {
+      return;
+    }
+    this.lastSpecScenario = frame.scenarioId;
+    this.guideScenarioBtns.clear();
+    const model = buildProtocolSpecTicket(frame);
+    this.renderTicket(model, identityKey);
+  }
+
   close(): void {
     if (!this.openState) {
       return;
@@ -1473,7 +1878,7 @@ export class DrawerController {
     this.callbacks.onClose?.();
   }
 
-  private syncGuideScenarioHighlight(activeScenario: ScenarioId): void {
+  private syncGuideScenarioHighlight(activeScenario: string): void {
     for (const [id, btn] of this.guideScenarioBtns.entries()) {
       const isActive = id === activeScenario;
       btn.classList.toggle('is-active', isActive);

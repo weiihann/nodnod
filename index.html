@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>nodnod - Ethereum Glamsterdam visualizer</title>
+    <title>nodnod - Multi-Chain Consensus Visualizer</title>
     <script>
       (function () {
         var legacy = {
@@ -40,6 +40,7 @@
 
     <div class="chrome-layer">
       <header id="hud-top" class="hud-top" aria-label="Consensus telemetry and playback controls"></header>
+      <nav id="chain-bar" class="chain-bar" aria-label="Consensus chains"></nav>
       <nav id="scenario-bar" class="scenario-bar" aria-label="Consensus scenarios"></nav>
       <div id="phase-banner" class="phase-banner" role="status" aria-live="polite"></div>
 
@@ -47,6 +48,7 @@
         <span class="colophon-controls">A/D walk · SPACE hop · E nod · ? Guide · CLICK anything to inspect</span>
         <span class="colophon-sep" aria-hidden="true">·</span>
         <a
+          id="colophon-client"
           class="colophon-link"
           href="https://github.com/sigp/lighthouse/tree/88a18dbf23e081c1a3d61beeafd20e4cedb5f7ae"
           target="_blank"

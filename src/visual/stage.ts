@@ -359,12 +359,16 @@ export class ConsensusStage {
       });
       const phaseBanner = document.getElementById('phase-banner');
       const hudTop = document.getElementById('hud-top');
+      const chainBar = document.getElementById('chain-bar');
       const scenarioBar = document.getElementById('scenario-bar');
       if (phaseBanner !== null) {
         this.resizeObserver.observe(phaseBanner);
       }
       if (hudTop !== null) {
         this.resizeObserver.observe(hudTop);
+      }
+      if (chainBar !== null) {
+        this.resizeObserver.observe(chainBar);
       }
       if (scenarioBar !== null) {
         this.resizeObserver.observe(scenarioBar);
@@ -656,7 +660,7 @@ export class ConsensusStage {
     let safeBottom = 34;
 
     if (typeof document !== 'undefined') {
-      const topIds = ['hud-top', 'scenario-bar', 'phase-banner'] as const;
+      const topIds = ['hud-top', 'chain-bar', 'scenario-bar', 'phase-banner'] as const;
       let maxBottom = 0;
       for (const id of topIds) {
         const el = document.getElementById(id);
@@ -680,7 +684,7 @@ export class ConsensusStage {
       }
     }
 
-    safeTop = clamp(safeTop, 88, Math.min(200, height * 0.34));
+    safeTop = clamp(safeTop, 88, Math.min(220, height * 0.36));
     safeBottom = clamp(safeBottom, 24, 52);
     return { safeTop, safeBottom };
   }

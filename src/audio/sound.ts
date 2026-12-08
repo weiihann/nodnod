@@ -1,4 +1,5 @@
 import type { ConsensusEvent } from '../chains/ethereum-glamsterdam/engine.ts';
+import type { ProtocolEvent } from '../core/protocol.ts';
 
 interface VoiceSpec {
   readonly frequency: number;
@@ -54,6 +55,11 @@ const RATE_LIMIT_MS: Readonly<Record<string, number>> = {
   PTC_VERDICT: 180,
   SLOT_MISSED: 240,
   EPOCH_TRANSITION: 420,
+  PROTOCOL_PROPOSAL: 180,
+  PROTOCOL_QUORUM: 200,
+  PROTOCOL_FINALIZED: 260,
+  PROTOCOL_TIMEOUT: 240,
+  PROTOCOL_FAULT: 240,
   chirp: 90,
   hop: 75,
   reed: 65,
@@ -338,6 +344,125 @@ export class SoundEngine {
 
       default: {
         const _exhaustive: never = event;
+        void _exhaustive;
+      }
+    }
+  }
+
+  public playProtocolEvent(event: ProtocolEvent): void {
+    switch (event.kind) {
+      case 'PROPOSAL': {
+        if (!this.sfxEnabled || !this.allowRate('PROTOCOL_PROPOSAL')) {
+          return;
+        }
+        const root = event.tone === 'warning' ? 349.23 : 392.0;
+        this.spawnVoice({
+          frequency: root,
+          type: 'triangle',
+          gain: 0.15,
+          attackSec: 0.006,
+          decaySec: 0.22,
+          filterHz: 2400,
+        });
+        this.spawnVoice({
+          frequency: root * 1.5,
+          type: 'sine',
+          gain: 0.11,
+          attackSec: 0.008,
+          decaySec: 0.3,
+          delaySec: 0.045,
+        });
+        return;
+      }
+
+      case 'QUORUM': {
+        if (!this.audioEnabled || !this.allowRate('PROTOCOL_QUORUM')) {
+          return;
+        }
+        const notes: readonly number[] =
+          event.tone === 'positive'
+            ? [392.0, 440.0, 523.25, 659.25]
+            : [329.63, 392.0, 440.0];
+        for (let i = 0; i < notes.length; i += 1) {
+          const hz = notes[i] ?? 392.0;
+          this.spawnVoice({
+            frequency: hz,
+            type: 'sine',
+            gain: 0.085,
+            attackSec: 0.004,
+            decaySec: 0.19,
+            delaySec: i * 0.04,
+            filterHz: 2600,
+          });
+        }
+        return;
+      }
+
+      case 'FINALIZED': {
+        if (!this.sfxEnabled || !this.allowRate('PROTOCOL_FINALIZED')) {
+          return;
+        }
+        for (let i = 0; i < 4; i += 1) {
+          const hz = MAJ9_HARP_HZ[i] ?? 392.0;
+          this.spawnVoice({
+            frequency: hz * 1.5,
+            type: i % 2 === 0 ? 'triangle' : 'sine',
+            gain: 0.11 - i * 0.014,
+            attackSec: 0.006,
+            decaySec: 0.48,
+            delaySec: i * 0.045,
+            detuneCents: (i - 1.5) * 2,
+          });
+        }
+        return;
+      }
+
+      case 'TIMEOUT': {
+        if (!this.sfxEnabled || !this.allowRate('PROTOCOL_TIMEOUT')) {
+          return;
+        }
+        this.spawnVoice({
+          frequency: 293.66,
+          endFrequency: 233.08,
+          type: 'sine',
+          gain: 0.13,
+          attackSec: 0.01,
+          decaySec: 0.28,
+          filterHz: 1400,
+        });
+        return;
+      }
+
+      case 'FAULT': {
+        if (!this.sfxEnabled || !this.allowRate('PROTOCOL_FAULT')) {
+          return;
+        }
+        this.spawnVoice({
+          frequency: 270,
+          endFrequency: 180,
+          type: 'triangle',
+          gain: 0.17,
+          attackSec: 0.003,
+          decaySec: 0.12,
+          filterHz: 1100,
+          filterQ: 2.4,
+        });
+        this.spawnVoice({
+          frequency: 215,
+          endFrequency: 145,
+          type: 'triangle',
+          gain: 0.14,
+          attackSec: 0.003,
+          decaySec: 0.15,
+          delaySec: 0.085,
+          filterHz: 950,
+          filterQ: 2.1,
+        });
+        return;
+      }
+
+      default: {
+        const _exhaustive: never = event.kind;
         void _exhaustive;
       }
     }
