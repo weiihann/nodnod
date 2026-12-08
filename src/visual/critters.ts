@@ -1,3 +1,4 @@
+import type { MascotSpecies } from '../core/protocol.ts';
 import {
   MONO_FONT,
   buildRoundedRectPoints,
@@ -40,6 +41,7 @@ export interface CritterDrawState {
   readonly x: number;
   readonly y: number;
   readonly role: CritterRole;
+  readonly species?: MascotSpecies;
   readonly facing?: 1 | -1;
   readonly scale?: number;
   readonly accentColor?: string;
@@ -1059,6 +1061,967 @@ function drawHaulerBeanie(
   ctx.restore();
 }
 
+type NonBearSpecies = Exclude<MascotSpecies, 'polar-bear'>;
+
+interface SpeciesCoat {
+  readonly fur: string;
+  readonly furWash: string;
+  readonly belly: string;
+  readonly paw: string;
+  readonly cheek: string;
+  readonly earInner: string;
+}
+
+const SPECIES_COATS: Readonly<Record<NonBearSpecies, SpeciesCoat>> = {
+  hedgehog: {
+    fur: '#B99EF5',
+    furWash: '#9E81E3',
+    belly: '#FFF9F0',
+    paw: '#D9CAFA',
+    cheek: '#F59CA8',
+    earInner: '#FFF2E2',
+  },
+  shiba: {
+    fur: '#F5C99B',
+    furWash: '#E6AE78',
+    belly: '#FFF4E0',
+    paw: '#FFF4E0',
+    cheek: '#F59E96',
+    earInner: '#F7B7B5',
+  },
+  bunny: {
+    fur: '#FFF8E6',
+    furWash: '#F5DA82',
+    belly: '#FFFDF5',
+    paw: '#FFF8E6',
+    cheek: '#F6A5B0',
+    earInner: '#F7C6CF',
+  },
+  finch: {
+    fur: '#F7B2A8',
+    furWash: '#E69186',
+    belly: '#FFF7F4',
+    paw: '#F5CF6B',
+    cheek: '#F28A88',
+    earInner: '#F7B2A8',
+  },
+  cat: {
+    fur: '#F8FBFF',
+    furWash: '#D8F2EC',
+    belly: '#FFFFFF',
+    paw: '#F8FBFF',
+    cheek: '#F6A9B6',
+    earInner: '#F6BAC4',
+  },
+  'red-panda': {
+    fur: '#EB9A9E',
+    furWash: '#D67C85',
+    belly: '#FFF6F0',
+    paw: '#5C3B47',
+    cheek: '#F48B96',
+    earInner: '#FFF6F0',
+  },
+};
+
+function drawSpeciesFoot(
+  ctx: CanvasRenderingContext2D,
+  species: NonBearSpecies,
+  x: number,
+  y: number,
+  lift: number,
+  theme: ThemePalette,
+  compact: boolean,
+): void {
+  const outline = bearOutlineInk(theme);
+  const coat = SPECIES_COATS[species];
+  ctx.save();
+  ctx.translate(x, y - lift);
+  ctx.rotate(-lift * 0.045);
+
+  if (species === 'finch') {
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = compact ? 1.5 : 1.8;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, -3.5);
+    ctx.lineTo(0.8, 1.5);
+    ctx.moveTo(-4.2, 2.2);
+    ctx.lineTo(0.8, 1.5);
+    ctx.lineTo(5.6, 2.1);
+    ctx.moveTo(0.8, 1.5);
+    ctx.lineTo(3.2, 3.6);
+    ctx.stroke();
+
+    ctx.strokeStyle = coat.paw;
+    ctx.lineWidth = compact ? 0.85 : 1.05;
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  ctx.beginPath();
+  ctx.ellipse(1.2, 0, 6.8, 4.1, 0.06, 0, Math.PI * 2);
+  ctx.fillStyle = coat.paw;
+  ctx.fill();
+
+  if (species !== 'red-panda') {
+    ctx.beginPath();
+    ctx.ellipse(1.2, 1.2, 5.2, 2.0, 0.06, 0, Math.PI * 2);
+    ctx.fillStyle = hexToRgba(coat.furWash, 0.55);
+    ctx.fill();
+  }
+
+  ctx.beginPath();
+  ctx.ellipse(1.2, 0, 6.8, 4.1, 0.06, 0, Math.PI * 2);
+  ctx.lineWidth = compact ? 1.45 : 1.75;
+  ctx.strokeStyle = outline;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawSpeciesArm(
+  ctx: CanvasRenderingContext2D,
+  species: NonBearSpecies,
+  pivotX: number,
+  pivotY: number,
+  angle: number,
+  theme: ThemePalette,
+  compact: boolean,
+): void {
+  const outline = bearOutlineInk(theme);
+  const coat = SPECIES_COATS[species];
+  ctx.save();
+  ctx.translate(pivotX, pivotY);
+  ctx.rotate(angle);
+
+  if (species === 'finch') {
+    ctx.beginPath();
+    ctx.ellipse(4.6, 5.6, 7.2, 10.6, -0.34, 0, Math.PI * 2);
+    ctx.fillStyle = coat.fur;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.ellipse(3.6, 8.2, 5.1, 6.4, -0.34, 0, Math.PI * 2);
+    ctx.fillStyle = hexToRgba(coat.furWash, 0.65);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.ellipse(4.6, 5.6, 7.2, 10.6, -0.34, 0, Math.PI * 2);
+    ctx.lineWidth = compact ? 1.45 : 1.75;
+    ctx.strokeStyle = outline;
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  ctx.beginPath();
+  ctx.ellipse(4.5, 5.0, 5.8, 8.2, -0.28, 0, Math.PI * 2);
+  ctx.fillStyle = species === 'red-panda' ? coat.paw : coat.fur;
+  ctx.fill();
+
+  if (species !== 'red-panda') {
+    ctx.beginPath();
+    ctx.ellipse(3.4, 6.8, 4.2, 5.4, -0.28, 0, Math.PI * 2);
+    ctx.fillStyle = hexToRgba(coat.furWash, 0.52);
+    ctx.fill();
+  }
+
+  ctx.beginPath();
+  ctx.ellipse(4.5, 5.0, 5.8, 8.2, -0.28, 0, Math.PI * 2);
+  ctx.lineWidth = compact ? 1.45 : 1.75;
+  ctx.strokeStyle = outline;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawSpeciesTail(
+  ctx: CanvasRenderingContext2D,
+  species: NonBearSpecies,
+  theme: ThemePalette,
+  compact: boolean,
+  flapWave: number,
+): void {
+  const outline = bearOutlineInk(theme);
+  const coat = SPECIES_COATS[species];
+  const lw = compact ? 1.35 : 1.65;
+  ctx.save();
+
+  switch (species) {
+    case 'hedgehog': {
+      ctx.beginPath();
+      ctx.arc(-19.5, -13, 4.2, 0, Math.PI * 2);
+      ctx.fillStyle = coat.furWash;
+      ctx.fill();
+      ctx.lineWidth = lw;
+      ctx.strokeStyle = outline;
+      ctx.stroke();
+      break;
+    }
+    case 'shiba': {
+      ctx.translate(-16.5, -16.5);
+      ctx.rotate(-0.18 + flapWave * 0.14);
+      ctx.beginPath();
+      ctx.moveTo(0, 4);
+      ctx.bezierCurveTo(-13, 2, -16, -12, -5, -14);
+      ctx.bezierCurveTo(2, -15, 4, -6, -3, -5);
+      ctx.bezierCurveTo(-6, -4, -6, 0, 1, 0);
+      ctx.closePath();
+      ctx.fillStyle = coat.fur;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(-6.5, -9.2, 3.6, 0, Math.PI * 2);
+      ctx.fillStyle = coat.belly;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(0, 4);
+      ctx.bezierCurveTo(-13, 2, -16, -12, -5, -14);
+      ctx.bezierCurveTo(2, -15, 4, -6, -3, -5);
+      ctx.lineWidth = lw;
+      ctx.strokeStyle = outline;
+      ctx.stroke();
+      break;
+    }
+    case 'bunny': {
+      ctx.translate(-19.5, -13);
+      ctx.fillStyle = coat.belly;
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(-2.6, -2.2, 3.4, 0, Math.PI * 2);
+      ctx.arc(-2.2, 2.4, 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = coat.belly;
+      ctx.fill();
+      break;
+    }
+    case 'finch': {
+      ctx.translate(-18.5, -14);
+      ctx.rotate(flapWave * 0.08);
+      ctx.beginPath();
+      ctx.moveTo(2, -2);
+      ctx.lineTo(-10.5, -7.5);
+      ctx.lineTo(-8.5, -1);
+      ctx.lineTo(-12, 3);
+      ctx.lineTo(1.5, 3.5);
+      ctx.closePath();
+      ctx.fillStyle = coat.furWash;
+      ctx.fill();
+      ctx.lineWidth = lw;
+      ctx.strokeStyle = outline;
+      ctx.stroke();
+      break;
+    }
+    case 'cat': {
+      ctx.translate(-16, -12);
+      ctx.rotate(flapWave * 0.12);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(-11, -1, -15, -14, -7.5, -20.5);
+      ctx.bezierCurveTo(-3.5, -23.5, 0.5, -20.5, -2.5, -16.8);
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = compact ? 5.6 : 6.4;
+      ctx.stroke();
+
+      ctx.strokeStyle = coat.fur;
+      ctx.lineWidth = compact ? 3.1 : 3.7;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(-3.8, -18.8, 2.2, 0, Math.PI * 2);
+      ctx.fillStyle = coat.furWash;
+      ctx.fill();
+      break;
+    }
+    case 'red-panda': {
+      ctx.translate(-15.5, -11.5);
+      ctx.rotate(-0.1 + flapWave * 0.12);
+      ctx.beginPath();
+      ctx.ellipse(-9.5, -2.5, 11.5, 6.2, -0.32, 0, Math.PI * 2);
+      ctx.fillStyle = coat.fur;
+      ctx.fill();
+
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = coat.belly;
+      ctx.fillRect(-15.5, -11, 3.6, 18);
+      ctx.fillRect(-7.5, -11, 3.6, 18);
+      ctx.fillStyle = coat.paw;
+      ctx.beginPath();
+      ctx.arc(-20.5, 0.5, 5.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.ellipse(-9.5, -2.5, 11.5, 6.2, -0.32, 0, Math.PI * 2);
+      ctx.lineWidth = lw;
+      ctx.strokeStyle = outline;
+      ctx.stroke();
+      break;
+    }
+    default: {
+      const _exhaustive: never = species;
+      void _exhaustive;
+    }
+  }
+
+  ctx.restore();
+}
+
+function drawSpeciesTorso(
+  ctx: CanvasRenderingContext2D,
+  species: NonBearSpecies,
+  theme: ThemePalette,
+  compact: boolean,
+  squishy: boolean,
+  bellyLagX: number,
+  bellyLagY: number,
+  nodDipY: number,
+  seed: number,
+  boilFrame?: BoilFrame,
+): void {
+  const outline = bearOutlineInk(theme);
+  const coat = SPECIES_COATS[species];
+
+  if (species === 'hedgehog') {
+    ctx.save();
+    ctx.fillStyle = coat.furWash;
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = compact ? 1.4 : 1.7;
+    const backSpines: readonly (readonly [number, number, number])[] = [
+      [-18.5, -27, -2.35],
+      [-21.2, -20.5, -2.85],
+      [-20.4, -14, -3.35],
+    ];
+    for (const [sx, sy, rot] of backSpines) {
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(rot);
+      ctx.beginPath();
+      ctx.moveTo(-4, -3.5);
+      ctx.quadraticCurveTo(0, -10.5, 4, -3.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  const rx = species === 'finch' ? 21.8 : squishy ? 21.6 : 20.4;
+  const ry = species === 'finch' ? 18.2 : squishy ? 17.4 : 16.8;
+
+  if (compact) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(0, -19.5, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fillStyle = coat.fur;
+    ctx.fill();
+
+    ctx.save();
+    ctx.clip();
+    ctx.beginPath();
+    ctx.ellipse(-6.5 + bellyLagX * 0.5, -12.5 + bellyLagY * 0.5, rx * 0.9, ry * 0.85, 0, 0, Math.PI * 2);
+    ctx.fillStyle = hexToRgba(coat.furWash, 0.58);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.ellipse(4.8 + bellyLagX * 0.45, -18.5 + bellyLagY * 0.45, rx * 0.58, ry * 0.68, 0.04, 0, Math.PI * 2);
+    ctx.fillStyle = coat.belly;
+    ctx.fill();
+    ctx.restore();
+
+    ctx.beginPath();
+    ctx.ellipse(0, -19.5, rx, ry, 0, 0, Math.PI * 2);
+    ctx.lineWidth = 1.65;
+    ctx.strokeStyle = outline;
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  drawWashShape(
+    ctx,
+    BEAR_TORSO_OUTLINE,
+    coat.furWash,
+    theme,
+    2.0 + bellyLagX * 0.3,
+    2.2 + bellyLagY * 0.24,
+    theme.isDark ? 0.58 : 0.72,
+  );
+  const bodyOpts =
+    boilFrame === undefined
+      ? {
+          closed: true,
+          fillStyle: coat.fur,
+          strokeStyle: outline,
+          lineWidth: 1.9,
+          wobble: 0.7,
+          stepLength: 12,
+          doublePass: true,
+          seed,
+        }
+      : {
+          closed: true,
+          fillStyle: coat.fur,
+          strokeStyle: outline,
+          lineWidth: 1.9,
+          wobble: 0.7,
+          stepLength: 12,
+          doublePass: true,
+          seed,
+          boilFrame,
+        };
+  drawInkPath(ctx, BEAR_TORSO_OUTLINE, bodyOpts);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(
+    -6.2 + bellyLagX * 0.5,
+    -13 + bellyLagY * 0.45,
+    10.5,
+    8.2,
+    -0.24,
+    0,
+    Math.PI * 2,
+  );
+  ctx.fillStyle = hexToRgba(coat.furWash, 0.5);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.ellipse(
+    4.6 + bellyLagX * 0.55,
+    -18 + bellyLagY * 0.48 + nodDipY * 0.2,
+    11.4,
+    11.8,
+    0.04,
+    0,
+    Math.PI * 2,
+  );
+  ctx.fillStyle = coat.belly;
+  ctx.fill();
+  ctx.lineWidth = 1.0;
+  ctx.strokeStyle = hexToRgba(coat.furWash, 0.65);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawPointedEar(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  angle: number,
+  width: number,
+  height: number,
+  outerColor: string,
+  innerColor: string,
+  outline: string,
+  compact: boolean,
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+
+  ctx.beginPath();
+  ctx.moveTo(-width * 0.5, 2.5);
+  ctx.quadraticCurveTo(-width * 0.35, -height * 0.65, 0, -height);
+  ctx.quadraticCurveTo(width * 0.35, -height * 0.65, width * 0.5, 2.5);
+  ctx.closePath();
+  ctx.fillStyle = outerColor;
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(-width * 0.27, 0.8);
+  ctx.quadraticCurveTo(-width * 0.16, -height * 0.45, 0, -height * 0.66);
+  ctx.quadraticCurveTo(width * 0.16, -height * 0.45, width * 0.27, 0.8);
+  ctx.closePath();
+  ctx.fillStyle = innerColor;
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(-width * 0.5, 2.5);
+  ctx.quadraticCurveTo(-width * 0.35, -height * 0.65, 0, -height);
+  ctx.quadraticCurveTo(width * 0.35, -height * 0.65, width * 0.5, 2.5);
+  ctx.closePath();
+  ctx.lineWidth = compact ? 1.45 : 1.75;
+  ctx.strokeStyle = outline;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawSpeciesHead(
+  ctx: CanvasRenderingContext2D,
+  species: NonBearSpecies,
+  theme: ThemePalette,
+  compact: boolean,
+  bellyLagX: number,
+  bellyLagY: number,
+  nodPhase: number,
+  seed: number,
+  boilFrame?: BoilFrame,
+): void {
+  const outline = bearOutlineInk(theme);
+  const coat = SPECIES_COATS[species];
+  const earBob = Math.sin(nodPhase) * 0.16;
+
+  if (species === 'hedgehog') {
+    ctx.save();
+    const quillAngles: readonly number[] = [
+      -2.75, -2.4, -2.02, -1.65, -1.28, -0.92, -0.58, -0.25,
+    ];
+    for (let i = 0; i < quillAngles.length; i += 1) {
+      const a = quillAngles[i]!;
+      const bx = -1 + Math.cos(a) * 16.2;
+      const by = -45.5 + Math.sin(a) * 13.8;
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.rotate(a + Math.PI * 0.5);
+      ctx.beginPath();
+      ctx.moveTo(-4.8, 3);
+      ctx.quadraticCurveTo(0, -10.5, 4.8, 3);
+      ctx.closePath();
+      ctx.fillStyle = i % 2 === 0 ? coat.fur : '#C9B2FF';
+      ctx.fill();
+      ctx.lineWidth = compact ? 1.35 : 1.65;
+      ctx.strokeStyle = outline;
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+
+    for (const [ex, ey] of [
+      [-11.5, -53.5],
+      [11.8, -53.8],
+    ] as const) {
+      ctx.save();
+      ctx.translate(ex, ey);
+      ctx.beginPath();
+      ctx.arc(0, 0, 4.4, 0, Math.PI * 2);
+      ctx.fillStyle = coat.furWash;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0.3, 0.4, 2.3, 0, Math.PI * 2);
+      ctx.fillStyle = coat.earInner;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, 0, 4.4, 0, Math.PI * 2);
+      ctx.lineWidth = compact ? 1.35 : 1.65;
+      ctx.strokeStyle = outline;
+      ctx.stroke();
+      ctx.restore();
+    }
+  } else if (species === 'shiba') {
+    drawPointedEar(ctx, -10.8, -55, -0.34, 11.2, 13.5, coat.fur, coat.earInner, outline, compact);
+    drawPointedEar(ctx, 12.2, -55, 0.28, 11.2, 13.5, coat.fur, coat.earInner, outline, compact);
+  } else if (species === 'bunny') {
+    const drawBunnyEar = (ex: number, ey: number, baseRot: number, flop: number): void => {
+      ctx.save();
+      ctx.translate(ex, ey);
+      ctx.rotate(baseRot + flop);
+      ctx.beginPath();
+      ctx.ellipse(0, -11.5, 5.1, 13.8, 0, 0, Math.PI * 2);
+      ctx.fillStyle = coat.fur;
+      ctx.fill();
+
+      ctx.save();
+      ctx.clip();
+      ctx.beginPath();
+      ctx.ellipse(0, -21, 6.2, 7.2, 0, 0, Math.PI * 2);
+      ctx.fillStyle = coat.furWash;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(0.2, -10.5, 2.6, 8.2, 0, 0, Math.PI * 2);
+      ctx.fillStyle = coat.earInner;
+      ctx.fill();
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.ellipse(0, -11.5, 5.1, 13.8, 0, 0, Math.PI * 2);
+      ctx.lineWidth = compact ? 1.45 : 1.75;
+      ctx.strokeStyle = outline;
+      ctx.stroke();
+      ctx.restore();
+    };
+    drawBunnyEar(-10.2, -55.5, -0.38, -earBob);
+    drawBunnyEar(11.6, -55.5, 0.34, earBob * 1.15);
+  } else if (species === 'finch') {
+    ctx.save();
+    ctx.translate(0.5, -58.5);
+    ctx.beginPath();
+    ctx.moveTo(-4, 2);
+    ctx.quadraticCurveTo(-8, -9.5, -1, -7.5);
+    ctx.quadraticCurveTo(2.5, -13, 6.5, -5.5);
+    ctx.quadraticCurveTo(3.5, 0, 3, 2);
+    ctx.closePath();
+    ctx.fillStyle = coat.fur;
+    ctx.fill();
+    ctx.lineWidth = compact ? 1.35 : 1.65;
+    ctx.strokeStyle = outline;
+    ctx.stroke();
+    ctx.restore();
+  } else if (species === 'cat') {
+    drawPointedEar(ctx, -10.6, -55.2, -0.3, 10.6, 13.8, coat.fur, coat.earInner, outline, compact);
+    drawPointedEar(ctx, 12.2, -55.2, 0.26, 10.6, 13.8, coat.fur, coat.earInner, outline, compact);
+  } else if (species === 'red-panda') {
+    for (const [ex, ey] of [
+      [-11.2, -55.8],
+      [12.4, -55.8],
+    ] as const) {
+      ctx.save();
+      ctx.translate(ex, ey);
+      ctx.beginPath();
+      ctx.arc(0, 0, 6.2, 0, Math.PI * 2);
+      ctx.fillStyle = coat.paw;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0.4, 0.5, 3.9, 0, Math.PI * 2);
+      ctx.fillStyle = coat.earInner;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, 0, 6.2, 0, Math.PI * 2);
+      ctx.lineWidth = compact ? 1.45 : 1.75;
+      ctx.strokeStyle = outline;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  ctx.save();
+  if (compact) {
+    ctx.beginPath();
+    ctx.ellipse(1.4, -45.4, 16.8, 13.9, 0, 0, Math.PI * 2);
+    ctx.fillStyle = coat.fur;
+    ctx.fill();
+
+    ctx.save();
+    ctx.clip();
+    ctx.beginPath();
+    ctx.ellipse(-4.8 + bellyLagX * 0.35, -39.5 + bellyLagY * 0.3, 15.2, 11.4, 0, 0, Math.PI * 2);
+    ctx.fillStyle = hexToRgba(coat.furWash, 0.56);
+    ctx.fill();
+    if (species === 'hedgehog' || species === 'shiba' || species === 'red-panda') {
+      ctx.beginPath();
+      ctx.ellipse(4.2, -41.5, 13.2, 9.6, 0, 0, Math.PI * 2);
+      ctx.fillStyle = coat.belly;
+      ctx.fill();
+    }
+    ctx.restore();
+
+    ctx.beginPath();
+    ctx.ellipse(1.4, -45.4, 16.8, 13.9, 0, 0, Math.PI * 2);
+    ctx.lineWidth = 1.65;
+    ctx.strokeStyle = outline;
+    ctx.stroke();
+  } else {
+    drawWashShape(
+      ctx,
+      BEAR_HEAD_OUTLINE,
+      coat.furWash,
+      theme,
+      1.6 + bellyLagX * 0.26,
+      2.0 + bellyLagY * 0.2,
+      theme.isDark ? 0.56 : 0.72,
+    );
+    const headOpts =
+      boilFrame === undefined
+        ? {
+            closed: true,
+            fillStyle: coat.fur,
+            strokeStyle: outline,
+            lineWidth: 1.85,
+            wobble: 0.62,
+            stepLength: 11,
+            doublePass: true,
+            seed: seed + 17,
+          }
+        : {
+            closed: true,
+            fillStyle: coat.fur,
+            strokeStyle: outline,
+            lineWidth: 1.85,
+            wobble: 0.62,
+            stepLength: 11,
+            doublePass: true,
+            seed: seed + 17,
+            boilFrame,
+          };
+    drawInkPath(ctx, BEAR_HEAD_OUTLINE, headOpts);
+
+    if (species === 'hedgehog') {
+      ctx.beginPath();
+      ctx.ellipse(3.6, -42.2, 13.4, 10.2, 0, 0, Math.PI * 2);
+      ctx.fillStyle = coat.belly;
+      ctx.fill();
+    } else if (species === 'shiba') {
+      ctx.beginPath();
+      ctx.ellipse(3.6, -40.2, 13.6, 8.8, 0, 0, Math.PI * 2);
+      ctx.fillStyle = coat.belly;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(-13.8, -41.2, 4.2, 3.0, -0.2, 0, Math.PI * 2);
+      ctx.ellipse(16.6, -41.2, 4.0, 2.8, 0.2, 0, Math.PI * 2);
+      ctx.fillStyle = coat.belly;
+      ctx.fill();
+    } else if (species === 'cat') {
+      ctx.beginPath();
+      ctx.ellipse(-7.8, -39.2, 6.2, 4.4, -0.3, 0, Math.PI * 2);
+      ctx.fillStyle = hexToRgba(coat.furWash, 0.72);
+      ctx.fill();
+    } else if (species === 'red-panda') {
+      ctx.beginPath();
+      ctx.ellipse(3.6, -39.8, 12.6, 7.6, 0, 0, Math.PI * 2);
+      ctx.fillStyle = coat.belly;
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.ellipse(-7.2 + bellyLagX * 0.25, -38.8 + bellyLagY * 0.2, 6.2, 4.6, -0.35, 0, Math.PI * 2);
+      ctx.fillStyle = hexToRgba(coat.furWash, 0.55);
+      ctx.fill();
+    }
+  }
+
+  if (species === 'red-panda') {
+    ctx.beginPath();
+    ctx.roundRect(-13.2, -54.8, 28.8, 3.8, 1.9);
+    ctx.fillStyle = '#E35B6E';
+    ctx.fill();
+    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = outline;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(-13.2, -53.2);
+    ctx.lineTo(-19.5, -55.4);
+    ctx.lineTo(-17.8, -50.6);
+    ctx.closePath();
+    ctx.fillStyle = '#E35B6E';
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawSpeciesFace(
+  ctx: CanvasRenderingContext2D,
+  species: NonBearSpecies,
+  mood: CritterMood,
+  blink: number,
+  theme: ThemePalette,
+  compact: boolean,
+): void {
+  const featureInk = bearFeatureInk(theme);
+  const coat = SPECIES_COATS[species];
+  const closedEyes = blink > 0.65 || mood === 'sleepy';
+  const happyEyes = mood === 'happy' || mood === 'celebrate';
+  const eyePositions: readonly { readonly x: number; readonly y: number }[] = [
+    { x: -2.6, y: -46.2 },
+    { x: 9.6, y: -46.2 },
+  ];
+
+  ctx.fillStyle = hexToRgba(coat.cheek, theme.isDark ? 0.52 : 0.46);
+  ctx.beginPath();
+  ctx.ellipse(-7.4, -40.8, 3.8, 2.3, 0, 0, Math.PI * 2);
+  ctx.ellipse(13.2, -40.8, 3.5, 2.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (species === 'red-panda') {
+    ctx.fillStyle = coat.belly;
+    ctx.beginPath();
+    ctx.ellipse(-2.8, -50.2, 2.2, 1.35, -0.2, 0, Math.PI * 2);
+    ctx.ellipse(9.8, -50.2, 2.2, 1.35, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = featureInk;
+
+  for (const eye of eyePositions) {
+    if (closedEyes) {
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(eye.x, eye.y + 0.5, 2.6, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+    } else if (happyEyes) {
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.arc(eye.x, eye.y + 1.5, 2.9, Math.PI * 1.12, Math.PI * 1.88);
+      ctx.stroke();
+    } else if (species === 'cat') {
+      const r = mood === 'alert' ? 3.55 : 3.2;
+      ctx.fillStyle = '#4BD6B4';
+      ctx.beginPath();
+      ctx.arc(eye.x, eye.y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 1.05;
+      ctx.strokeStyle = featureInk;
+      ctx.stroke();
+
+      ctx.fillStyle = featureInk;
+      ctx.beginPath();
+      ctx.ellipse(eye.x, eye.y, r * 0.44, r * 0.68, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(eye.x + 1.0, eye.y - 1.0, 1.05, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      const r = mood === 'alert' ? 3.05 : 2.55;
+      ctx.fillStyle = featureInk;
+      ctx.beginPath();
+      ctx.arc(eye.x, eye.y, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(eye.x + 0.8, eye.y - 0.85, mood === 'alert' ? 1.1 : 0.85, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  if (mood === 'determined') {
+    ctx.lineWidth = 1.75;
+    ctx.strokeStyle = featureInk;
+    ctx.beginPath();
+    ctx.moveTo(-5.6, -50.6);
+    ctx.lineTo(0.2, -48.8);
+    ctx.moveTo(12.6, -50.6);
+    ctx.lineTo(7.2, -48.8);
+    ctx.stroke();
+  } else if (mood === 'worried') {
+    ctx.lineWidth = 1.65;
+    ctx.strokeStyle = featureInk;
+    ctx.beginPath();
+    ctx.moveTo(-5.6, -48.8);
+    ctx.lineTo(0.2, -50.6);
+    ctx.moveTo(12.4, -48.8);
+    ctx.lineTo(7.2, -50.6);
+    ctx.stroke();
+
+    if (!compact) {
+      ctx.fillStyle = theme.cobalt;
+      ctx.beginPath();
+      ctx.moveTo(-12.2, -50.8);
+      ctx.quadraticCurveTo(-9.4, -46.2, -12.2, -44.8);
+      ctx.quadraticCurveTo(-15.0, -46.2, -12.2, -50.8);
+      ctx.fill();
+    }
+  }
+
+  if (species === 'finch') {
+    const openBeak = mood === 'celebrate' || mood === 'alert';
+    ctx.beginPath();
+    ctx.moveTo(1.2, -43.5);
+    ctx.lineTo(8.2, -41.4);
+    ctx.lineTo(1.6, -39.2);
+    ctx.closePath();
+    ctx.fillStyle = '#F5CF6B';
+    ctx.fill();
+    ctx.lineWidth = 1.3;
+    ctx.strokeStyle = featureInk;
+    ctx.stroke();
+
+    if (openBeak) {
+      ctx.beginPath();
+      ctx.moveTo(1.8, -39.4);
+      ctx.lineTo(6.8, -38.0);
+      ctx.lineTo(2.4, -36.8);
+      ctx.closePath();
+      ctx.fillStyle = '#E8A84C';
+      ctx.fill();
+      ctx.stroke();
+    }
+    return;
+  }
+
+  if (species === 'cat') {
+    ctx.strokeStyle = hexToRgba(featureInk, 0.7);
+    ctx.lineWidth = 1.0;
+    const whiskers: readonly (readonly [number, number, number, number])[] = [
+      [-9.5, -42.2, -16.8, -43.5],
+      [-9.5, -40.4, -17.2, -40.6],
+      [-9.5, -38.6, -16.4, -37.5],
+      [14.2, -42.2, 21.2, -43.5],
+      [14.2, -40.4, 21.6, -40.6],
+      [14.2, -38.6, 20.8, -37.5],
+    ];
+    for (const [x0, y0, x1, y1] of whiskers) {
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.stroke();
+    }
+  }
+
+  if (species === 'bunny' || species === 'cat') {
+    ctx.beginPath();
+    ctx.moveTo(2.3, -43.2);
+    ctx.lineTo(6.1, -43.2);
+    ctx.lineTo(4.2, -40.8);
+    ctx.closePath();
+    ctx.fillStyle = '#F299A6';
+    ctx.fill();
+    ctx.lineWidth = 0.9;
+    ctx.strokeStyle = featureInk;
+    ctx.stroke();
+  } else if (species === 'hedgehog') {
+    ctx.beginPath();
+    ctx.ellipse(4.4, -41.4, 3.8, 2.8, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(4.8, -42.2, 2.2, 0, Math.PI * 2);
+    ctx.fillStyle = featureInk;
+    ctx.fill();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(1.8, -43.2);
+    ctx.quadraticCurveTo(4.3, -44.1, 6.8, -43.2);
+    ctx.quadraticCurveTo(6.4, -40.8, 4.3, -40.3);
+    ctx.quadraticCurveTo(2.2, -40.8, 1.8, -43.2);
+    ctx.closePath();
+    ctx.fillStyle = featureInk;
+    ctx.fill();
+  }
+
+  const openMouth = mood === 'celebrate' || mood === 'alert';
+  ctx.strokeStyle = featureInk;
+  ctx.lineWidth = 1.3;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(4.2, -40.6);
+  ctx.lineTo(4.2, -38.7);
+  ctx.stroke();
+
+  if (openMouth) {
+    ctx.beginPath();
+    ctx.arc(4.2, -38.3, 2.3, 0.08 * Math.PI, 0.92 * Math.PI);
+    ctx.closePath();
+    ctx.fillStyle = '#F497A6';
+    ctx.fill();
+    ctx.stroke();
+  } else if (mood === 'worried') {
+    ctx.beginPath();
+    ctx.arc(4.2, -36.5, 2.3, 1.15 * Math.PI, 1.85 * Math.PI);
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.arc(2.4, -38.6, 1.85, 0.12 * Math.PI, 0.92 * Math.PI);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(6.0, -38.6, 1.85, 0.08 * Math.PI, 0.88 * Math.PI);
+    ctx.stroke();
+  }
+}
+
 export function drawCritter(
   ctx: CanvasRenderingContext2D,
   state: CritterDrawState,
@@ -1079,6 +2042,7 @@ export function drawCritter(
   const accent = state.accentColor ?? defaultRoleAccent(state.role, theme);
   const compact = (state.lod ?? (scale < 0.62 ? 'compact' : 'full')) === 'compact';
   const seed = state.seed ?? hashSeed(`${state.role}-${Math.round(state.x)}`);
+  const species: MascotSpecies = state.species ?? 'polar-bear';
   const nod = computeNodOffset(nodPhase);
   const outline = bearOutlineInk(theme);
 
@@ -1128,18 +2092,41 @@ export function drawCritter(
     ctx.fill();
   }
 
-  drawBearFoot(ctx, -7.2, -2.5, leftFootLift, theme, compact);
-  drawBearFoot(ctx, 7.2, -2.5, rightFootLift, theme, compact);
+  if (species === 'polar-bear') {
+    drawBearFoot(ctx, -7.2, -2.5, leftFootLift, theme, compact);
+    drawBearFoot(ctx, 7.2, -2.5, rightFootLift, theme, compact);
+  } else {
+    drawSpeciesFoot(ctx, species, -7.2, -2.5, leftFootLift, theme, compact);
+    drawSpeciesFoot(ctx, species, 7.2, -2.5, rightFootLift, theme, compact);
+  }
 
   ctx.save();
   ctx.translate(0, -6);
   ctx.rotate(lean + waddleRock);
   ctx.translate(0, 6);
 
-  drawBearTail(ctx, theme, compact);
-  drawBearArm(ctx, -16, -27, backArmAngle, theme, compact);
+  if (species === 'polar-bear') {
+    drawBearTail(ctx, theme, compact);
+    drawBearArm(ctx, -16, -27, backArmAngle, theme, compact);
+  } else {
+    drawSpeciesTail(ctx, species, theme, compact, flapWave);
+    drawSpeciesArm(ctx, species, -16, -27, backArmAngle, theme, compact);
+  }
 
-  if (compact) {
+  if (species !== 'polar-bear') {
+    drawSpeciesTorso(
+      ctx,
+      species,
+      theme,
+      compact,
+      state.role === 'attester',
+      bellyLagX,
+      bellyLagY,
+      nod.dipY,
+      seed,
+      state.boilFrame,
+    );
+  } else if (compact) {
     drawSmoothBearTorso(
       ctx,
       theme,
@@ -1225,16 +2212,31 @@ export function drawCritter(
   ctx.rotate(nod.pitch);
   ctx.translate(0, 34 + nod.dipY);
 
-  drawBearHead(
-    ctx,
-    theme,
-    compact,
-    bellyLagX,
-    bellyLagY,
-    seed,
-    state.boilFrame,
-  );
-  drawBearFace(ctx, mood, blink, theme, compact);
+  if (species === 'polar-bear') {
+    drawBearHead(
+      ctx,
+      theme,
+      compact,
+      bellyLagX,
+      bellyLagY,
+      seed,
+      state.boilFrame,
+    );
+    drawBearFace(ctx, mood, blink, theme, compact);
+  } else {
+    drawSpeciesHead(
+      ctx,
+      species,
+      theme,
+      compact,
+      bellyLagX,
+      bellyLagY,
+      nodPhase,
+      seed,
+      state.boilFrame,
+    );
+    drawSpeciesFace(ctx, species, mood, blink, theme, compact);
+  }
 
   switch (state.role) {
     case 'keeper':
@@ -1262,7 +2264,11 @@ export function drawCritter(
 
   ctx.restore();
 
-  drawBearArm(ctx, 10.5, -26.5, frontArmAngle, theme, compact);
+  if (species === 'polar-bear') {
+    drawBearArm(ctx, 10.5, -26.5, frontArmAngle, theme, compact);
+  } else {
+    drawSpeciesArm(ctx, species, 10.5, -26.5, frontArmAngle, theme, compact);
+  }
 
   switch (state.role) {
     case 'keeper':
