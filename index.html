@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en" data-theme="paper">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>nodnod - consensus visualizer</title>
+    <script>
+      (function () {
+        try {
+          var saved = window.localStorage.getItem('nodnod-theme');
+          if (saved === 'paper' || saved === 'blueprint' || saved === 'matcha' || saved === 'plum') {
+            document.documentElement.setAttribute('data-theme', saved);
+          } else {
+            document.documentElement.setAttribute('data-theme', 'paper');
+          }
+        } catch (_err) {
+          document.documentElement.setAttribute('data-theme', 'paper');
+        }
+      })();
+    </script>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <canvas id="stage" aria-label="nodnod consensus interactive stage"></canvas>
+
+    <div class="chrome-layer">
+      <header id="hud-top" class="hud-top" aria-label="Consensus telemetry and playback controls"></header>
+      <nav id="scenario-bar" class="scenario-bar" aria-label="Consensus scenarios"></nav>
+      <div id="phase-banner" class="phase-banner" role="status" aria-live="polite"></div>
+
+      <footer class="colophon" aria-label="Controls and client reference">
+        <span class="colophon-controls">A/D walk · SPACE hop · E nod · CLICK anything to inspect</span>
+        <span class="colophon-sep" aria-hidden="true">·</span>
+        <a
+          class="colophon-link"
+          href="https://github.com/sigp/lighthouse/tree/88a18dbf23e081c1a3d61beeafd20e4cedb5f7ae"
+          target="_blank"
+          rel="noopener noreferrer"
+          >sigp/lighthouse@88a18db</a
+        >
+      </footer>
+    </div>
+
+    <aside id="loupe" class="loupe" hidden aria-hidden="true"></aside>
+    <div id="drawer-scrim" class="drawer-scrim" hidden></div>
+    <aside
+      id="ticket-drawer"
+      class="ticket-drawer"
+      hidden
+      role="dialog"
+      aria-modal="false"
+      aria-label="Protocol entity inspector"
+    ></aside>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
