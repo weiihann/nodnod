@@ -1,6 +1,7 @@
 import { SoundEngine } from './audio/sound.ts';
 import {
   GlamsterdamSimulation,
+  SLOT_DURATION_MS,
   type ConsensusEvent,
   type EntityQuery,
   type GlamsterdamSnapshot,
@@ -64,18 +65,12 @@ function nextTheme(current: ThemeId): ThemeId {
   return THEME_ORDER[nextIndex] ?? DEFAULT_THEME_ID;
 }
 
-function isEditableOrControlTarget(target: EventTarget | null): boolean {
+function isTextInputOrSliderTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
     return false;
   }
   const tag = target.tagName;
-  if (
-    tag === 'INPUT' ||
-    tag === 'TEXTAREA' ||
-    tag === 'SELECT' ||
-    tag === 'BUTTON' ||
-    tag === 'A'
-  ) {
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
     return true;
   }
   if (target.isContentEditable) {
@@ -84,25 +79,33 @@ function isEditableOrControlTarget(target: EventTarget | null): boolean {
   return target.getAttribute('role') === 'slider';
 }
 
-function requireElement<T extends HTMLElement>(id: string): T {
-  const el = document.getElementById(id);
-  if (el === null) {
-    throw new Error(`Required DOM element #${id} not found`);
+function isButtonOrLinkTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
   }
-  return el as T;
+  return target.tagName === 'BUTTON' || target.tagName === 'A';
+}
+
+function requireElement<T extends HTMLElement>(id: string, ctor: new () => T): T {
+  const el = document.getElementById(id);
+  if (!(el instanceof ctor)) {
+    throw new Error(`Required DOM element #${id} not found or has unexpected type`);
+  }
+  return el;
 }
 
 function bootstrap(): void {
-  const stageCanvas = requireElement<HTMLCanvasElement>('stage');
-  const topBar = requireElement<HTMLElement>('hud-top');
-  const scenarioBar = requireElement<HTMLElement>('scenario-bar');
-  const phaseBanner = requireElement<HTMLElement>('phase-banner');
-  const loupeEl = requireElement<HTMLElement>('loupe');
-  const drawerEl = requireElement<HTMLElement>('ticket-drawer');
-  const scrimEl = requireElement<HTMLElement>('drawer-scrim');
+  const stageCanvas = requireElement('stage', HTMLCanvasElement);
+  const topBar = requireElement('hud-top', HTMLElement);
+  const scenarioBar = requireElement('scenario-bar', HTMLElement);
+  const phaseBanner = requireElement('phase-banner', HTMLElement);
+  const loupeEl = requireElement('loupe', HTMLElement);
+  const drawerEl = requireElement('ticket-drawer', HTMLElement);
+  const scrimEl = requireElement('drawer-scrim', HTMLElement);
 
   let themeId: ThemeId = readSavedTheme();
   let paused = false;
+  let scrubbing = false;
   let speed: PlaybackSpeed = 1;
   let sfxEnabled = false;
   let audioEnabled = false;
@@ -195,10 +198,14 @@ function bootstrap(): void {
     {
       onSeek: (slotTimeMs) => {
         sound.unlock();
-        currentSnapshot = simulation.seek(slotTimeMs);
+        const clampedMs = Math.max(0, Math.min(SLOT_DURATION_MS - 1, slotTimeMs));
+        currentSnapshot = simulation.seek(clampedMs);
         hud.update(currentSnapshot, getHudState());
         refreshOpenDrawer(currentSnapshot);
         sound.playTick();
+      },
+      onScrubChange: (isScrubbing) => {
+        scrubbing = isScrubbing;
       },
       onTogglePause: () => {
         paused = !paused;
@@ -290,7 +297,14 @@ function bootstrap(): void {
       return;
     }
 
-    if (isEditableOrControlTarget(event.target)) {
+    if (isTextInputOrSliderTarget(event.target)) {
+      return;
+    }
+
+    if (
+      (event.code === 'Space' || event.code === 'Enter') &&
+      isButtonOrLinkTarget(event.target)
+    ) {
       return;
     }
 
@@ -355,7 +369,7 @@ function bootstrap(): void {
     lastFrameMs = nowMs;
     const clampedDeltaMs = Math.max(0, Math.min(MAX_FRAME_DELTA_MS, rawDelta));
 
-    if (!paused && clampedDeltaMs > 0) {
+    if (!paused && !scrubbing && clampedDeltaMs > 0) {
       const stepped = simulation.step(clampedDeltaMs * speed);
       currentSnapshot = stepped.snapshot;
       dispatchEvents(stepped.events, currentSnapshot);

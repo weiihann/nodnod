@@ -1,4 +1,4 @@
-import { hexToRgba, type ThemeId, type ThemePalette } from './themes.ts';
+import { contrastInkFor, hexToRgba, type ThemeId, type ThemePalette } from './themes.ts';
 
 export interface Point {
   readonly x: number;
@@ -1116,7 +1116,7 @@ export function drawWaxSeal(
         ? Math.max(8, radius * 0.38)
         : Math.max(7.2, radius * 0.28);
   ctx.font = `700 ${fontSize}px ${MONO_FONT}`;
-  ctx.fillStyle = theme.isDark ? theme.ink : theme.surface;
+  ctx.fillStyle = contrastInkFor(fillColor, theme);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(label, 0, 0.5);

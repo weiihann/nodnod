@@ -219,15 +219,16 @@ export function getOutcomeColor(
   }
 }
 
-export function hexToRgba(hex: string, alpha: number): string {
-  const clamped = Math.max(0, Math.min(1, alpha));
+function parseHexRgb(
+  hex: string,
+): { readonly r: number; readonly g: number; readonly b: number } | null {
   const clean = hex.startsWith('#') ? hex.slice(1) : hex;
   if (clean.length === 3) {
     const r = Number.parseInt(`${clean[0]}${clean[0]}`, 16);
     const g = Number.parseInt(`${clean[1]}${clean[1]}`, 16);
     const b = Number.parseInt(`${clean[2]}${clean[2]}`, 16);
     if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) {
-      return `rgba(${r}, ${g}, ${b}, ${clamped})`;
+      return { r, g, b };
     }
   }
   if (clean.length === 6) {
@@ -235,8 +236,28 @@ export function hexToRgba(hex: string, alpha: number): string {
     const g = Number.parseInt(clean.slice(2, 4), 16);
     const b = Number.parseInt(clean.slice(4, 6), 16);
     if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) {
-      return `rgba(${r}, ${g}, ${b}, ${clamped})`;
+      return { r, g, b };
     }
+  }
+  return null;
+}
+
+export function contrastInkFor(bgHex: string, theme: ThemePalette): string {
+  const rgb = parseHexRgb(bgHex);
+  const darkInk = theme.isDark ? theme.bg : theme.ink;
+  const lightInk = theme.isDark ? theme.ink : theme.surface;
+  if (rgb === null) {
+    return darkInk;
+  }
+  const luminance = (0.2126 * rgb.r + 0.7152 * rgb.g + 0.0722 * rgb.b) / 255;
+  return luminance >= 0.48 ? darkInk : lightInk;
+}
+
+export function hexToRgba(hex: string, alpha: number): string {
+  const clamped = Math.max(0, Math.min(1, alpha));
+  const rgb = parseHexRgb(hex);
+  if (rgb !== null) {
+    return `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${clamped})`;
   }
   return hex;
 }
@@ -251,23 +272,4 @@ export function applyThemeCssVars(
     return;
   }
   element.dataset['theme'] = theme.id;
-  const style = element.style;
-  style.setProperty('--nn-bg', theme.bg);
-  style.setProperty('--nn-bg-warm', theme.bgWarm);
-  style.setProperty('--nn-surface', theme.surface);
-  style.setProperty('--nn-surface-alt', theme.surfaceAlt);
-  style.setProperty('--nn-ink', theme.ink);
-  style.setProperty('--nn-ink-soft', theme.inkSoft);
-  style.setProperty('--nn-ink-muted', theme.inkMuted);
-  style.setProperty('--nn-ochre', theme.ochre);
-  style.setProperty('--nn-tangerine', theme.tangerine);
-  style.setProperty('--nn-gold', theme.gold);
-  style.setProperty('--nn-taupe', theme.taupe);
-  style.setProperty('--nn-wing', theme.wing);
-  style.setProperty('--nn-belly', theme.belly);
-  style.setProperty('--nn-cobalt', theme.cobalt);
-  style.setProperty('--nn-plum', theme.plum);
-  style.setProperty('--nn-verdigris', theme.verdigris);
-  style.setProperty('--nn-vermilion', theme.vermilion);
-  style.setProperty('--nn-block-fill', theme.blockFill);
 }

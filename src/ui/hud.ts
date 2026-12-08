@@ -23,6 +23,7 @@ export interface HudViewState {
 
 export interface HudCallbacks {
   readonly onSeek: (slotTimeMs: number) => void;
+  readonly onScrubChange?: (scrubbing: boolean) => void;
   readonly onTogglePause: () => void;
   readonly onCycleSpeed: () => void;
   readonly onNextSlot: () => void;
@@ -190,6 +191,7 @@ export class HudController {
     chainDot.setAttribute('aria-hidden', 'true');
 
     const chainLabel = document.createElement('span');
+    chainLabel.className = 'chain-label';
     chainLabel.textContent = 'ETHEREUM · GLAMSTERDAM';
 
     const chainCaret = document.createElement('span');
@@ -319,7 +321,7 @@ export class HudController {
     nextSlotBtn.className = 'hud-btn hud-btn-icon';
     nextSlotBtn.setAttribute('aria-label', 'Advance to next slot');
     nextSlotBtn.title = 'Next slot';
-    nextSlotBtn.textContent = '⏭';
+    nextSlotBtn.textContent = '▸|';
     nextSlotBtn.addEventListener('click', () => this.callbacks.onNextSlot());
 
     const divider = document.createElement('span');
@@ -332,7 +334,7 @@ export class HudController {
     this.sfxBtn.setAttribute('aria-label', 'Toggle procedural sound effects');
     const sfxIcon = document.createElement('span');
     sfxIcon.setAttribute('aria-hidden', 'true');
-    sfxIcon.textContent = '⟠';
+    sfxIcon.textContent = '✦';
     const sfxLabel = document.createElement('span');
     sfxLabel.className = 'hud-btn-label';
     sfxLabel.textContent = 'SFX';
@@ -577,7 +579,8 @@ export class HudController {
       return;
     }
     const ratio = clamp01((clientX - rect.left) / rect.width);
-    const ms = Math.round(ratio * this.slotDurationMs);
+    const maxManualMs = Math.max(0, this.slotDurationMs - 1);
+    const ms = Math.min(maxManualMs, Math.round(ratio * this.slotDurationMs));
     this.callbacks.onSeek(ms);
   }
 
@@ -585,6 +588,7 @@ export class HudController {
     this.vernierRuler.addEventListener('pointerdown', (event: PointerEvent) => {
       this.scrubbing = true;
       this.activePointerId = event.pointerId;
+      this.callbacks.onScrubChange?.(true);
       this.vernierRuler.setPointerCapture(event.pointerId);
       this.seekFromClientX(event.clientX);
     });
@@ -602,6 +606,7 @@ export class HudController {
       }
       this.scrubbing = false;
       this.activePointerId = null;
+      this.callbacks.onScrubChange?.(false);
       if (this.vernierRuler.hasPointerCapture(event.pointerId)) {
         this.vernierRuler.releasePointerCapture(event.pointerId);
       }
@@ -612,10 +617,11 @@ export class HudController {
 
     this.vernierRuler.addEventListener('keydown', (event: KeyboardEvent) => {
       const step = event.shiftKey ? 1000 : 250;
+      const maxManualMs = Math.max(0, this.slotDurationMs - 1);
       const currentMs = Math.round((Math.max(0, this.lastRatioPermille) / 1000) * this.slotDurationMs);
       if (event.key === 'ArrowRight') {
         event.preventDefault();
-        this.callbacks.onSeek(Math.min(this.slotDurationMs, currentMs + step));
+        this.callbacks.onSeek(Math.min(maxManualMs, currentMs + step));
       } else if (event.key === 'ArrowLeft') {
         event.preventDefault();
         this.callbacks.onSeek(Math.max(0, currentMs - step));
@@ -624,7 +630,7 @@ export class HudController {
         this.callbacks.onSeek(0);
       } else if (event.key === 'End') {
         event.preventDefault();
-        this.callbacks.onSeek(this.slotDurationMs);
+        this.callbacks.onSeek(maxManualMs);
       }
     });
   }

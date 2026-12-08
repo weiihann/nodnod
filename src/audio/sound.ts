@@ -488,7 +488,7 @@ export class SoundEngine {
     }
     const ctx = this.ensureContext();
     const bus = this.busInput;
-    if (ctx === null || bus === null) {
+    if (ctx === null || bus === null || ctx.state !== 'running') {
       return;
     }
 

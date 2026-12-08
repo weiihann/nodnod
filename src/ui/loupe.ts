@@ -27,6 +27,12 @@ export class LoupeController {
   private readonly hintEl: HTMLElement;
   private lastKey: string | null = null;
   private visible = false;
+  private cachedWidth = 268;
+  private cachedHeight = 140;
+  private lastClientX = Number.NaN;
+  private lastClientY = Number.NaN;
+  private lastViewportW = 0;
+  private lastViewportH = 0;
 
   constructor(container: HTMLElement) {
     this.root = container;
@@ -71,7 +77,8 @@ export class LoupeController {
   }
 
   show(payload: LoupePayload, clientX: number, clientY: number): void {
-    if (this.lastKey !== payload.key) {
+    const contentChanged = this.lastKey !== payload.key;
+    if (contentChanged) {
       this.lastKey = payload.key;
       this.eyebrowEl.textContent = payload.eyebrow;
       this.badgeEl.textContent = payload.badge;
@@ -96,10 +103,18 @@ export class LoupeController {
       this.linesEl.replaceChildren(fragment);
     }
 
-    if (!this.visible) {
+    const becameVisible = !this.visible;
+    if (becameVisible) {
       this.visible = true;
       this.root.hidden = false;
       this.root.setAttribute('aria-hidden', 'false');
+    }
+
+    if (contentChanged || becameVisible) {
+      this.cachedWidth = this.root.offsetWidth || 268;
+      this.cachedHeight = this.root.offsetHeight || 140;
+      this.lastClientX = Number.NaN;
+      this.lastClientY = Number.NaN;
     }
 
     this.move(clientX, clientY);
@@ -110,10 +125,29 @@ export class LoupeController {
       return;
     }
 
-    const width = this.root.offsetWidth || 268;
-    const height = this.root.offsetHeight || 140;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
+    if (
+      clientX === this.lastClientX &&
+      clientY === this.lastClientY &&
+      vw === this.lastViewportW &&
+      vh === this.lastViewportH
+    ) {
+      return;
+    }
+
+    if (vw !== this.lastViewportW || vh !== this.lastViewportH) {
+      this.cachedWidth = this.root.offsetWidth || this.cachedWidth;
+      this.cachedHeight = this.root.offsetHeight || this.cachedHeight;
+    }
+
+    this.lastClientX = clientX;
+    this.lastClientY = clientY;
+    this.lastViewportW = vw;
+    this.lastViewportH = vh;
+
+    const width = this.cachedWidth;
+    const height = this.cachedHeight;
 
     let x = clientX + POINTER_OFFSET;
     let y = clientY + POINTER_OFFSET;
@@ -134,6 +168,8 @@ export class LoupeController {
   hide(): void {
     this.visible = false;
     this.lastKey = null;
+    this.lastClientX = Number.NaN;
+    this.lastClientY = Number.NaN;
     this.root.hidden = true;
     this.root.setAttribute('aria-hidden', 'true');
   }

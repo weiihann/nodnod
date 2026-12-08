@@ -8,7 +8,7 @@ import {
   type BoilFrame,
   type Point,
 } from './ink.ts';
-import { hexToRgba, type ThemePalette } from './themes.ts';
+import { contrastInkFor, hexToRgba, type ThemePalette } from './themes.ts';
 
 export type CritterRole =
   | 'keeper'
@@ -578,7 +578,7 @@ function drawProposerMallet(
   ctx.strokeRect(-7, 3, 14, 2.8);
 
   ctx.font = `700 8px ${MONO_FONT}`;
-  ctx.fillStyle = theme.surface;
+  ctx.fillStyle = contrastInkFor(theme.plum, theme);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('✓', 0, -0.5);
@@ -637,7 +637,7 @@ function drawVoteSlip(
   ctx.stroke();
 
   ctx.font = `700 10px ${MONO_FONT}`;
-  ctx.fillStyle = theme.isDark ? theme.ink : theme.surface;
+  ctx.fillStyle = contrastInkFor(slipColor, theme);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(String(voteSlip), 0, -1);
@@ -741,7 +741,7 @@ function drawPtcSign(
   ctx.stroke();
 
   ctx.font = `700 10px ${MONO_FONT}`;
-  ctx.fillStyle = theme.isDark ? theme.ink : theme.surface;
+  ctx.fillStyle = contrastInkFor(fill, theme);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(glyph, 8.5, -20);

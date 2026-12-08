@@ -24,6 +24,7 @@ import type {
   InspectableForkNode,
   InspectableProposer,
   InspectablePtc,
+  ScenarioId,
 } from '../core/types.ts';
 
 export type DrawerTone = 'neutral' | 'positive' | 'warning' | 'danger' | 'accent';
@@ -930,11 +931,33 @@ function buildTicketForEntity(
   }
 }
 
+function getEntityIdentityKey(entity: InspectableEntity): string {
+  switch (entity.kind) {
+    case 'builder':
+      return `builder:${entity.builderId}`;
+    case 'fork-node':
+      return `fork-node:${entity.nodeId}`;
+    case 'epoch':
+      return `epoch:${entity.epoch}`;
+    case 'block':
+    case 'ptc':
+    case 'attesters':
+    case 'proposer':
+      return entity.kind;
+    default: {
+      const _exhaustive: never = entity;
+      return _exhaustive;
+    }
+  }
+}
+
 export class DrawerController {
   private readonly drawerEl: HTMLElement;
   private readonly scrimEl: HTMLElement;
   private readonly callbacks: DrawerCallbacks;
   private openState = false;
+  private activeIdentityKey: string | null = null;
+  private lastSpecScenario: ScenarioId | null = null;
   private readonly handleKeyDown: (event: KeyboardEvent) => void;
   private readonly handleScrimClick: () => void;
 
@@ -961,12 +984,21 @@ export class DrawerController {
 
   open(entity: InspectableEntity, snapshot: GlamsterdamSnapshot): void {
     const model = buildTicketForEntity(entity, snapshot);
-    this.renderTicket(model);
+    this.lastSpecScenario = null;
+    this.renderTicket(model, getEntityIdentityKey(entity));
   }
 
   openChainSpec(snapshot: GlamsterdamSnapshot): void {
+    if (
+      this.openState &&
+      this.activeIdentityKey === 'spec' &&
+      this.lastSpecScenario === snapshot.scenario
+    ) {
+      return;
+    }
+    this.lastSpecScenario = snapshot.scenario;
     const model = buildChainSpecTicket(snapshot);
-    this.renderTicket(model);
+    this.renderTicket(model, 'spec');
   }
 
   close(): void {
@@ -974,6 +1006,8 @@ export class DrawerController {
       return;
     }
     this.openState = false;
+    this.activeIdentityKey = null;
+    this.lastSpecScenario = null;
     this.drawerEl.hidden = true;
     this.scrimEl.hidden = true;
     this.callbacks.onClose?.();
@@ -988,7 +1022,15 @@ export class DrawerController {
     this.scrimEl.removeEventListener('click', this.handleScrimClick);
   }
 
-  private renderTicket(model: TicketViewModel): void {
+  private renderTicket(model: TicketViewModel, identityKey: string): void {
+    let savedScrollTop = 0;
+    if (this.openState && this.activeIdentityKey === identityKey) {
+      const prevScroll = this.drawerEl.querySelector('.ticket-scroll');
+      if (prevScroll instanceof HTMLElement) {
+        savedScrollTop = prevScroll.scrollTop;
+      }
+    }
+
     const stubHead = document.createElement('div');
     stubHead.className = 'ticket-stub-head';
 
@@ -1061,5 +1103,9 @@ export class DrawerController {
     this.drawerEl.hidden = false;
     this.scrimEl.hidden = false;
     this.openState = true;
+    this.activeIdentityKey = identityKey;
+    if (savedScrollTop > 0) {
+      scroll.scrollTop = savedScrollTop;
+    }
   }
 }
