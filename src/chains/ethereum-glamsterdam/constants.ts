@@ -201,9 +201,9 @@ export const GLAMSTERDAM_PHASES: readonly SlotPhaseDefinition<GlamsterdamQuarter
     shortLabel: 'Payload',
     startMs: PAYLOAD_DUE_MS,
     endMs: PTC_DUE_MS,
-    caption: '6s - 9s: Winning builder reveals ExecutionPayloadEnvelope and 128 PeerDAS blob columns.',
+    caption: '6s - 9s: SignedExecutionPayloadEnvelope due by 6.0s (PAYLOAD_DUE_BPS = 5000); PeerDAS columns propagate ahead of the 9.0s PTC vote.',
     plainEnglish:
-      'At 6s, the builder broadcasts the execution transactions, block_access_list, and blob data columns. Envelope verification touches zero beacon state; state settles in the next block.',
+      'The winning builder reveals SignedExecutionPayloadEnvelope by the 6.0s deadline (PAYLOAD_DUE_BPS = 5000), while 128 PeerDAS data columns propagate ahead of the 9.0s PTC vote. Envelope verification touches zero beacon state; state settles in the next block.',
     references: [
       LIGHTHOUSE_REFS.executionPayloadEnvelope,
       LIGHTHOUSE_REFS.verifyExecutionPayloadEnvelope,

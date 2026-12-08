@@ -19,7 +19,7 @@ export const GLAMSTERDAM_SCENARIOS: readonly ScenarioDefinition[] = [
       'Observe how steady 12-second Gloas quarters compose into fork-choice head transitions and epoch finality.',
     highlights: [
       'Deterministic seeded slot stream across epochs',
-      'Realistic mix of FULL, EMPTY, MISSED, and REORGED slots',
+      'Realistic mix of FULL, EMPTY, and MISSED slots',
       'Live builder balance and Casper FFG checkpoint progression',
     ],
     references: [
@@ -281,15 +281,13 @@ export function createScenarioBlueprint(input: {
     const derivedScenario: Exclude<ScenarioId, 'live-loop'> =
       slot % SLOTS_PER_EPOCH === SLOTS_PER_EPOCH - 1
         ? 'epoch-finality'
-        : roll < 0.68
+        : roll < 0.72
           ? 'happy-full'
-          : roll < 0.79
+          : roll < 0.83
             ? 'late-payload-empty'
-            : roll < 0.88
+            : roll < 0.92
               ? 'da-failure-empty'
-              : roll < 0.95
-                ? 'missed-block'
-                : 'proposer-reorg';
+              : 'missed-block';
 
     return createScenarioBlueprint({
       scenario: derivedScenario,

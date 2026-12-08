@@ -509,7 +509,7 @@ function buildInitialEpochHistory(currentEpoch: number): {
 } {
   const ffg: CasperFfgState = {
     epoch: currentEpoch,
-    justificationBits: [true, true, true, false],
+    justificationBits: [false, true, true, false],
     previousJustifiedEpoch: Math.max(0, currentEpoch - 2),
     currentJustifiedEpoch: Math.max(0, currentEpoch - 1),
     finalizedEpoch: Math.max(0, currentEpoch - 2),
@@ -657,6 +657,24 @@ function findLatestCanonicalRecord(
   return null;
 }
 
+function findCanonicalAncestorBefore(
+  history: readonly HistoricalSlotRecord[],
+  beforeSlot: number,
+): HistoricalSlotRecord | null {
+  for (let index = history.length - 1; index >= 0; index -= 1) {
+    const entry = history[index];
+    if (
+      entry !== undefined &&
+      entry.slot < beforeSlot &&
+      entry.root !== null &&
+      !entry.isOrphaned
+    ) {
+      return entry;
+    }
+  }
+  return null;
+}
+
 function computeSlotEvents(
   state: GlamsterdamState,
   blockRoot: string | null,
@@ -789,22 +807,47 @@ export function computeSnapshot(
   const canonicalAncestor = findLatestCanonicalRecord(state.slotHistory);
   const reorgParentRecord =
     bp.reorg !== null
-      ? state.slotHistory.find((entry) => entry.slot === bp.slot - 2) ?? canonicalAncestor
+      ? findCanonicalAncestorBefore(state.slotHistory, bp.reorg.weakHeadSlot) ?? canonicalAncestor
       : canonicalAncestor;
 
-  const reorgEvaluation: ProposerReorgResult | null =
-    bp.reorg !== null && bp.blockArrivedMs !== null
-      ? evaluateProposerReorg({
-          currentSlot: bp.slot,
-          proposalMs: bp.blockArrivedMs,
-          headSlot: bp.reorg.weakHeadSlot,
-          headArrivedMs: bp.reorg.weakHeadArrivedMs,
-          headWeightPct: bp.reorg.weakHeadWeightPct,
-          parentPendingWeightPct: bp.reorg.parentPendingWeightPct,
-          epochsSinceFinalized: bp.reorg.epochsSinceFinalized,
-          checkpointsMatch: bp.reorg.checkpointsMatch,
-        })
-      : null;
+  const reorgEvaluation: ProposerReorgResult | null = (() => {
+    if (bp.blockArrivedMs === null) {
+      return null;
+    }
+    if (state.scenario === 'live-loop') {
+      if (canonicalAncestor === null || canonicalAncestor.arrivedMs === null) {
+        return null;
+      }
+      const grandparent = findCanonicalAncestorBefore(
+        state.slotHistory,
+        canonicalAncestor.slot,
+      );
+      const evaluation = evaluateProposerReorg({
+        currentSlot: bp.slot,
+        proposalMs: bp.blockArrivedMs,
+        headSlot: canonicalAncestor.slot,
+        headArrivedMs: canonicalAncestor.arrivedMs,
+        headWeightPct: canonicalAncestor.attestationWeightPct,
+        parentPendingWeightPct: (grandparent?.attestationWeightPct ?? 0) * 2,
+        epochsSinceFinalized: Math.max(0, state.epoch - state.ffg.finalizedEpoch),
+        checkpointsMatch: true,
+      });
+      return evaluation.shouldReorg ? evaluation : null;
+    }
+    if (bp.reorg === null) {
+      return null;
+    }
+    return evaluateProposerReorg({
+      currentSlot: bp.slot,
+      proposalMs: bp.blockArrivedMs,
+      headSlot: bp.reorg.weakHeadSlot,
+      headArrivedMs: bp.reorg.weakHeadArrivedMs,
+      headWeightPct: bp.reorg.weakHeadWeightPct,
+      parentPendingWeightPct: bp.reorg.parentPendingWeightPct,
+      epochsSinceFinalized: bp.reorg.epochsSinceFinalized,
+      checkpointsMatch: bp.reorg.checkpointsMatch,
+    });
+  })();
 
   const isReorgBlock = reorgEvaluation?.shouldReorg === true;
   const effectiveParentRecord = isReorgBlock ? reorgParentRecord : canonicalAncestor;
@@ -967,7 +1010,7 @@ export function computeSnapshot(
     ? shouldBuildOnFull(currentNodeState, bp.slot + 1)
     : false;
   const extendPayload = ptcActive
-    ? shouldExtendPayload(currentNodeState, bp.slot + 1, nextSlotBoostContext)
+    ? shouldExtendPayload(currentNodeState, nextSlotBoostContext)
     : false;
 
   const tiebreakerFull: 0 | 2 = extendPayload ? 2 : 0;
@@ -1032,7 +1075,6 @@ export function computeSnapshot(
     attestation,
     payload,
     ptc,
-    effectiveParentSlot: parentSlot,
     isReorgActive: isReorgBlock && blockVisible,
   });
 
@@ -1088,13 +1130,12 @@ function buildForkChoiceTree(input: {
   readonly attestation: AttestationSnapshot;
   readonly payload: PayloadEnvelopeSnapshot;
   readonly ptc: PtcSnapshot;
-  readonly effectiveParentSlot: number;
   readonly isReorgActive: boolean;
 }): {
   readonly forkTree: readonly ForkChoiceVirtualNode[];
   readonly headNodeId: string;
 } {
-  const { state, block, attestation, payload, ptc, effectiveParentSlot, isReorgActive } = input;
+  const { state, block, attestation, payload, ptc, isReorgActive } = input;
   const recentHistory = state.slotHistory.slice(-4);
   const nodes: ForkChoiceVirtualNode[] = [];
   let headNodeId = '';
@@ -1102,7 +1143,7 @@ function buildForkChoiceTree(input: {
   const nodeIdFor = (slot: number, root: string, status: PayloadStatus): string =>
     `s${slot}-${root.slice(2, 8)}-${status}`;
 
-  const lastLeafBySlot = new Map<number, string>();
+  const lastLeafByRoot = new Map<string, string>();
 
   for (const record of recentHistory) {
     if (record.root === null) {
@@ -1115,8 +1156,8 @@ function buildForkChoiceTree(input: {
       record.slot === state.currentBlueprint.reorg.weakHeadSlot;
     const isOrphaned = record.isOrphaned || isOrphanedByCurrentReorg;
 
-    const parentSlotCandidate = record.slot - 1;
-    const parentNodeId = lastLeafBySlot.get(parentSlotCandidate) ?? null;
+    const parentNodeId =
+      record.parentRoot !== null ? (lastLeafByRoot.get(record.parentRoot) ?? null) : null;
 
     const pendingId = nodeIdFor(record.slot, record.root, 'PENDING');
     const emptyId = nodeIdFor(record.slot, record.root, 'EMPTY');
@@ -1171,13 +1212,11 @@ function buildForkChoiceTree(input: {
     const emptyTiebreaker = getPayloadStatusTiebreaker({
       node: histNodeState,
       status: 'EMPTY',
-      currentSlot: state.slot,
       boost: boostContext,
     });
     const fullTiebreaker = getPayloadStatusTiebreaker({
       node: histNodeState,
       status: 'FULL',
-      currentSlot: state.slot,
       boost: boostContext,
     });
 
@@ -1232,14 +1271,14 @@ function buildForkChoiceTree(input: {
       record.outcome === 'FULL' && record.payloadReceived && !record.payloadInvalid
         ? fullId
         : emptyId;
+    lastLeafByRoot.set(record.root, chosenLeaf);
     if (!isOrphaned) {
-      lastLeafBySlot.set(record.slot, chosenLeaf);
       headNodeId = chosenLeaf;
     }
   }
 
   if (block.visible && block.root !== null) {
-    const parentNodeId = lastLeafBySlot.get(effectiveParentSlot) ?? (headNodeId || null);
+    const parentNodeId = lastLeafByRoot.get(block.parentRoot) ?? (headNodeId || null);
     const pendingId = nodeIdFor(block.slot, block.root, 'PENDING');
     const emptyId = nodeIdFor(block.slot, block.root, 'EMPTY');
     const fullId = nodeIdFor(block.slot, block.root, 'FULL');
@@ -1534,7 +1573,9 @@ function finalizeCurrentSlotAndAdvance(state: GlamsterdamState): {
 
   const nextParentPayloadStatus: 'EMPTY' | 'FULL' = outcome === 'EMPTY' ? 'EMPTY' : 'FULL';
   const nextScenarioForBlueprint: ScenarioId =
-    state.scenario === 'epoch-finality' ? 'happy-full' : state.scenario;
+    state.scenario === 'epoch-finality' || state.scenario === 'proposer-reorg'
+      ? 'happy-full'
+      : state.scenario;
   const nextBlueprint = createScenarioBlueprint({
     scenario: nextScenarioForBlueprint,
     slot: nextSlotNumber,

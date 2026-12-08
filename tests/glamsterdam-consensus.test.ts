@@ -197,31 +197,31 @@ describe('PTC timeliness, DA thresholds, and virtual node rules', () => {
     expect(shouldBuildOnFull(daFailedNode, 101)).toBe(false);
     expect(shouldBuildOnFull(emptyNode, 101)).toBe(false);
 
-    expect(shouldExtendPayload(timelyNode, 101, activeEmptyBoost)).toBe(true);
-    expect(shouldExtendPayload(daFailedNode, 101, activeEmptyBoost)).toBe(false);
+    expect(shouldExtendPayload(timelyNode, activeEmptyBoost)).toBe(true);
+    expect(shouldExtendPayload(daFailedNode, activeEmptyBoost)).toBe(false);
     expect(
-      shouldExtendPayload(daFailedNode, 101, {
+      shouldExtendPayload(daFailedNode, {
         active: false,
         parentRoot: '0xabc',
         parentPayloadStatus: 'EMPTY',
       }),
     ).toBe(true);
     expect(
-      shouldExtendPayload(daFailedNode, 101, {
+      shouldExtendPayload(daFailedNode, {
         active: true,
         parentRoot: '0xother',
         parentPayloadStatus: 'EMPTY',
       }),
     ).toBe(true);
     expect(
-      shouldExtendPayload(daFailedNode, 101, {
+      shouldExtendPayload(daFailedNode, {
         active: true,
         parentRoot: '0xabc',
         parentPayloadStatus: 'FULL',
       }),
     ).toBe(true);
     expect(
-      shouldExtendPayload({ ...timelyNode, payloadInvalid: true }, 101, activeEmptyBoost),
+      shouldExtendPayload({ ...timelyNode, payloadInvalid: true }, activeEmptyBoost),
     ).toBe(false);
 
     expect(
@@ -241,7 +241,6 @@ describe('PTC timeliness, DA thresholds, and virtual node rules', () => {
       getPayloadStatusTiebreaker({
         node: timelyNode,
         status: 'FULL',
-        currentSlot: 101,
         boost: activeEmptyBoost,
       }),
     ).toBe(2);
@@ -249,7 +248,6 @@ describe('PTC timeliness, DA thresholds, and virtual node rules', () => {
       getPayloadStatusTiebreaker({
         node: timelyNode,
         status: 'EMPTY',
-        currentSlot: 101,
         boost: activeEmptyBoost,
       }),
     ).toBe(1);
@@ -257,7 +255,6 @@ describe('PTC timeliness, DA thresholds, and virtual node rules', () => {
       getPayloadStatusTiebreaker({
         node: daFailedNode,
         status: 'FULL',
-        currentSlot: 101,
         boost: activeEmptyBoost,
       }),
     ).toBe(0);
@@ -641,5 +638,114 @@ describe('Deterministic Glamsterdam scenario timelines', () => {
     expect(getInspectableEntity(snapA, { kind: 'ptc' })?.kind).toBe('ptc');
     expect(getInspectableEntity(snapA, { kind: 'attesters' })?.kind).toBe('attesters');
     expect(getInspectableEntity(snapA, { kind: 'epoch', epoch: snapA.epoch })?.kind).toBe('epoch');
+  });
+
+  it('transitions proposer-reorg cleanly to happy-full on subsequent slots without re-orphaning or fabricating live-loop reorgs', () => {
+    const sim = new GlamsterdamSimulation('proposer-reorg', 42);
+    const reorgSnap = sim.getSnapshot(9500);
+    expect(reorgSnap.slot).toBe(100);
+    expect(reorgSnap.block.isReorgBlock).toBe(true);
+
+    const afterReorg = sim.advanceSlot();
+    const slot101Snap = sim.getSnapshot(9500);
+    expect(afterReorg.snapshot.slot).toBe(101);
+    expect(slot101Snap.block.isReorgBlock).toBe(false);
+    expect(slot101Snap.ptc.verdict).toBe('FULL');
+    expect(slot101Snap.block.parentRoot).toBe(reorgSnap.block.root);
+
+    const slot99History = sim.getState().slotHistory.find((entry) => entry.slot === 99);
+    const slot100History = sim.getState().slotHistory.find((entry) => entry.slot === 100);
+    expect(slot99History?.isOrphaned).toBe(true);
+    expect(slot100History?.isOrphaned).toBe(false);
+
+    sim.advanceSlot();
+    const slot102Snap = sim.getSnapshot(9500);
+    expect(slot102Snap.block.isReorgBlock).toBe(false);
+    expect(slot102Snap.ptc.verdict).toBe('FULL');
+    expect(slot102Snap.block.parentRoot).toBe(slot101Snap.block.root);
+
+    const live = new GlamsterdamSimulation('live-loop', 20261208);
+    for (let index = 0; index < 48; index += 1) {
+      const snap = live.getSnapshot(9500);
+      expect(snap.block.isReorgBlock).toBe(false);
+      live.advanceSlot();
+    }
+  });
+
+  it('keeps fork-choice tree parent edges connected across missed-block and proposer-reorg slots', () => {
+    const liveSim = new GlamsterdamSimulation('live-loop', 20261208);
+    let verifiedMissedEdge = false;
+    for (let step = 0; step < 80; step += 1) {
+      const snap = liveSim.getSnapshot(9500);
+      if (!snap.block.proposedInSlot) {
+        const missedSlot = snap.slot;
+        liveSim.advanceSlot();
+        const afterMissed = liveSim.getSnapshot(9500);
+        if (afterMissed.block.proposedInSlot) {
+          const nextSlotPending = afterMissed.forkTree.find(
+            (node) => node.slot === missedSlot + 1 && node.status === 'PENDING',
+          );
+          const treeIds = new Set(afterMissed.forkTree.map((node) => node.nodeId));
+          expect(nextSlotPending?.parentNodeId).not.toBeNull();
+          expect(treeIds.has(nextSlotPending?.parentNodeId ?? '')).toBe(true);
+
+          liveSim.advanceSlot();
+          const twoAfterMissed = liveSim.getSnapshot(9500);
+          const historicalPending = twoAfterMissed.forkTree.find(
+            (node) => node.slot === missedSlot + 1 && node.status === 'PENDING',
+          );
+          const twoAfterIds = new Set(twoAfterMissed.forkTree.map((node) => node.nodeId));
+          expect(historicalPending?.parentNodeId).not.toBeNull();
+          expect(twoAfterIds.has(historicalPending?.parentNodeId ?? '')).toBe(true);
+          verifiedMissedEdge = true;
+          break;
+        }
+      }
+      liveSim.advanceSlot();
+    }
+    expect(verifiedMissedEdge).toBe(true);
+
+    const reorgSim = new GlamsterdamSimulation('proposer-reorg', 42);
+    const duringReorg = reorgSim.getSnapshot(9500);
+    const slot98Full = duringReorg.forkTree.find(
+      (node) => node.slot === 98 && node.status === 'FULL',
+    );
+    const slot100Pending = duringReorg.forkTree.find(
+      (node) => node.slot === 100 && node.status === 'PENDING',
+    );
+    expect(slot98Full).toBeDefined();
+    expect(slot100Pending?.parentNodeId).toBe(slot98Full?.nodeId);
+
+    reorgSim.advanceSlot();
+    const afterReorg = reorgSim.getSnapshot(9500);
+    const slot98FullAfter = afterReorg.forkTree.find(
+      (node) => node.slot === 98 && node.status === 'FULL',
+    );
+    const slot100PendingAfter = afterReorg.forkTree.find(
+      (node) => node.slot === 100 && node.status === 'PENDING',
+    );
+    const slot100FullAfter = afterReorg.forkTree.find(
+      (node) => node.slot === 100 && node.status === 'FULL',
+    );
+    const slot101PendingAfter = afterReorg.forkTree.find(
+      (node) => node.slot === 101 && node.status === 'PENDING',
+    );
+    expect(slot100PendingAfter?.parentNodeId).toBe(slot98FullAfter?.nodeId);
+    expect(slot100FullAfter?.parentNodeId).toBe(slot100PendingAfter?.nodeId);
+    expect(slot101PendingAfter?.parentNodeId).toBe(slot100FullAfter?.nodeId);
+  });
+
+  it('starts Casper FFG with justificationBits[0] = false for UNJUSTIFIED current epoch and finalizes epoch 2 on 127 -> 128', () => {
+    const initial = createSimulationState('epoch-finality', 42);
+    const currentEpochEntry = initial.epochHistory.find((entry) => entry.epoch === initial.epoch);
+
+    expect(currentEpochEntry?.justificationState).toBe('UNJUSTIFIED');
+    expect(initial.ffg.justificationBits).toEqual([false, true, true, false]);
+    expect(initial.ffg.justificationBits[0]).toBe(false);
+
+    const crossed = stepSimulation(initial, SLOT_DURATION_MS);
+    expect(crossed.snapshot.slot).toBe(128);
+    expect(crossed.snapshot.ffg.finalizedEpoch).toBe(2);
+    expect(crossed.snapshot.ffg.currentJustifiedEpoch).toBe(3);
   });
 });

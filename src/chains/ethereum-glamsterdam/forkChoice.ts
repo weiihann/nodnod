@@ -82,10 +82,8 @@ export function shouldBuildOnFull(node: ForkChoiceNodeState, currentSlot: number
 
 export function shouldExtendPayload(
   node: ForkChoiceNodeState,
-  currentSlot: number,
   boost: ProposerBoostContext,
 ): boolean {
-  void currentSlot;
   if (!node.payloadReceived || node.payloadInvalid) {
     return false;
   }
@@ -122,7 +120,6 @@ export function getVirtualNodeWeight(input: {
 export function getPayloadStatusTiebreaker(input: {
   readonly node: ForkChoiceNodeState;
   readonly status: PayloadStatus;
-  readonly currentSlot: number;
   readonly boost: ProposerBoostContext;
 }): 0 | 1 | 2 {
   switch (input.status) {
@@ -131,7 +128,7 @@ export function getPayloadStatusTiebreaker(input: {
     case 'EMPTY':
       return 1;
     case 'FULL':
-      return shouldExtendPayload(input.node, input.currentSlot, input.boost) ? 2 : 0;
+      return shouldExtendPayload(input.node, input.boost) ? 2 : 0;
     default: {
       const _exhaustive: never = input.status;
       return _exhaustive;
