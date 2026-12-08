@@ -1,7 +1,7 @@
 import type { BuilderColorKey } from '../chains/ethereum-glamsterdam/constants.ts';
 import type { SlotOutcomeBadge } from '../chains/ethereum-glamsterdam/engine.ts';
 
-export type ThemeId = 'paper' | 'blueprint' | 'matcha' | 'plum';
+export type ThemeId = 'eth-sky' | 'aurora' | 'cloud-blush' | 'fjord-mint';
 
 export type WashBlendMode = 'multiply' | 'source-over';
 
@@ -33,142 +33,142 @@ export interface ThemePalette {
   readonly builderColors: Readonly<Record<BuilderColorKey, string>>;
 }
 
-export const DEFAULT_THEME_ID: ThemeId = 'paper';
+export const DEFAULT_THEME_ID: ThemeId = 'eth-sky';
 
 export const THEME_ORDER: readonly ThemeId[] = [
-  'paper',
-  'blueprint',
-  'matcha',
-  'plum',
+  'eth-sky',
+  'aurora',
+  'cloud-blush',
+  'fjord-mint',
 ] as const;
 
 export const THEMES: Readonly<Record<ThemeId, ThemePalette>> = {
-  paper: {
-    id: 'paper',
-    name: 'Cotton Paper',
-    subtitle: 'Archival Rag',
-    swatch: ['#F3EEE0', '#DE6E27', '#1A549E'],
-    bg: '#F3EEE0',
-    bgWarm: '#EFE8D5',
-    surface: '#F7F3E8',
-    surfaceAlt: '#EAE2CE',
-    ink: '#1C1B1A',
-    inkSoft: '#2E2A27',
-    inkMuted: '#6A5F56',
-    ochre: '#E4BC30',
-    tangerine: '#DE6E27',
-    gold: '#E2BA1E',
-    taupe: '#8E756B',
-    wing: '#5B4942',
-    belly: '#F7F3E8',
-    cobalt: '#1A549E',
-    plum: '#3E1C36',
-    verdigris: '#2B7A5B',
-    vermilion: '#C8402C',
-    blockFill: '#221E1C',
+  'eth-sky': {
+    id: 'eth-sky',
+    name: 'Glacier Blue',
+    subtitle: 'Pastel Ethereum',
+    swatch: ['#ECF3FC', '#5B87F5', '#62C8A5'],
+    bg: '#ECF3FC',
+    bgWarm: '#E1ECFA',
+    surface: '#F8FBFF',
+    surfaceAlt: '#DCE8F7',
+    ink: '#1F2B46',
+    inkSoft: '#354566',
+    inkMuted: '#63759B',
+    ochre: '#F3CF72',
+    tangerine: '#F29A8B',
+    gold: '#F5D87F',
+    taupe: '#9FB3D6',
+    wing: '#D8E6F7',
+    belly: '#FFFFFF',
+    cobalt: '#5B87F5',
+    plum: '#A98EF0',
+    verdigris: '#62C8A5',
+    vermilion: '#EE7E89',
+    blockFill: '#D4E4FC',
     washBlend: 'multiply',
     isDark: false,
     builderColors: {
-      coral: '#DE6E27',
-      amber: '#E4BC30',
-      mint: '#2B7A5B',
-      slate: '#1A549E',
+      coral: '#F29A8B',
+      amber: '#F3CF72',
+      mint: '#62C8A5',
+      slate: '#6B96F7',
     },
   },
-  blueprint: {
-    id: 'blueprint',
-    name: 'Cyanotype',
-    subtitle: 'Drafting Table',
-    swatch: ['#0E213A', '#44B6E8', '#E8C44A'],
-    bg: '#0E213A',
-    bgWarm: '#132B4A',
-    surface: '#152F52',
-    surfaceAlt: '#1B3A63',
-    ink: '#F3EDE0',
-    inkSoft: '#D8D2C5',
-    inkMuted: '#8DA7C4',
-    ochre: '#E8C44A',
-    tangerine: '#F0784B',
-    gold: '#F0CE59',
-    taupe: '#8B9EB5',
-    wing: '#3C6188',
-    belly: '#E8F0FA',
-    cobalt: '#44B6E8',
-    plum: '#D47AA8',
-    verdigris: '#4BD6A4',
-    vermilion: '#F25F5C',
-    blockFill: '#1E3E66',
+  aurora: {
+    id: 'aurora',
+    name: 'Aurora Dusk',
+    subtitle: 'Twilight Pastel',
+    swatch: ['#131C31', '#86B3FF', '#C9A8FF'],
+    bg: '#131C31',
+    bgWarm: '#192542',
+    surface: '#1D2B4B',
+    surfaceAlt: '#263861',
+    ink: '#EDF4FF',
+    inkSoft: '#CFDDF5',
+    inkMuted: '#8FA6CE',
+    ochre: '#F7DB8A',
+    tangerine: '#F7A69E',
+    gold: '#F8E096',
+    taupe: '#7A90B8',
+    wing: '#B9CEEE',
+    belly: '#F6FAFF',
+    cobalt: '#86B3FF',
+    plum: '#C9A8FF',
+    verdigris: '#7CE0BE',
+    vermilion: '#F593A0',
+    blockFill: '#293F6E',
     washBlend: 'source-over',
     isDark: true,
     builderColors: {
-      coral: '#F0784B',
-      amber: '#E8C44A',
-      mint: '#4BD6A4',
-      slate: '#44B6E8',
+      coral: '#F7A69E',
+      amber: '#F7DB8A',
+      mint: '#7CE0BE',
+      slate: '#86B3FF',
     },
   },
-  matcha: {
-    id: 'matcha',
-    name: 'Kyoto Washi',
-    subtitle: 'Botanical Ink',
-    swatch: ['#E9EFE2', '#247252', '#D9532F'],
-    bg: '#E9EFE2',
-    bgWarm: '#E1E9D8',
-    surface: '#F2F6EC',
-    surfaceAlt: '#DCE5D2',
-    ink: '#16241B',
-    inkSoft: '#2A3B30',
-    inkMuted: '#5D7064',
-    ochre: '#C9A42C',
-    tangerine: '#D9532F',
-    gold: '#D3AE32',
-    taupe: '#7E8C7D',
-    wing: '#465B4C',
-    belly: '#F5F8F0',
-    cobalt: '#25537A',
-    plum: '#5B2B49',
-    verdigris: '#247252',
-    vermilion: '#C73E26',
-    blockFill: '#223127',
+  'cloud-blush': {
+    id: 'cloud-blush',
+    name: 'Cloud Pastel',
+    subtitle: 'Lavender Mist',
+    swatch: ['#F2EFFB', '#678EF5', '#F4A2B2'],
+    bg: '#F2EFFB',
+    bgWarm: '#E9E4F7',
+    surface: '#FAF8FF',
+    surfaceAlt: '#E2DCF5',
+    ink: '#252542',
+    inkSoft: '#3D3D61',
+    inkMuted: '#6E6D94',
+    ochre: '#F5D684',
+    tangerine: '#F4A2B2',
+    gold: '#F7DC91',
+    taupe: '#A8A2C8',
+    wing: '#DFDCF2',
+    belly: '#FFFFFF',
+    cobalt: '#678EF5',
+    plum: '#B494F2',
+    verdigris: '#75CFBA',
+    vermilion: '#EB859A',
+    blockFill: '#DCE4FC',
     washBlend: 'multiply',
     isDark: false,
     builderColors: {
-      coral: '#D9532F',
-      amber: '#C9A42C',
-      mint: '#247252',
-      slate: '#25537A',
+      coral: '#F4A2B2',
+      amber: '#F5D684',
+      mint: '#75CFBA',
+      slate: '#678EF5',
     },
   },
-  plum: {
-    id: 'plum',
-    name: 'Velvet Gold',
-    subtitle: 'Nocturne Folio',
-    swatch: ['#1B1222', '#C780D8', '#E8C04A'],
-    bg: '#1B1222',
-    bgWarm: '#23172D',
-    surface: '#281B33',
-    surfaceAlt: '#322240',
-    ink: '#F5ECD7',
-    inkSoft: '#DDD1B8',
-    inkMuted: '#A493B2',
-    ochre: '#E8C04A',
-    tangerine: '#E86F68',
-    gold: '#ECC95E',
-    taupe: '#8E799F',
-    wing: '#58416C',
-    belly: '#F5ECD7',
-    cobalt: '#7AA6E8',
-    plum: '#C780D8',
-    verdigris: '#5EC4A0',
-    vermilion: '#F0645E',
-    blockFill: '#362445',
-    washBlend: 'source-over',
-    isDark: true,
+  'fjord-mint': {
+    id: 'fjord-mint',
+    name: 'Mint Fjord',
+    subtitle: 'Seafoam Glacier',
+    swatch: ['#EBF6F5', '#5A94ED', '#5FC7A8'],
+    bg: '#EBF6F5',
+    bgWarm: '#DFF0EE',
+    surface: '#F6FCFB',
+    surfaceAlt: '#D6EAE7',
+    ink: '#1B313B',
+    inkSoft: '#314E5C',
+    inkMuted: '#5D7E8C',
+    ochre: '#F2D27E',
+    tangerine: '#F2A68C',
+    gold: '#F5DA8A',
+    taupe: '#93B6BE',
+    wing: '#D3EAEB',
+    belly: '#FFFFFF',
+    cobalt: '#5A94ED',
+    plum: '#A39BF2',
+    verdigris: '#5FC7A8',
+    vermilion: '#EC8488',
+    blockFill: '#D4E9FA',
+    washBlend: 'multiply',
+    isDark: false,
     builderColors: {
-      coral: '#E86F68',
-      amber: '#E8C04A',
-      mint: '#5EC4A0',
-      slate: '#7AA6E8',
+      coral: '#F2A68C',
+      amber: '#F2D27E',
+      mint: '#5FC7A8',
+      slate: '#5A94ED',
     },
   },
 } as const;
@@ -179,10 +179,10 @@ export const THEME_LIST: readonly ThemePalette[] = THEME_ORDER.map(
 
 export function isThemeId(value: unknown): value is ThemeId {
   return (
-    value === 'paper' ||
-    value === 'blueprint' ||
-    value === 'matcha' ||
-    value === 'plum'
+    value === 'eth-sky' ||
+    value === 'aurora' ||
+    value === 'cloud-blush' ||
+    value === 'fjord-mint'
   );
 }
 
@@ -242,15 +242,41 @@ function parseHexRgb(
   return null;
 }
 
+function srgbToLinear(channel: number): number {
+  const s = channel / 255;
+  return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+}
+
+function relativeLuminance(hex: string): number | null {
+  const rgb = parseHexRgb(hex);
+  if (rgb === null) {
+    return null;
+  }
+  return (
+    0.2126 * srgbToLinear(rgb.r) +
+    0.7152 * srgbToLinear(rgb.g) +
+    0.0722 * srgbToLinear(rgb.b)
+  );
+}
+
+function contrastRatio(lumA: number, lumB: number): number {
+  const lighter = Math.max(lumA, lumB);
+  const darker = Math.min(lumA, lumB);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
 export function contrastInkFor(bgHex: string, theme: ThemePalette): string {
-  const rgb = parseHexRgb(bgHex);
+  const bgLum = relativeLuminance(bgHex);
   const darkInk = theme.isDark ? theme.bg : theme.ink;
   const lightInk = theme.isDark ? theme.ink : theme.surface;
-  if (rgb === null) {
+  if (bgLum === null) {
     return darkInk;
   }
-  const luminance = (0.2126 * rgb.r + 0.7152 * rgb.g + 0.0722 * rgb.b) / 255;
-  return luminance >= 0.48 ? darkInk : lightInk;
+  const darkLum = relativeLuminance(darkInk) ?? 0.02;
+  const lightLum = relativeLuminance(lightInk) ?? 0.96;
+  return contrastRatio(bgLum, darkLum) >= contrastRatio(bgLum, lightLum)
+    ? darkInk
+    : lightInk;
 }
 
 export function hexToRgba(hex: string, alpha: number): string {

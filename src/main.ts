@@ -30,12 +30,37 @@ const MAX_FRAME_DELTA_MS = 50;
 type ActiveDrawerTarget =
   | { readonly kind: 'entity'; readonly query: EntityQuery }
   | { readonly kind: 'spec' }
+  | { readonly kind: 'guide' }
   | null;
+
+const LEGACY_THEME_MAP: Readonly<Record<string, ThemeId>> = {
+  paper: 'eth-sky',
+  blueprint: 'aurora',
+  matcha: 'fjord-mint',
+  plum: 'cloud-blush',
+};
+
+function normalizeSavedTheme(raw: string | null): ThemeId {
+  if (isThemeId(raw)) {
+    return raw;
+  }
+  if (raw !== null) {
+    const migrated = LEGACY_THEME_MAP[raw];
+    if (migrated !== undefined) {
+      return migrated;
+    }
+  }
+  return DEFAULT_THEME_ID;
+}
 
 function readSavedTheme(): ThemeId {
   try {
     const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
-    return isThemeId(raw) ? raw : DEFAULT_THEME_ID;
+    const normalized = normalizeSavedTheme(raw);
+    if (raw !== null && raw !== normalized) {
+      window.localStorage.setItem(THEME_STORAGE_KEY, normalized);
+    }
+    return normalized;
   } catch {
     return DEFAULT_THEME_ID;
   }
@@ -133,23 +158,6 @@ function bootstrap(): void {
 
   let currentSnapshot: GlamsterdamSnapshot = simulation.getSnapshot();
 
-  const refreshOpenDrawer = (snapshot: GlamsterdamSnapshot): void => {
-    if (activeDrawerTarget === null || !drawer.isOpen()) {
-      return;
-    }
-    if (activeDrawerTarget.kind === 'spec') {
-      drawer.openChainSpec(snapshot);
-      return;
-    }
-    const entity = simulation.inspect(activeDrawerTarget.query);
-    if (entity === null) {
-      activeDrawerTarget = null;
-      drawer.close();
-      return;
-    }
-    drawer.open(entity, snapshot);
-  };
-
   const dispatchEvents = (
     events: readonly ConsensusEvent[],
     snapshot: GlamsterdamSnapshot,
@@ -192,6 +200,56 @@ function bootstrap(): void {
       sound.playChirp();
     },
   });
+
+  const selectScenario = (scenario: ScenarioId): void => {
+    sound.unlock();
+    currentSnapshot = simulation.setScenario(scenario);
+    stage.announceScenario(currentSnapshot);
+    hud.update(currentSnapshot, getHudState());
+    if (activeDrawerTarget !== null && activeDrawerTarget.kind === 'entity') {
+      activeDrawerTarget = null;
+      drawer.close();
+    } else {
+      refreshOpenDrawer(currentSnapshot);
+    }
+    sound.playTick();
+  };
+
+  const openGuideDrawer = (): void => {
+    sound.unlock();
+    activeDrawerTarget = { kind: 'guide' };
+    drawer.openGuide(currentSnapshot, selectScenario);
+    sound.playTick();
+  };
+
+  const toggleGuideDrawer = (): void => {
+    if (drawer.isOpen() && activeDrawerTarget?.kind === 'guide') {
+      drawer.close();
+      return;
+    }
+    openGuideDrawer();
+  };
+
+  const refreshOpenDrawer = (snapshot: GlamsterdamSnapshot): void => {
+    if (activeDrawerTarget === null || !drawer.isOpen()) {
+      return;
+    }
+    if (activeDrawerTarget.kind === 'spec') {
+      drawer.openChainSpec(snapshot);
+      return;
+    }
+    if (activeDrawerTarget.kind === 'guide') {
+      drawer.openGuide(snapshot, selectScenario);
+      return;
+    }
+    const entity = simulation.inspect(activeDrawerTarget.query);
+    if (entity === null) {
+      activeDrawerTarget = null;
+      drawer.close();
+      return;
+    }
+    drawer.open(entity, snapshot);
+  };
 
   const hud = new HudController(
     { topBar, scenarioBar, phaseBanner },
@@ -250,19 +308,8 @@ function bootstrap(): void {
         stage.setTheme(palette);
         hud.update(currentSnapshot, getHudState());
       },
-      onSelectScenario: (scenario: ScenarioId) => {
-        sound.unlock();
-        currentSnapshot = simulation.setScenario(scenario);
-        stage.announceScenario(currentSnapshot);
-        hud.update(currentSnapshot, getHudState());
-        if (activeDrawerTarget !== null && activeDrawerTarget.kind === 'entity') {
-          activeDrawerTarget = null;
-          drawer.close();
-        } else {
-          refreshOpenDrawer(currentSnapshot);
-        }
-        sound.playTick();
-      },
+      onSelectScenario: selectScenario,
+      onOpenGuide: openGuideDrawer,
       onOpenSpec: () => {
         sound.unlock();
         activeDrawerTarget = { kind: 'spec' };
@@ -308,6 +355,12 @@ function bootstrap(): void {
       return;
     }
 
+    if (event.key === '?' || (event.code === 'Slash' && event.shiftKey)) {
+      event.preventDefault();
+      toggleGuideDrawer();
+      return;
+    }
+
     switch (event.code) {
       case 'KeyA':
         leftHeld = true;
@@ -325,6 +378,9 @@ function bootstrap(): void {
       case 'KeyE':
         sound.unlock();
         stage.triggerKeeperChirp();
+        break;
+      case 'KeyG':
+        toggleGuideDrawer();
         break;
       case 'KeyP':
         paused = !paused;

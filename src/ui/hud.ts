@@ -7,9 +7,14 @@ import { GLAMSTERDAM_SCENARIOS } from '../chains/ethereum-glamsterdam/scenarios.
 import { CHAIN_REGISTRY } from '../core/registry.ts';
 import type { ChainSpec, ScenarioId } from '../core/types.ts';
 
-export type UiThemeId = 'paper' | 'blueprint' | 'matcha' | 'plum';
+export type UiThemeId = 'eth-sky' | 'aurora' | 'cloud-blush' | 'fjord-mint';
 
-export const UI_THEMES: readonly UiThemeId[] = ['paper', 'blueprint', 'matcha', 'plum'] as const;
+export const UI_THEMES: readonly UiThemeId[] = [
+  'eth-sky',
+  'aurora',
+  'cloud-blush',
+  'fjord-mint',
+] as const;
 
 export type PlaybackSpeed = 0.5 | 1 | 2;
 
@@ -31,6 +36,7 @@ export interface HudCallbacks {
   readonly onToggleAudio: () => void;
   readonly onCycleTheme: () => void;
   readonly onSelectScenario: (scenario: ScenarioId) => void;
+  readonly onOpenGuide?: () => void;
   readonly onOpenSpec?: () => void;
 }
 
@@ -50,11 +56,11 @@ const SCENARIO_PILL_LABELS = {
   'epoch-finality': 'EPOCH FINALITY',
 } as const satisfies Record<ScenarioId, string>;
 
-const QUARTER_TAGS = {
-  Q1_PROPOSAL: 'Q1',
-  Q2_ATTESTATION: 'Q2',
-  Q3_PAYLOAD_REVEAL: 'Q3',
-  Q4_PTC_VERDICT: 'Q4',
+const QUARTER_STEP_LABELS = {
+  Q1_PROPOSAL: 'STEP 1/4 · 0s–3s',
+  Q2_ATTESTATION: 'STEP 2/4 · 3s–6s',
+  Q3_PAYLOAD_REVEAL: 'STEP 3/4 · 6s–9s',
+  Q4_PTC_VERDICT: 'STEP 4/4 · 9s–12s',
 } as const satisfies Record<GlamsterdamQuarterId, string>;
 
 const QUARTER_SEGMENTS: readonly {
@@ -69,10 +75,10 @@ const QUARTER_SEGMENTS: readonly {
 ];
 
 const THEME_LABELS = {
-  paper: 'PAPER',
-  blueprint: 'CYAN',
-  matcha: 'WASHI',
-  plum: 'PLUM',
+  'eth-sky': 'SKY',
+  aurora: 'AURORA',
+  'cloud-blush': 'CLOUD',
+  'fjord-mint': 'MINT',
 } as const satisfies Record<UiThemeId, string>;
 
 function clamp01(value: number): number {
@@ -357,7 +363,7 @@ export class HudController {
     this.themeBtn = document.createElement('button');
     this.themeBtn.type = 'button';
     this.themeBtn.className = 'hud-btn';
-    this.themeBtn.setAttribute('aria-label', 'Cycle archival color theme');
+    this.themeBtn.setAttribute('aria-label', 'Cycle pastel color theme');
     const themeIcon = document.createElement('span');
     themeIcon.setAttribute('aria-hidden', 'true');
     themeIcon.textContent = '◐';
@@ -405,7 +411,24 @@ export class HudController {
       this.scenarioBtns.set(def.id, btn);
     }
 
-    elements.scenarioBar.replaceChildren(strip);
+    const scenarioActions = document.createElement('div');
+    scenarioActions.className = 'scenario-actions';
+
+    if (this.callbacks.onOpenGuide !== undefined) {
+      const guideBtn = document.createElement('button');
+      guideBtn.type = 'button';
+      guideBtn.className = 'scenario-guide-btn';
+      guideBtn.setAttribute('aria-label', 'Open interactive Glamsterdam visual guide');
+      const longLabel = document.createElement('span');
+      longLabel.className = 'guide-label-long';
+      longLabel.textContent = '? HOW IT WORKS';
+      const shortLabel = document.createElement('span');
+      shortLabel.className = 'guide-label-short';
+      shortLabel.textContent = '? GUIDE';
+      guideBtn.append(longLabel, shortLabel);
+      guideBtn.addEventListener('click', () => this.callbacks.onOpenGuide?.());
+      scenarioActions.appendChild(guideBtn);
+    }
 
     if (this.callbacks.onOpenSpec !== undefined) {
       const specBtn = document.createElement('button');
@@ -413,12 +436,18 @@ export class HudController {
       specBtn.className = 'scenario-spec-btn';
       specBtn.textContent = 'GLOAS SPEC';
       specBtn.addEventListener('click', () => this.callbacks.onOpenSpec?.());
-      elements.scenarioBar.appendChild(specBtn);
+      scenarioActions.appendChild(specBtn);
+    }
+
+    if (scenarioActions.childElementCount > 0) {
+      elements.scenarioBar.replaceChildren(strip, scenarioActions);
+    } else {
+      elements.scenarioBar.replaceChildren(strip);
     }
 
     this.phaseBadgeEl = document.createElement('span');
     this.phaseBadgeEl.className = 'phase-badge';
-    this.phaseBadgeEl.textContent = 'Q1';
+    this.phaseBadgeEl.textContent = QUARTER_STEP_LABELS.Q1_PROPOSAL;
 
     const bannerBody = document.createElement('div');
     bannerBody.className = 'phase-banner-body';
@@ -430,6 +459,19 @@ export class HudController {
     this.phaseNoteEl.className = 'phase-banner-note';
 
     bannerBody.append(this.phaseTextEl, this.phaseNoteEl);
+
+    const bannerActions = document.createElement('div');
+    bannerActions.className = 'phase-banner-actions';
+
+    if (this.callbacks.onOpenGuide !== undefined) {
+      const inlineGuideBtn = document.createElement('button');
+      inlineGuideBtn.type = 'button';
+      inlineGuideBtn.className = 'phase-guide-btn';
+      inlineGuideBtn.textContent = 'Guide →';
+      inlineGuideBtn.setAttribute('aria-label', 'Open interactive Glamsterdam guide');
+      inlineGuideBtn.addEventListener('click', () => this.callbacks.onOpenGuide?.());
+      bannerActions.appendChild(inlineGuideBtn);
+    }
 
     this.phaseToggleBtn = document.createElement('button');
     this.phaseToggleBtn.type = 'button';
@@ -444,7 +486,9 @@ export class HudController {
       this.phaseToggleBtn.textContent = this.bannerCollapsed ? '+' : '−';
     });
 
-    this.phaseBannerEl.replaceChildren(this.phaseBadgeEl, bannerBody, this.phaseToggleBtn);
+    bannerActions.appendChild(this.phaseToggleBtn);
+
+    this.phaseBannerEl.replaceChildren(this.phaseBadgeEl, bannerBody, bannerActions);
 
     this.handleDocClick = (event: MouseEvent): void => {
       if (!this.popoverOpen) {
@@ -500,19 +544,17 @@ export class HudController {
       }
       this.quarterEls.get(snapshot.quarter)?.classList.add('is-active');
       this.lastQuarter = snapshot.quarter;
-      this.phaseBadgeEl.textContent = `${QUARTER_TAGS[snapshot.quarter]} · ${snapshot.activePhase.shortLabel}`;
+      this.phaseBadgeEl.textContent = QUARTER_STEP_LABELS[snapshot.quarter];
     }
 
     if (this.lastPlainEnglish !== snapshot.activePhase.plainEnglish) {
       this.lastPlainEnglish = snapshot.activePhase.plainEnglish;
       this.phaseTextEl.textContent = snapshot.activePhase.plainEnglish;
-      this.phaseTextEl.title = snapshot.activePhase.plainEnglish;
     }
 
     if (this.lastScenarioNote !== snapshot.scenarioNote) {
       this.lastScenarioNote = snapshot.scenarioNote;
-      this.phaseNoteEl.textContent = snapshot.scenarioNote;
-      this.phaseNoteEl.title = snapshot.scenarioNote;
+      this.phaseNoteEl.textContent = `Scenario: ${snapshot.scenarioNote}`;
     }
 
     if (this.lastScenario !== snapshot.scenario) {

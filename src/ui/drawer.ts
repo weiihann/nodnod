@@ -1,14 +1,23 @@
 import {
+  ATTESTATION_DUE_BPS_GLOAS,
   BUILDER_PAYMENT_THRESHOLD_DENOMINATOR,
   BUILDER_PAYMENT_THRESHOLD_NUMERATOR,
   EXCLUDED_FUTURE_EIPS,
   INCLUDED_EIPS,
+  LIGHTHOUSE_BRANCH,
   LIGHTHOUSE_COMMIT,
   LIGHTHOUSE_REPO,
+  NUMBER_OF_COLUMNS,
+  PAYLOAD_ATTESTATION_DUE_BPS,
+  PAYLOAD_DUE_BPS,
+  PAYLOAD_TIMELY_THRESHOLD,
   PROPOSER_REORG_CUTOFF_MS,
+  PROPOSER_SCORE_BOOST,
+  PTC_SIZE,
   REORG_HEAD_WEIGHT_THRESHOLD,
   REORG_MAX_EPOCHS_SINCE_FINALIZATION,
   REORG_PARENT_WEIGHT_THRESHOLD,
+  SLOTS_PER_EPOCH,
   SYNC_COMMITTEE_SIZE,
 } from '../chains/ethereum-glamsterdam/constants.ts';
 import type { GlamsterdamSnapshot } from '../chains/ethereum-glamsterdam/engine.ts';
@@ -68,6 +77,162 @@ const REORG_CONDITION_ORDER: readonly ReorgConditionKey[] = [
   'parentIsStrong',
   'finalityRecent',
   'checkpointsMatch',
+];
+
+interface EntityExplainerCopy {
+  readonly title: string;
+  readonly body: string;
+}
+
+const ENTITY_EXPLAINERS: Readonly<Record<InspectableEntity['kind'], EntityExplainerCopy>> = {
+  builder: {
+    title: 'An enshrined builder competing in the pre-slot auction',
+    body: 'Builders stake ETH inside Ethereum consensus so proposers no longer need external MEV-Boost relays. Whoever wins the auction before 0s must reveal the full execution payload and 128 PeerDAS blob columns by 6s, or still pay their bid once the block reaches 60% attestation weight.',
+  },
+  proposer: {
+    title: 'The validator chosen to seal this slot header',
+    body: 'At 0s, the proposer picks the highest builder bid and publishes a lightweight BeaconBlockGloas without waiting for execution transactions. Shipping the block on time (under 3s) grants a 40% fork-choice proposer boost so the chain stays snappy.',
+  },
+  block: {
+    title: 'A lightweight Gloas beacon block header',
+    body: 'In Glamsterdam, the beacon block commits only to the winning builder bid and finishes settling the previous slot payload. Heavy transactions and blobs arrive separately later in the slot so consensus never stalls.',
+  },
+  'fork-node': {
+    title: 'One of three virtual fork-choice outcomes for a block',
+    body: 'Lighthouse splits every beacon block into PENDING, EMPTY, and FULL virtual nodes inside ProtoNode::V29. Even if a builder fails to deliver transactions, validators simply extend (B, EMPTY) and keep Ethereum liveness intact.',
+  },
+  ptc: {
+    title: '512 inspector bears judging execution delivery at 9s',
+    body: 'The Payload Timeliness Committee checks two things independently: did the execution payload arrive on time, and did enough PeerDAS blob columns propagate? Only when both pass strict majority (> 256 votes) does fork choice route to (B, FULL).',
+  },
+  attesters: {
+    title: 'Validators voting on the beacon chain head at 3s',
+    body: 'At 3s, slot attesters vote on (B, PENDING) using data.index = 0, or overload data.index = 1/0 on missed slots to weigh the ancestor payload. Crossing 60% committee weight guarantees the winning builder owes its bid unconditionally.',
+  },
+  epoch: {
+    title: 'A 32-slot Casper FFG checkpoint and settlement window',
+    body: 'Every 32 slots, Ethereum tallies supermajority (>= 2/3) target votes to justify a checkpoint and finalizes it after two consecutive justified epochs. Unpaid builder bids with >= 60% block support are also settled automatically at the epoch boundary.',
+  },
+};
+
+interface GuideQuarterItem {
+  readonly window: string;
+  readonly bps: string;
+  readonly title: string;
+  readonly desc: string;
+}
+
+const GUIDE_QUARTERS: readonly GuideQuarterItem[] = [
+  {
+    window: '0s–3s',
+    bps: `0 → ${ATTESTATION_DUE_BPS_GLOAS} bps`,
+    title: 'Proposal',
+    desc: `Proposer commits the top builder bid into BeaconBlockGloas and earns +${PROPOSER_SCORE_BOOST}% boost if timely.`,
+  },
+  {
+    window: '3s–6s',
+    bps: `${ATTESTATION_DUE_BPS_GLOAS} bps`,
+    title: 'Attestation',
+    desc: 'Attesters vote on (B, PENDING) with data.index = 0. Hitting 60% weight locks in builder payment.',
+  },
+  {
+    window: '6s–9s',
+    bps: `${PAYLOAD_DUE_BPS} bps`,
+    title: 'Payload Reveal',
+    desc: `Winning builder reveals ExecutionPayloadEnvelope by 6s and gossips ${NUMBER_OF_COLUMNS} PeerDAS blob columns.`,
+  },
+  {
+    window: '9s–12s',
+    bps: `${PAYLOAD_ATTESTATION_DUE_BPS} bps`,
+    title: 'PTC Verdict',
+    desc: `${PTC_SIZE} PTC bears vote on timeliness and blob DA (> ${PAYLOAD_TIMELY_THRESHOLD} each) to pick FULL or EMPTY.`,
+  },
+];
+
+interface GuideCastItem {
+  readonly name: string;
+  readonly rolePill: string;
+  readonly tone: 'accent' | 'positive' | 'warning' | 'danger' | 'plum';
+  readonly desc: string;
+}
+
+const GUIDE_CAST: readonly GuideCastItem[] = [
+  {
+    name: 'Enshrined Builders',
+    rolePill: 'BID & REVEAL',
+    tone: 'danger',
+    desc: `Stake ETH in-protocol, bid before 0s, and reveal the full ExecutionPayloadEnvelope plus ${NUMBER_OF_COLUMNS} PeerDAS blob columns before 6s.`,
+  },
+  {
+    name: 'Beacon Proposer',
+    rolePill: '0s HEADER',
+    tone: 'accent',
+    desc: `Picks the top bid at 0s, seals a lightweight BeaconBlockGloas header only, and earns ${PROPOSER_SCORE_BOOST}% proposer boost if timely (< 3s).`,
+  },
+  {
+    name: 'Beacon Attesters',
+    rolePill: '3s VOTE · 60%',
+    tone: 'warning',
+    desc: 'Vote on the beacon header at 3s (data.index = 0). Reaching 60% committee weight locks in the builder payment even if the builder ghosts later.',
+  },
+  {
+    name: `PTC (${PTC_SIZE} Inspector Bears)`,
+    rolePill: `9s · > ${PAYLOAD_TIMELY_THRESHOLD}`,
+    tone: 'positive',
+    desc: `At 9s, vote on payload_present and blob_data_available. Strict majority (> ${PAYLOAD_TIMELY_THRESHOLD}) routes fork choice to (B, FULL) or (B, EMPTY).`,
+  },
+  {
+    name: 'Casper FFG Epochs',
+    rolePill: `${SLOTS_PER_EPOCH} SLOTS`,
+    tone: 'plum',
+    desc: `Every ${SLOTS_PER_EPOCH} slots, >= 2/3 target votes justify a checkpoint; 2 consecutive justified epochs finalize it permanently.`,
+  },
+];
+
+interface GuideExperimentItem {
+  readonly id: ScenarioId;
+  readonly title: string;
+  readonly badge: string;
+  readonly desc: string;
+}
+
+const GUIDE_EXPERIMENTS: readonly GuideExperimentItem[] = [
+  {
+    id: 'happy-full',
+    title: 'Happy Path FULL',
+    badge: 'FULL',
+    desc: 'Watch a healthy 4-quarter slot go from bid gossip to 128 PeerDAS columns and a (B, FULL) head.',
+  },
+  {
+    id: 'late-payload-empty',
+    title: 'Builder Ghosts & Still Pays (EMPTY)',
+    badge: 'EMPTY',
+    desc: 'The builder withholds the payload past 9s. Fork choice stays live on (B, EMPTY) while charging the bid.',
+  },
+  {
+    id: 'da-failure-empty',
+    title: 'PeerDAS Blob DA Failure',
+    badge: 'DA MISS',
+    desc: 'The payload arrives on time, yet fewer than half of the 128 blob columns propagate, forcing (B, EMPTY).',
+  },
+  {
+    id: 'missed-block',
+    title: 'Missed Block + data.index Overloading',
+    badge: 'MISSED',
+    desc: 'With an offline proposer, attesters vote for the ancestor using data.index = 1 to support (ancestor, FULL).',
+  },
+  {
+    id: 'proposer-reorg',
+    title: '40% Proposer Boost Reorg',
+    badge: 'REORG',
+    desc: 'A timely early proposal (< 2s) orphans a weak late block from the previous slot when all 7 checks pass.',
+  },
+  {
+    id: 'epoch-finality',
+    title: 'Epoch Boundary & Casper FFG Finality',
+    badge: 'FINALIZED',
+    desc: 'Slot 31 closes the epoch, shifts justification bits to finalize, and settles unpaid builder escrow.',
+  },
 ];
 
 export function computeFnv1a32(input: string): number {
@@ -213,6 +378,27 @@ function createNote(text: string): HTMLElement {
   note.className = 'ticket-note';
   note.textContent = text;
   return note;
+}
+
+function createEntityExplainer(kind: InspectableEntity['kind']): HTMLElement {
+  const copy = ENTITY_EXPLAINERS[kind];
+  const card = document.createElement('section');
+  card.className = 'entity-explainer';
+
+  const eyebrow = document.createElement('span');
+  eyebrow.className = 'entity-explainer-eyebrow';
+  eyebrow.textContent = 'WHAT IS THIS?';
+
+  const title = document.createElement('h3');
+  title.className = 'entity-explainer-title';
+  title.textContent = copy.title;
+
+  const body = document.createElement('p');
+  body.className = 'entity-explainer-body';
+  body.textContent = copy.body;
+
+  card.append(eyebrow, title, body);
+  return card;
 }
 
 function createReferencesSection(references: readonly ClientReference[]): HTMLElement {
@@ -381,7 +567,7 @@ function buildBlockTicket(
     ),
   );
 
-  const sections: HTMLElement[] = [telemetry, daSection];
+  const sections: HTMLElement[] = [createEntityExplainer('block'), telemetry, daSection];
   const reorgSection = createReorgChecklistSection(snapshot);
   if (reorgSection !== null) {
     sections.push(reorgSection);
@@ -478,7 +664,13 @@ function buildPtcTicket(entity: InspectablePtc, snapshot: GlamsterdamSnapshot): 
     barcodeSeed: `ptc:${entity.slot}:${entity.payloadPresentVotes}:${entity.blobDataAvailableVotes}`,
     serialLeft: `PTC-512 · SLOT ${entity.slot}`,
     serialRight: `FULL=${snapshot.ptc.tiebreakerFull} EMPTY=${snapshot.ptc.tiebreakerEmpty}`,
-    sections: [meters, telemetry, noteSection, createReferencesSection(entity.references)],
+    sections: [
+      createEntityExplainer('ptc'),
+      meters,
+      telemetry,
+      noteSection,
+      createReferencesSection(entity.references),
+    ],
   };
 }
 
@@ -546,7 +738,13 @@ function buildAttestersTicket(
     barcodeSeed: `attesters:${entity.slot}:${entity.targetSlot}:${entity.dataIndex}`,
     serialLeft: `ATTEST · SLOT ${entity.slot}`,
     serialRight: `IDX=${entity.dataIndex}`,
-    sections: [meterSection, telemetry, noteSection, createReferencesSection(entity.references)],
+    sections: [
+      createEntityExplainer('attesters'),
+      meterSection,
+      telemetry,
+      noteSection,
+      createReferencesSection(entity.references),
+    ],
   };
 }
 
@@ -600,7 +798,12 @@ function buildForkNodeTicket(
     barcodeSeed: `fork:${entity.nodeId}:${entity.root}`,
     serialLeft: `V29-CODE-${statusCode}`,
     serialRight: `TB=${entity.tiebreakerScore} · SLOT ${entity.slot}`,
-    sections: [telemetry, noteSection, createReferencesSection(entity.references)],
+    sections: [
+      createEntityExplainer('fork-node'),
+      telemetry,
+      noteSection,
+      createReferencesSection(entity.references),
+    ],
   };
 }
 
@@ -724,7 +927,13 @@ function buildEpochTicket(entity: InspectableEpoch, snapshot: GlamsterdamSnapsho
     barcodeSeed: `epoch:${entity.epoch}:${entity.justificationState}:${entity.settledTotalEth}`,
     serialLeft: `EPOCH-${entity.epoch}`,
     serialRight: `SLOTS ${entity.startSlot}..${entity.endSlot}`,
-    sections: [ffgSection, telemetry, paymentsSection, createReferencesSection(entity.references)],
+    sections: [
+      createEntityExplainer('epoch'),
+      ffgSection,
+      telemetry,
+      paymentsSection,
+      createReferencesSection(entity.references),
+    ],
   };
 }
 
@@ -776,7 +985,12 @@ function buildBuilderTicket(
     barcodeSeed: `builder:${entity.builderId}:${entity.balanceEth}`,
     serialLeft: entity.builderId.toUpperCase(),
     serialRight: `BAL ${entity.balanceEth.toFixed(2)} ETH`,
-    sections: [telemetry, noteSection, createReferencesSection(entity.references)],
+    sections: [
+      createEntityExplainer('builder'),
+      telemetry,
+      noteSection,
+      createReferencesSection(entity.references),
+    ],
   };
 }
 
@@ -814,7 +1028,7 @@ function buildProposerTicket(
     ]),
   );
 
-  const sections: HTMLElement[] = [telemetry];
+  const sections: HTMLElement[] = [createEntityExplainer('proposer'), telemetry];
   const reorgSection = createReorgChecklistSection(snapshot);
   if (reorgSection !== null) {
     sections.push(reorgSection);
@@ -905,6 +1119,234 @@ function buildChainSpecTicket(snapshot: GlamsterdamSnapshot): TicketViewModel {
   };
 }
 
+function buildGuideTicket(
+  snapshot: GlamsterdamSnapshot,
+  onSelectScenario: (scenario: ScenarioId) => void,
+  scenarioButtons: Map<ScenarioId, HTMLButtonElement>,
+): TicketViewModel {
+  const hero = document.createElement('section');
+  hero.className = 'guide-hero';
+
+  const heroTag = document.createElement('span');
+  heroTag.className = 'guide-hero-tag';
+  heroTag.textContent = 'EIP-7732 · EIP-8066 POLAR BEAR';
+
+  const heroTitle = document.createElement('h3');
+  heroTitle.className = 'guide-hero-title';
+  heroTitle.textContent = 'Why Glamsterdam (Gloas)?';
+
+  const heroBody = document.createElement('p');
+  heroBody.className = 'guide-hero-body';
+  heroBody.textContent =
+    'Before Glamsterdam, Ethereum validators depended on external MEV-Boost relays and shipped consensus headers bundled with heavy execution payloads. Enshrined Proposer-Builder Separation (EIP-7732) splits each 12-second slot into four 3-second quarters, decouples the lightweight beacon block from the execution payload, and brings builders directly into the protocol, guided by the Polar Bear mascot chosen in EIP-8066.';
+
+  hero.append(heroTag, heroTitle, heroBody);
+
+  const clockSection = createSection('The 4-Quarter Slot Clock (12s)', '2500 / 5000 / 7500 BPS');
+  const quarterGrid = document.createElement('div');
+  quarterGrid.className = 'guide-quarter-grid';
+
+  for (const quarter of GUIDE_QUARTERS) {
+    const card = document.createElement('div');
+    card.className = 'guide-quarter-card';
+
+    const top = document.createElement('div');
+    top.className = 'guide-quarter-top';
+
+    const win = document.createElement('span');
+    win.className = 'guide-quarter-window';
+    win.textContent = quarter.window;
+
+    const bps = document.createElement('span');
+    bps.className = 'guide-quarter-bps';
+    bps.textContent = quarter.bps;
+
+    top.append(win, bps);
+
+    const title = document.createElement('div');
+    title.className = 'guide-quarter-title';
+    title.textContent = quarter.title;
+
+    const desc = document.createElement('p');
+    desc.className = 'guide-quarter-desc';
+    desc.textContent = quarter.desc;
+
+    card.append(top, title, desc);
+    quarterGrid.appendChild(card);
+  }
+  clockSection.appendChild(quarterGrid);
+
+  const castSection = createSection('Meet the Polar Bear Cast', '5 PROTOCOL ROLES');
+  const castList = document.createElement('div');
+  castList.className = 'guide-cast-list';
+
+  for (const role of GUIDE_CAST) {
+    const card = document.createElement('div');
+    card.className = 'guide-cast-card';
+
+    const head = document.createElement('div');
+    head.className = 'guide-cast-head';
+
+    const nameWrap = document.createElement('span');
+    nameWrap.className = 'guide-cast-name-wrap';
+
+    const dot = document.createElement('span');
+    dot.className = 'guide-cast-dot';
+    dot.dataset.tone = role.tone;
+    dot.setAttribute('aria-hidden', 'true');
+
+    const name = document.createElement('span');
+    name.className = 'guide-cast-name';
+    name.textContent = role.name;
+
+    nameWrap.append(dot, name);
+
+    const pill = document.createElement('span');
+    pill.className = 'guide-cast-pill';
+    pill.textContent = role.rolePill;
+
+    head.append(nameWrap, pill);
+
+    const desc = document.createElement('p');
+    desc.className = 'guide-cast-desc';
+    desc.textContent = role.desc;
+
+    card.append(head, desc);
+    castList.appendChild(card);
+  }
+  castSection.appendChild(castList);
+
+  const forkSection = createSection('Why 3 Fork-Choice States?', 'ProtoNode::V29');
+  const callout = document.createElement('div');
+  callout.className = 'guide-callout';
+
+  const calloutText = document.createElement('p');
+  calloutText.className = 'guide-callout-text';
+  calloutText.textContent =
+    'In Lighthouse ProtoNode::V29, each beacon block expands into three virtual nodes so execution problems never halt beacon consensus. If a builder withholds transactions or blobs, the next proposer safely builds on (B, EMPTY) and the chain keeps moving.';
+
+  const chips = document.createElement('div');
+  chips.className = 'guide-state-chips';
+
+  const states: readonly {
+    readonly name: string;
+    readonly desc: string;
+    readonly tone: 'accent' | 'positive' | 'warning';
+  }[] = [
+    {
+      name: '(B, PENDING)',
+      desc: 'Header landed at 0s; attesters lock it at 3s before execution arrives.',
+      tone: 'accent',
+    },
+    {
+      name: '(B, FULL)',
+      desc: 'Payload + 128 blobs passed PTC (> 256 each); execution extends normally.',
+      tone: 'positive',
+    },
+    {
+      name: '(B, EMPTY)',
+      desc: 'Payload late or DA missed; consensus stays live without stalling.',
+      tone: 'warning',
+    },
+  ];
+
+  for (const state of states) {
+    const chip = document.createElement('div');
+    chip.className = 'guide-state-chip';
+    chip.dataset.tone = state.tone;
+
+    const chipName = document.createElement('span');
+    chipName.className = 'guide-state-chip-name';
+    chipName.textContent = state.name;
+
+    const chipDesc = document.createElement('span');
+    chipDesc.className = 'guide-state-chip-desc';
+    chipDesc.textContent = state.desc;
+
+    chip.append(chipName, chipDesc);
+    chips.appendChild(chip);
+  }
+
+  callout.append(calloutText, chips);
+  forkSection.appendChild(callout);
+
+  const expSection = createSection('Guided Experiments (Try Clicking!)', 'LIVE SCENARIOS');
+  const expList = document.createElement('div');
+  expList.className = 'guide-scenario-list';
+
+  for (const item of GUIDE_EXPERIMENTS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className =
+      snapshot.scenario === item.id ? 'guide-scenario-btn is-active' : 'guide-scenario-btn';
+    btn.setAttribute('aria-pressed', String(snapshot.scenario === item.id));
+
+    const top = document.createElement('div');
+    top.className = 'guide-scenario-top';
+
+    const title = document.createElement('span');
+    title.className = 'guide-scenario-title';
+    title.textContent = item.title;
+
+    const badge = document.createElement('span');
+    badge.className = 'guide-scenario-badge';
+    badge.textContent = item.badge;
+
+    top.append(title, badge);
+
+    const desc = document.createElement('span');
+    desc.className = 'guide-scenario-desc';
+    desc.textContent = item.desc;
+
+    btn.append(top, desc);
+    btn.addEventListener('click', () => onSelectScenario(item.id));
+    scenarioButtons.set(item.id, btn);
+    expList.appendChild(btn);
+  }
+  expSection.appendChild(expList);
+
+  const groundingSection = createSection('Client Grounding', LIGHTHOUSE_BRANCH.toUpperCase());
+  const groundingLink = document.createElement('a');
+  groundingLink.className = 'ref-chip';
+  groundingLink.href = `https://github.com/${LIGHTHOUSE_REPO}/tree/${LIGHTHOUSE_COMMIT}`;
+  groundingLink.target = '_blank';
+  groundingLink.rel = 'noopener noreferrer';
+
+  const linkText = document.createElement('span');
+  linkText.className = 'ref-chip-text';
+
+  const repoSpan = document.createElement('span');
+  repoSpan.className = 'ref-chip-file';
+  repoSpan.textContent = `${LIGHTHOUSE_REPO}@${LIGHTHOUSE_COMMIT.slice(0, 8)}`;
+
+  const branchSpan = document.createElement('span');
+  branchSpan.className = 'ref-chip-sym';
+  branchSpan.textContent = ` · ${LIGHTHOUSE_BRANCH} branch`;
+
+  linkText.append(repoSpan, branchSpan);
+
+  const arrow = document.createElement('span');
+  arrow.className = 'ref-chip-arrow';
+  arrow.setAttribute('aria-hidden', 'true');
+  arrow.textContent = '↗';
+
+  groundingLink.append(linkText, arrow);
+  groundingSection.appendChild(groundingLink);
+
+  return {
+    eyebrow: 'ETHEREUM GLAMSTERDAM · VISUAL GUIDE',
+    title: 'How Glamsterdam Works',
+    badge: 'GUIDE',
+    badgeTone: 'accent',
+    subtitle:
+      'A friendly walkthrough of Enshrined Proposer-Builder Separation (Gloas), the 4-quarter slot clock, and our Polar Bear cast.',
+    barcodeSeed: `guide:glamsterdam:${LIGHTHOUSE_COMMIT}`,
+    serialLeft: 'GUIDE · GLOAS',
+    serialRight: 'EIP-7732 · EIP-8066',
+    sections: [hero, clockSection, castSection, forkSection, expSection, groundingSection],
+  };
+}
+
 function buildTicketForEntity(
   entity: InspectableEntity,
   snapshot: GlamsterdamSnapshot,
@@ -958,6 +1400,7 @@ export class DrawerController {
   private openState = false;
   private activeIdentityKey: string | null = null;
   private lastSpecScenario: ScenarioId | null = null;
+  private readonly guideScenarioBtns = new Map<ScenarioId, HTMLButtonElement>();
   private readonly handleKeyDown: (event: KeyboardEvent) => void;
   private readonly handleScrimClick: () => void;
 
@@ -985,7 +1428,22 @@ export class DrawerController {
   open(entity: InspectableEntity, snapshot: GlamsterdamSnapshot): void {
     const model = buildTicketForEntity(entity, snapshot);
     this.lastSpecScenario = null;
+    this.guideScenarioBtns.clear();
     this.renderTicket(model, getEntityIdentityKey(entity));
+  }
+
+  openGuide(
+    snapshot: GlamsterdamSnapshot,
+    onSelectScenario: (scenario: ScenarioId) => void,
+  ): void {
+    if (this.openState && this.activeIdentityKey === 'guide') {
+      this.syncGuideScenarioHighlight(snapshot.scenario);
+      return;
+    }
+    this.lastSpecScenario = null;
+    this.guideScenarioBtns.clear();
+    const model = buildGuideTicket(snapshot, onSelectScenario, this.guideScenarioBtns);
+    this.renderTicket(model, 'guide');
   }
 
   openChainSpec(snapshot: GlamsterdamSnapshot): void {
@@ -997,6 +1455,7 @@ export class DrawerController {
       return;
     }
     this.lastSpecScenario = snapshot.scenario;
+    this.guideScenarioBtns.clear();
     const model = buildChainSpecTicket(snapshot);
     this.renderTicket(model, 'spec');
   }
@@ -1008,9 +1467,18 @@ export class DrawerController {
     this.openState = false;
     this.activeIdentityKey = null;
     this.lastSpecScenario = null;
+    this.guideScenarioBtns.clear();
     this.drawerEl.hidden = true;
     this.scrimEl.hidden = true;
     this.callbacks.onClose?.();
+  }
+
+  private syncGuideScenarioHighlight(activeScenario: ScenarioId): void {
+    for (const [id, btn] of this.guideScenarioBtns.entries()) {
+      const isActive = id === activeScenario;
+      btn.classList.toggle('is-active', isActive);
+      btn.setAttribute('aria-pressed', String(isActive));
+    }
   }
 
   isOpen(): boolean {

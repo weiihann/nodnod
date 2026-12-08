@@ -160,13 +160,29 @@ function buildPaperTile(theme: ThemePalette): HTMLCanvasElement | null {
   g.fillStyle = theme.bg;
   g.fillRect(0, 0, size, size);
 
-  const cloudCount = theme.isDark ? 14 : 20;
+  const cloudCount = theme.isDark ? 14 : 22;
   for (let i = 0; i < cloudCount; i += 1) {
     const cx = rng() * size;
     const cy = rng() * size;
-    const radius = 26 + rng() * 54;
-    const tint = i % 2 === 0 ? theme.bgWarm : theme.surfaceAlt;
-    const peakAlpha = theme.isDark ? 0.16 : 0.24;
+    const radius = 28 + rng() * 58;
+    const tint = theme.isDark
+      ? i % 3 === 0
+        ? theme.cobalt
+        : i % 3 === 1
+          ? theme.plum
+          : theme.surfaceAlt
+      : i % 4 === 0
+        ? theme.cobalt
+        : i % 2 === 0
+          ? theme.bgWarm
+          : theme.surfaceAlt;
+    const peakAlpha = theme.isDark
+      ? i % 3 === 2
+        ? 0.16
+        : 0.08
+      : i % 4 === 0
+        ? 0.065
+        : 0.24;
 
     for (const ox of [-size, 0, size]) {
       for (const oy of [-size, 0, size]) {
@@ -193,7 +209,7 @@ function buildPaperTile(theme: ThemePalette): HTMLCanvasElement | null {
 
   if (theme.isDark) {
     g.lineWidth = 1;
-    g.strokeStyle = hexToRgba(theme.ink, 0.055);
+    g.strokeStyle = hexToRgba(theme.cobalt, 0.055);
     g.beginPath();
     for (let p = 0; p < size; p += 16) {
       g.moveTo(p + 0.5, 0);
@@ -203,7 +219,7 @@ function buildPaperTile(theme: ThemePalette): HTMLCanvasElement | null {
     }
     g.stroke();
 
-    g.strokeStyle = hexToRgba(theme.cobalt, 0.14);
+    g.strokeStyle = hexToRgba(theme.cobalt, 0.12);
     g.beginPath();
     for (let p = 0; p < size; p += 64) {
       g.moveTo(p + 0.5, 0);
@@ -213,7 +229,7 @@ function buildPaperTile(theme: ThemePalette): HTMLCanvasElement | null {
     }
     g.stroke();
 
-    g.strokeStyle = hexToRgba(theme.ink, 0.22);
+    g.strokeStyle = hexToRgba(theme.plum, 0.2);
     for (let x = 0; x < size; x += 64) {
       for (let y = 0; y < size; y += 64) {
         g.beginPath();
@@ -225,42 +241,47 @@ function buildPaperTile(theme: ThemePalette): HTMLCanvasElement | null {
       }
     }
 
+    for (let i = 0; i < 150; i += 1) {
+      const fx = rng() * size;
+      const fy = rng() * size;
+      const r = 0.6 + rng() * 1.1;
+      const starTint = i % 4 === 0 ? theme.cobalt : i % 5 === 0 ? theme.plum : theme.ink;
+      g.fillStyle = hexToRgba(starTint, 0.08 + rng() * 0.18);
+      g.beginPath();
+      g.arc(fx, fy, r * 0.65, 0, Math.PI * 2);
+      g.fill();
+    }
+  } else {
     for (let i = 0; i < 160; i += 1) {
       const fx = rng() * size;
       const fy = rng() * size;
-      const r = 0.5 + rng() * 1.1;
-      g.fillStyle = hexToRgba(theme.ink, 0.04 + rng() * 0.08);
-      g.fillRect(fx, fy, r, r);
-    }
-  } else {
-    for (let i = 0; i < 220; i += 1) {
-      const fx = rng() * size;
-      const fy = rng() * size;
-      const speck = 0.6 + rng() * 1.2;
+      const speck = 0.7 + rng() * 1.3;
       g.fillStyle = hexToRgba(
-        i % 3 === 0 ? theme.taupe : theme.inkMuted,
-        0.035 + rng() * 0.055,
+        i % 3 === 0 ? theme.surface : i % 3 === 1 ? theme.cobalt : theme.taupe,
+        i % 3 === 0 ? 0.45 + rng() * 0.25 : 0.04 + rng() * 0.045,
       );
-      g.fillRect(fx, fy, speck, speck);
+      g.beginPath();
+      g.arc(fx, fy, speck * 0.55, 0, Math.PI * 2);
+      g.fill();
     }
 
     g.lineCap = 'round';
-    for (let i = 0; i < 64; i += 1) {
+    for (let i = 0; i < 42; i += 1) {
       const fx = rng() * size;
       const fy = rng() * size;
       const angle = rng() * Math.PI * 2;
-      const len = 5 + rng() * 13;
-      const bend = (rng() - 0.5) * 4;
+      const len = 5 + rng() * 11;
+      const bend = (rng() - 0.5) * 3.5;
       const ex = fx + Math.cos(angle) * len;
       const ey = fy + Math.sin(angle) * len;
       const cx = (fx + ex) * 0.5 - Math.sin(angle) * bend;
       const cy = (fy + ey) * 0.5 + Math.cos(angle) * bend;
 
       g.strokeStyle = hexToRgba(
-        i % 2 === 0 ? theme.taupe : theme.inkSoft,
-        0.045 + rng() * 0.05,
+        i % 2 === 0 ? theme.cobalt : theme.taupe,
+        0.032 + rng() * 0.035,
       );
-      g.lineWidth = 0.55 + rng() * 0.45;
+      g.lineWidth = 0.5 + rng() * 0.4;
 
       for (const ox of [-size, 0, size]) {
         for (const oy of [-size, 0, size]) {
@@ -902,6 +923,72 @@ export function drawStenciledTag(
   return { width, height };
 }
 
+export function drawPastelCloud(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  theme: ThemePalette,
+  alpha = 0.85,
+): void {
+  const hw = width * 0.5;
+  const hh = height * 0.5;
+  const puffPts: readonly Point[] = [
+    { x: -hw * 0.82, y: hh * 0.48 },
+    { x: -hw * 0.98, y: hh * 0.1 },
+    { x: -hw * 0.72, y: -hh * 0.36 },
+    { x: -hw * 0.34, y: -hh * 0.44 },
+    { x: -hw * 0.06, y: -hh * 0.92 },
+    { x: hw * 0.32, y: -hh * 0.78 },
+    { x: hw * 0.54, y: -hh * 0.36 },
+    { x: hw * 0.88, y: -hh * 0.14 },
+    { x: hw * 0.96, y: hh * 0.28 },
+    { x: hw * 0.74, y: hh * 0.54 },
+    { x: 0, y: hh * 0.58 },
+  ];
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.globalAlpha *= alpha;
+
+  drawWashShape(
+    ctx,
+    puffPts,
+    theme.isDark ? theme.cobalt : theme.wing,
+    theme,
+    2.2,
+    2.8,
+    theme.isDark ? 0.18 : 0.55,
+  );
+
+  drawInkPath(ctx, puffPts, {
+    closed: true,
+    fillStyle: theme.isDark
+      ? hexToRgba(theme.surfaceAlt, 0.72)
+      : hexToRgba(theme.surface, 0.92),
+    strokeStyle: hexToRgba(
+      theme.isDark ? theme.cobalt : theme.inkMuted,
+      theme.isDark ? 0.36 : 0.34,
+    ),
+    lineWidth: 1.25,
+    wobble: 0.7,
+    stepLength: 12,
+    doublePass: false,
+    seed: hashSeed(`cloud-${Math.round(width)}-${Math.round(height)}`),
+  });
+
+  ctx.beginPath();
+  ctx.moveTo(-hw * 0.58, hh * 0.28);
+  ctx.quadraticCurveTo(0, hh * 0.48, hw * 0.58, hh * 0.26);
+  ctx.strokeStyle = hexToRgba(theme.cobalt, theme.isDark ? 0.22 : 0.18);
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+
+  ctx.restore();
+}
+
 export function drawStippledSunburst(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -913,13 +1000,13 @@ export function drawStippledSunburst(
   ctx.save();
   ctx.translate(x, y);
 
-  const washGrad = ctx.createRadialGradient(0, 0, radius * 0.15, 0, 0, radius * 1.45);
-  washGrad.addColorStop(0, hexToRgba(theme.gold, theme.isDark ? 0.22 : 0.34));
-  washGrad.addColorStop(0.55, hexToRgba(theme.ochre, theme.isDark ? 0.1 : 0.16));
-  washGrad.addColorStop(1, hexToRgba(theme.ochre, 0));
+  const washGrad = ctx.createRadialGradient(0, 0, radius * 0.12, 0, 0, radius * 1.55);
+  washGrad.addColorStop(0, hexToRgba(theme.cobalt, theme.isDark ? 0.26 : 0.24));
+  washGrad.addColorStop(0.5, hexToRgba(theme.gold, theme.isDark ? 0.14 : 0.22));
+  washGrad.addColorStop(1, hexToRgba(theme.cobalt, 0));
   ctx.fillStyle = washGrad;
   ctx.beginPath();
-  ctx.arc(0, 0, radius * 1.45, 0, Math.PI * 2);
+  ctx.arc(0, 0, radius * 1.55, 0, Math.PI * 2);
   ctx.fill();
 
   const corePts: Point[] = [];
@@ -927,18 +1014,41 @@ export function drawStippledSunburst(
   const rng = mulberry32(hashSeed('sunburst-core'));
   for (let i = 0; i < coreSides; i += 1) {
     const a = (i / coreSides) * Math.PI * 2;
-    const r = radius * 0.42 + (rng() - 0.5) * 1.6;
+    const r = radius * 0.42 + (rng() - 0.5) * 1.4;
     corePts.push({ x: Math.cos(a) * r, y: Math.sin(a) * r });
   }
-  drawWashShape(ctx, corePts, theme.ochre, theme, 1.4, 1.5, theme.isDark ? 0.45 : 0.72);
+  drawWashShape(
+    ctx,
+    corePts,
+    theme.isDark ? theme.cobalt : theme.gold,
+    theme,
+    1.2,
+    1.4,
+    theme.isDark ? 0.42 : 0.55,
+  );
   drawInkPath(ctx, corePts, {
     closed: true,
-    strokeStyle: hexToRgba(theme.inkSoft, theme.isDark ? 0.48 : 0.6),
-    lineWidth: 1.4,
-    wobble: 0.7,
+    fillStyle: hexToRgba(theme.surface, theme.isDark ? 0.22 : 0.65),
+    strokeStyle: hexToRgba(theme.cobalt, theme.isDark ? 0.62 : 0.55),
+    lineWidth: 1.35,
+    wobble: 0.65,
     doublePass: false,
     seed: 901,
   });
+
+  const diaH = radius * 0.28;
+  const diaW = radius * 0.17;
+  ctx.beginPath();
+  ctx.moveTo(0, -diaH);
+  ctx.lineTo(diaW, 0);
+  ctx.lineTo(0, diaH);
+  ctx.lineTo(-diaW, 0);
+  ctx.closePath();
+  ctx.fillStyle = hexToRgba(theme.cobalt, theme.isDark ? 0.55 : 0.45);
+  ctx.fill();
+  ctx.strokeStyle = hexToRgba(theme.inkSoft, theme.isDark ? 0.5 : 0.45);
+  ctx.lineWidth = 1;
+  ctx.stroke();
 
   ctx.rotate(angle);
   const rayCount = 16;
@@ -949,17 +1059,20 @@ export function drawStippledSunburst(
     const inner = radius * 0.54;
     const outer = radius * (isLong ? 1.05 : 0.8);
     ctx.strokeStyle = hexToRgba(
-      isLong ? theme.ochre : theme.inkMuted,
-      theme.isDark ? 0.45 : 0.55,
+      isLong ? theme.cobalt : theme.gold,
+      theme.isDark ? 0.48 : 0.54,
     );
-    ctx.lineWidth = isLong ? 1.7 : 1.15;
+    ctx.lineWidth = isLong ? 1.65 : 1.15;
     ctx.beginPath();
     ctx.moveTo(Math.cos(a) * inner, Math.sin(a) * inner);
     ctx.lineTo(Math.cos(a) * outer, Math.sin(a) * outer);
     ctx.stroke();
 
     const dotR = radius * (isLong ? 1.18 : 0.94);
-    ctx.fillStyle = hexToRgba(theme.tangerine, theme.isDark ? 0.55 : 0.6);
+    ctx.fillStyle = hexToRgba(
+      isLong ? theme.plum : theme.cobalt,
+      theme.isDark ? 0.55 : 0.52,
+    );
     ctx.beginPath();
     ctx.arc(Math.cos(a) * dotR, Math.sin(a) * dotR, isLong ? 1.8 : 1.2, 0, Math.PI * 2);
     ctx.fill();
@@ -993,18 +1106,21 @@ export function drawSwayingReed(
 
   ctx.save();
   ctx.lineCap = 'round';
-  ctx.strokeStyle = hexToRgba(theme.verdigris, theme.isDark ? 0.55 : 0.7);
-  ctx.lineWidth = 2.1;
+  ctx.strokeStyle = hexToRgba(
+    seed % 2 === 0 ? theme.verdigris : theme.cobalt,
+    theme.isDark ? 0.58 : 0.68,
+  );
+  ctx.lineWidth = 2.0;
   ctx.beginPath();
   ctx.moveTo(baseX, baseY);
   ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
   ctx.stroke();
 
-  ctx.strokeStyle = hexToRgba(theme.inkSoft, theme.isDark ? 0.4 : 0.58);
-  ctx.lineWidth = 1.05;
+  ctx.strokeStyle = hexToRgba(theme.inkSoft, theme.isDark ? 0.34 : 0.42);
+  ctx.lineWidth = 0.95;
   ctx.beginPath();
   ctx.moveTo(baseX + 0.5, baseY);
-  ctx.quadraticCurveTo(ctrlX + 0.6, ctrlY, tipX + 0.4, tipY);
+  ctx.quadraticCurveTo(ctrlX + 0.5, ctrlY, tipX + 0.4, tipY);
   ctx.stroke();
 
   const leafCount = 3;
@@ -1012,14 +1128,17 @@ export function drawSwayingReed(
     const t = 0.24 + i * 0.22;
     const anchor = evalStem(t);
     const side = (i + (seed % 2)) % 2 === 0 ? 1 : -1;
-    const leafLen = height * (0.26 - i * 0.04) * (0.85 + rng() * 0.3);
+    const leafLen = height * (0.25 - i * 0.04) * (0.85 + rng() * 0.3);
     const lx = anchor.x + side * leafLen + bend * 0.16;
-    const ly = anchor.y - leafLen * 0.42;
+    const ly = anchor.y - leafLen * 0.45;
     const lcx = anchor.x + side * leafLen * 0.45;
-    const lcy = anchor.y - leafLen * 0.55;
+    const lcy = anchor.y - leafLen * 0.58;
 
-    ctx.strokeStyle = hexToRgba(theme.verdigris, theme.isDark ? 0.5 : 0.68);
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = hexToRgba(
+      i % 2 === 0 ? theme.verdigris : theme.cobalt,
+      theme.isDark ? 0.52 : 0.62,
+    );
+    ctx.lineWidth = 1.65;
     ctx.beginPath();
     ctx.moveTo(anchor.x, anchor.y);
     ctx.quadraticCurveTo(lcx, lcy, lx, ly);
@@ -1029,22 +1148,38 @@ export function drawSwayingReed(
   const tangentX = tipX - ctrlX;
   const tangentY = tipY - ctrlY;
   const tipAngle = Math.atan2(tangentY, tangentX);
+  const bloomColor =
+    seed % 3 === 0 ? theme.cobalt : seed % 3 === 1 ? theme.ochre : theme.plum;
 
   ctx.save();
   ctx.translate(tipX, tipY);
   ctx.rotate(tipAngle + Math.PI * 0.5);
 
-  ctx.fillStyle = hexToRgba(
-    seed % 3 === 0 ? theme.ochre : theme.taupe,
-    theme.isDark ? 0.78 : 0.88,
-  );
-  ctx.beginPath();
-  ctx.ellipse(0, 3, 3.4, 8.2, 0, 0, Math.PI * 2);
-  ctx.fill();
+  const petalOffsets: readonly (readonly [number, number, number])[] = [
+    [-3.1, 1.5, -0.38],
+    [0, -0.5, 0],
+    [3.1, 1.5, 0.38],
+  ];
+  for (const [px, py, rot] of petalOffsets) {
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(rot);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 2.7, 4.4, 0, 0, Math.PI * 2);
+    ctx.fillStyle = hexToRgba(theme.surface, theme.isDark ? 0.9 : 0.96);
+    ctx.fill();
+    ctx.fillStyle = hexToRgba(bloomColor, theme.isDark ? 0.48 : 0.42);
+    ctx.fill();
+    ctx.strokeStyle = hexToRgba(theme.inkSoft, 0.58);
+    ctx.lineWidth = 0.95;
+    ctx.stroke();
+    ctx.restore();
+  }
 
-  ctx.strokeStyle = hexToRgba(theme.ink, 0.72);
-  ctx.lineWidth = 1.1;
-  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, 1.4, 1.7, 0, Math.PI * 2);
+  ctx.fillStyle = theme.gold;
+  ctx.fill();
   ctx.restore();
 
   ctx.restore();

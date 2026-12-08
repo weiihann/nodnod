@@ -30,6 +30,7 @@ import {
   drawEnvelope,
   drawInkPath,
   drawInkRoundedRect,
+  drawPastelCloud,
   drawPayloadParcel,
   drawStenciledTag,
   drawStippledSunburst,
@@ -851,31 +852,53 @@ export class ConsensusStage {
     const { meadow, spine, horizonY, isMobile } = this.layout;
 
     const skyGrad = g.createLinearGradient(meadow.x, meadow.y, meadow.x, meadow.y + meadow.h);
-    skyGrad.addColorStop(0, hexToRgba(this.theme.ochre, this.theme.isDark ? 0.08 : 0.12));
-    skyGrad.addColorStop(0.65, hexToRgba(this.theme.bgWarm, this.theme.isDark ? 0.05 : 0.08));
-    skyGrad.addColorStop(1, hexToRgba(this.theme.verdigris, this.theme.isDark ? 0.14 : 0.13));
+    skyGrad.addColorStop(0, hexToRgba(this.theme.cobalt, this.theme.isDark ? 0.14 : 0.12));
+    skyGrad.addColorStop(0.55, hexToRgba(this.theme.bgWarm, this.theme.isDark ? 0.06 : 0.1));
+    skyGrad.addColorStop(1, hexToRgba(this.theme.surfaceAlt, this.theme.isDark ? 0.16 : 0.24));
     g.fillStyle = skyGrad;
     g.fillRect(meadow.x, meadow.y, meadow.w, meadow.h);
 
     g.save();
     g.beginPath();
-    g.moveTo(meadow.x, horizonY + 4);
+    g.moveTo(meadow.x, horizonY - 4);
     g.quadraticCurveTo(
-      meadow.x + meadow.w * 0.28,
-      horizonY - 14,
-      meadow.x + meadow.w * 0.54,
-      horizonY - 3,
+      meadow.x + meadow.w * 0.22,
+      horizonY - 26,
+      meadow.x + meadow.w * 0.5,
+      horizonY - 12,
     );
     g.quadraticCurveTo(
-      meadow.x + meadow.w * 0.8,
-      horizonY + 8,
+      meadow.x + meadow.w * 0.78,
+      horizonY + 2,
       meadow.x + meadow.w,
-      horizonY - 8,
+      horizonY - 18,
     );
     g.lineTo(meadow.x + meadow.w, meadow.y + meadow.h);
     g.lineTo(meadow.x, meadow.y + meadow.h);
     g.closePath();
-    g.fillStyle = hexToRgba(this.theme.verdigris, this.theme.isDark ? 0.22 : 0.18);
+    g.fillStyle = hexToRgba(this.theme.cobalt, this.theme.isDark ? 0.15 : 0.13);
+    g.fill();
+
+    g.beginPath();
+    g.moveTo(meadow.x, horizonY + 4);
+    g.quadraticCurveTo(
+      meadow.x + meadow.w * 0.28,
+      horizonY - 13,
+      meadow.x + meadow.w * 0.56,
+      horizonY - 2,
+    );
+    g.quadraticCurveTo(
+      meadow.x + meadow.w * 0.82,
+      horizonY + 8,
+      meadow.x + meadow.w,
+      horizonY - 7,
+    );
+    g.lineTo(meadow.x + meadow.w, meadow.y + meadow.h);
+    g.lineTo(meadow.x, meadow.y + meadow.h);
+    g.closePath();
+    g.fillStyle = this.theme.isDark
+      ? hexToRgba(this.theme.surfaceAlt, 0.52)
+      : hexToRgba(this.theme.surface, 0.76);
     g.fill();
     g.restore();
 
@@ -888,16 +911,16 @@ export class ConsensusStage {
         { x: meadow.x + meadow.w - 2, y: horizonY - 4 },
       ],
       {
-        strokeStyle: hexToRgba(this.theme.verdigris, this.theme.isDark ? 0.55 : 0.65),
-        lineWidth: 1.6,
+        strokeStyle: hexToRgba(this.theme.cobalt, this.theme.isDark ? 0.45 : 0.48),
+        lineWidth: 1.5,
         wobble: 0.7,
         doublePass: false,
         seed: 702,
       },
     );
 
-    drawInkRoundedRect(g, meadow.x, meadow.y, meadow.w, meadow.h, 8, {
-      strokeStyle: hexToRgba(this.theme.inkSoft, this.theme.isDark ? 0.34 : 0.28),
+    drawInkRoundedRect(g, meadow.x, meadow.y, meadow.w, meadow.h, 10, {
+      strokeStyle: hexToRgba(this.theme.cobalt, this.theme.isDark ? 0.34 : 0.28),
       lineWidth: 1.25,
       wobble: 0.65,
       doublePass: false,
@@ -906,7 +929,7 @@ export class ConsensusStage {
 
     if (!isMobile) {
       const divX = meadow.x + meadow.w + (spine.x - (meadow.x + meadow.w)) * 0.5;
-      g.strokeStyle = hexToRgba(this.theme.inkMuted, 0.26);
+      g.strokeStyle = hexToRgba(this.theme.cobalt, 0.26);
       g.lineWidth = 1;
       g.setLineDash([4, 5]);
       g.beginPath();
@@ -918,10 +941,10 @@ export class ConsensusStage {
 
     for (let i = 0; i < this.layout.tiers.length; i += 1) {
       const tier = this.layout.tiers[i]!;
-      drawInkRoundedRect(g, tier.x, tier.y, tier.w, tier.h, 6, {
-        fillStyle: hexToRgba(this.theme.surface, this.theme.isDark ? 0.86 : 0.9),
-        strokeStyle: hexToRgba(this.theme.inkSoft, this.theme.isDark ? 0.45 : 0.38),
-        lineWidth: 1.4,
+      drawInkRoundedRect(g, tier.x, tier.y, tier.w, tier.h, 8, {
+        fillStyle: hexToRgba(this.theme.surface, this.theme.isDark ? 0.88 : 0.92),
+        strokeStyle: hexToRgba(this.theme.cobalt, this.theme.isDark ? 0.38 : 0.32),
+        lineWidth: 1.35,
         wobble: 0.6,
         doublePass: false,
         seed: 210 + i * 19,
@@ -1051,9 +1074,40 @@ export class ConsensusStage {
 
   private drawMeadowAmbient(ctx: CanvasRenderingContext2D): void {
     const { meadow, isMobile } = this.layout;
-    const sunRadius = isMobile ? 20 : 34;
+    const sunRadius = isMobile ? 20 : 32;
     const sunX = meadow.x + meadow.w - sunRadius - 10;
     const sunY = meadow.y + sunRadius + 8;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(meadow.x + 2, meadow.y + 2, meadow.w - 4, meadow.h - 4);
+    ctx.clip();
+
+    const clouds: readonly {
+      readonly offset: number;
+      readonly speed: number;
+      readonly yFrac: number;
+      readonly w: number;
+      readonly h: number;
+      readonly alpha: number;
+    }[] = isMobile
+      ? [
+          { offset: 0.18, speed: 0.012, yFrac: 0.18, w: 54, h: 20, alpha: 0.68 },
+          { offset: 0.66, speed: 0.009, yFrac: 0.34, w: 46, h: 17, alpha: 0.56 },
+        ]
+      : [
+          { offset: 0.14, speed: 0.011, yFrac: 0.14, w: 84, h: 30, alpha: 0.72 },
+          { offset: 0.52, speed: 0.0075, yFrac: 0.27, w: 68, h: 24, alpha: 0.62 },
+          { offset: 0.82, speed: 0.0095, yFrac: 0.42, w: 74, h: 26, alpha: 0.54 },
+        ];
+
+    const span = meadow.w + 110;
+    for (const cloud of clouds) {
+      const frac = (cloud.offset + this.elapsedSeconds * cloud.speed) % 1;
+      const cx = meadow.x - 55 + frac * span;
+      const cy = meadow.y + meadow.h * cloud.yFrac;
+      drawPastelCloud(ctx, cx, cy, cloud.w, cloud.h, this.theme, cloud.alpha);
+    }
 
     drawStippledSunburst(
       ctx,
@@ -1064,18 +1118,36 @@ export class ConsensusStage {
       this.elapsedSeconds * 0.14,
     );
 
-    ctx.save();
-    for (const mote of this.motes) {
+    for (let i = 0; i < this.motes.length; i += 1) {
+      const mote = this.motes[i]!;
       const mx = meadow.x + 8 + mote.x * (meadow.w - 16);
       const my = meadow.y + 8 + mote.y * (meadow.h - 28);
-      const shimmer = 0.65 + 0.35 * Math.sin(this.elapsedSeconds * 2.2 + mote.phase);
-      ctx.fillStyle = hexToRgba(
-        this.theme.isDark ? this.theme.gold : this.theme.surface,
-        mote.alpha * shimmer,
-      );
-      ctx.beginPath();
-      ctx.arc(mx, my, mote.radius, 0, Math.PI * 2);
-      ctx.fill();
+      const shimmer = 0.55 + 0.45 * Math.sin(this.elapsedSeconds * 2.4 + mote.phase);
+      const crystalColor =
+        i % 3 === 0
+          ? this.theme.cobalt
+          : this.theme.isDark
+            ? this.theme.ink
+            : this.theme.surface;
+      ctx.fillStyle = hexToRgba(crystalColor, mote.alpha * shimmer);
+      if (i % 3 === 0) {
+        const r = mote.radius * 1.15;
+        ctx.beginPath();
+        ctx.moveTo(mx, my - r);
+        ctx.lineTo(mx + r * 0.35, my - r * 0.35);
+        ctx.lineTo(mx + r, my);
+        ctx.lineTo(mx + r * 0.35, my + r * 0.35);
+        ctx.lineTo(mx, my + r);
+        ctx.lineTo(mx - r * 0.35, my + r * 0.35);
+        ctx.lineTo(mx - r, my);
+        ctx.lineTo(mx - r * 0.35, my - r * 0.35);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(mx, my, mote.radius * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.restore();
   }
@@ -1103,11 +1175,30 @@ export class ConsensusStage {
         fontSize: isMobile ? 8 : 9.5,
         paddingX: 6,
         paddingY: 2.5,
-        dotColor: this.theme.tangerine,
+        dotColor: this.theme.cobalt,
       },
     );
 
-    const topY = headerY + (isMobile ? 12 : 15);
+    const showExplainer = !isMobile && band.h >= 120;
+    if (showExplainer) {
+      ctx.save();
+      ctx.font = `500 8.8px ${MONO_FONT}`;
+      ctx.fillStyle = this.theme.inkMuted;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(
+        truncateText(
+          ctx,
+          'Polar bears (Glamsterdam mascot) compete to build the execution payload',
+          band.w - 8,
+        ),
+        band.x + 4,
+        headerY + 12,
+      );
+      ctx.restore();
+    }
+
+    const topY = headerY + (isMobile ? 12 : showExplainer ? 25 : 15);
     const stallH = Math.max(44, band.y + band.h - topY - 2);
     const gap = isMobile ? 5 : 8;
     const stallW = (band.w - gap * (builders.length - 1)) / builders.length;
@@ -1135,27 +1226,27 @@ export class ConsensusStage {
       const stallRect: Rect = { x: sx, y: sy, w: stallW, h: stallH };
       this.builderAnchors.set(builder.id, { x: sx + stallW * 0.5, y: sy + stallH * 0.42 });
 
-      drawInkRoundedRect(ctx, sx, sy, stallW, stallH, 6, {
+      drawInkRoundedRect(ctx, sx, sy, stallW, stallH, 8, {
         fillStyle: hexToRgba(this.theme.surface, this.theme.isDark ? 0.92 : 0.96),
-        strokeStyle: isWinner ? color : hexToRgba(this.theme.inkSoft, 0.58),
-        lineWidth: isWinner ? 2.1 : 1.35,
+        strokeStyle: isWinner ? this.theme.cobalt : hexToRgba(this.theme.inkSoft, 0.45),
+        lineWidth: isWinner ? 2.15 : 1.3,
         ...(isWinner
           ? {
-              washColor: color,
-              washAlpha: this.theme.isDark ? 0.24 : 0.18,
+              washColor: this.theme.cobalt,
+              washAlpha: this.theme.isDark ? 0.24 : 0.16,
               theme: this.theme,
             }
           : {}),
-        wobble: 0.65,
+        wobble: 0.6,
         doublePass: isWinner,
         seed: 310 + i * 23,
       });
 
-      const awningH = isMobile ? 11 : 14;
+      const awningH = isMobile ? 11 : 15;
       ctx.save();
       ctx.beginPath();
-      ctx.roundRect(sx + 1, sy + 1, stallW - 2, awningH, [5, 5, 0, 0]);
-      ctx.fillStyle = hexToRgba(color, this.theme.isDark ? 0.72 : 0.85);
+      ctx.roundRect(sx + 1, sy + 1, stallW - 2, awningH, [7, 7, 0, 0]);
+      ctx.fillStyle = hexToRgba(color, this.theme.isDark ? 0.8 : 0.92);
       ctx.fill();
 
       ctx.font = `700 ${isMobile ? 8 : 9.5}px ${MONO_FONT}`;
@@ -1182,7 +1273,7 @@ export class ConsensusStage {
       if (showUpperBidBadge) {
         ctx.save();
         ctx.font = `700 8.5px ${MONO_FONT}`;
-        ctx.fillStyle = isWinner ? color : this.theme.inkMuted;
+        ctx.fillStyle = isWinner ? this.theme.cobalt : this.theme.inkMuted;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
         const upperText =
@@ -1293,8 +1384,8 @@ export class ConsensusStage {
         band.x + 2,
         tagY,
         att.active
-          ? `BEACON ATTESTERS · NODDING (data.index = ${att.dataIndex})`
-          : 'BEACON COMMITTEE ATTESTERS · DUE AT 3.0s',
+          ? `BEACON ATTESTERS · NODDING AT 3s (data.index = ${att.dataIndex})`
+          : 'BEACON ATTESTERS · NODDING AT 3s (data.index = 0)',
         this.theme,
         {
           fontSize: 9.5,
@@ -1347,7 +1438,7 @@ export class ConsensusStage {
           ? this.theme.cobalt
           : idx % 3 === 1
             ? this.theme.verdigris
-            : this.theme.ochre;
+            : this.theme.plum;
 
       drawCritter(
         ctx,
@@ -1420,7 +1511,7 @@ export class ConsensusStage {
         role: 'keeper',
         facing: k.facing,
         scale: keeperScale,
-        accentColor: this.theme.ochre,
+        accentColor: this.theme.cobalt,
         mood: k.mood,
         nodPhase,
         walkPhase: k.walkPhase,
@@ -1499,7 +1590,7 @@ export class ConsensusStage {
       readonly color: string;
     }[] = [
       { from: t1, to: t2, active: activeQ >= 1, color: this.theme.cobalt },
-      { from: t2, to: t3, active: activeQ >= 2, color: this.theme.tangerine },
+      { from: t2, to: t3, active: activeQ >= 2, color: this.theme.cobalt },
       { from: t3, to: t4, active: activeQ >= 3, color: this.theme.verdigris },
     ];
 
@@ -1521,6 +1612,7 @@ export class ConsensusStage {
         this.theme,
         {
           active: p.active,
+          color: p.active ? this.theme.cobalt : this.theme.inkMuted,
           pulseColor: p.color,
           pulseProgress: (pulse + i * 0.27) % 1,
           beadCount: 2,
@@ -1534,19 +1626,30 @@ export class ConsensusStage {
     ctx: CanvasRenderingContext2D,
     rect: Rect,
     title: string,
+    subtitle: string,
     active: boolean,
     accent: string,
   ): number {
     const isMobile = this.layout.isMobile;
     const headerH = isMobile ? 16 : 20;
+    const showSubtitle = !isMobile && rect.h >= 120 && subtitle.length > 0;
+    const subtitleH = showSubtitle ? 13 : 0;
 
     ctx.save();
+    if (active) {
+      ctx.beginPath();
+      ctx.roundRect(rect.x + 1, rect.y + 1, rect.w - 2, rect.h - 2, 7);
+      ctx.strokeStyle = hexToRgba(accent, this.theme.isDark ? 0.72 : 0.62);
+      ctx.lineWidth = 1.75;
+      ctx.stroke();
+    }
+
     ctx.fillStyle = active
-      ? hexToRgba(accent, this.theme.isDark ? 0.24 : 0.15)
+      ? hexToRgba(accent, this.theme.isDark ? 0.24 : 0.16)
       : hexToRgba(this.theme.surfaceAlt, this.theme.isDark ? 0.5 : 0.65);
     ctx.fillRect(rect.x + 2, rect.y + 2, rect.w - 4, headerH);
 
-    ctx.strokeStyle = hexToRgba(this.theme.inkSoft, 0.24);
+    ctx.strokeStyle = hexToRgba(this.theme.cobalt, 0.22);
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(rect.x + 2, rect.y + 2 + headerH);
@@ -1562,9 +1665,21 @@ export class ConsensusStage {
     ctx.textBaseline = 'middle';
     const text = truncateText(ctx, title, rect.w - 20);
     ctx.fillText(text, rect.x + 12, rect.y + 2 + headerH * 0.5 + 0.5);
+
+    if (showSubtitle) {
+      ctx.font = `500 8.6px ${MONO_FONT}`;
+      ctx.fillStyle = this.theme.inkMuted;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(
+        truncateText(ctx, subtitle, rect.w - 20),
+        rect.x + 10,
+        rect.y + 2 + headerH + subtitleH * 0.5 + 0.5,
+      );
+    }
     ctx.restore();
 
-    return rect.y + 2 + headerH;
+    return rect.y + 2 + headerH + subtitleH;
   }
 
   private drawTier01BidAndBlock(
@@ -1579,8 +1694,9 @@ export class ConsensusStage {
       ctx,
       tier,
       '01 BID & BEACON BLOCK · 0s–3s',
+      'Builders bid before 0s; Proposer seals header only (no payload yet)',
       active,
-      this.theme.plum,
+      this.theme.cobalt,
     );
     const bodyH = Math.max(24, tier.y + tier.h - bodyY - 6);
     const pad = isMobile ? 6 : 10;
@@ -1625,7 +1741,7 @@ export class ConsensusStage {
     ctx.fillText('BID CURVE', rect.x + 5, rect.y + 3);
 
     ctx.textAlign = 'right';
-    ctx.fillStyle = this.theme.tangerine;
+    ctx.fillStyle = this.theme.cobalt;
     ctx.fillText(`${snapshot.winningBid.valueEth.toFixed(3)} ETH`, rect.x + rect.w - 5, rect.y + 3);
 
     const builderMap = new Map(snapshot.builders.map((b) => [b.id, b]));
@@ -1697,7 +1813,7 @@ export class ConsensusStage {
       : blk.isReorgBlock
         ? this.theme.tangerine
         : blk.visible
-          ? this.theme.plum
+          ? this.theme.cobalt
           : this.theme.inkMuted;
 
     drawInkRoundedRect(ctx, rect.x, rect.y, rect.w, rect.h, 6, {
@@ -1797,7 +1913,7 @@ export class ConsensusStage {
         role: 'proposer',
         facing: -1,
         scale: proposerScale,
-        accentColor: this.theme.plum,
+        accentColor: this.theme.cobalt,
         mood: isMissed ? 'sleepy' : blk.visible ? 'celebrate' : 'determined',
         hopHeight: leapHop,
         stampPhase: blk.visible ? Math.min(1, stampProgress * 1.4) : 0,
@@ -1820,7 +1936,7 @@ export class ConsensusStage {
         sealY,
         sealRadius,
         '✓',
-        blk.isReorgBlock ? this.theme.tangerine : this.theme.plum,
+        blk.isReorgBlock ? this.theme.tangerine : this.theme.cobalt,
         this.theme,
         this.stampFlashTimer,
       );
@@ -1866,18 +1982,19 @@ export class ConsensusStage {
       ctx,
       tier,
       '02 ATTEST (3s) & PAYLOAD (≤6s)',
+      'Attesters vote on header at 3s; winning Builder reveals body by 6s',
       active,
       this.theme.cobalt,
     );
     const pad = isMobile ? 6 : 10;
-    const bodyH = Math.max(30, tier.y + tier.h - bodyY - 6);
-    const rowGap = isMobile ? 4 : 7;
+    const bodyH = Math.max(30, tier.y + tier.h - bodyY - 5);
+    const rowGap = isMobile ? 4 : bodyH < 92 ? 5 : 7;
     const row1H = Math.floor((bodyH - rowGap) * 0.48);
     const row2H = Math.max(18, bodyH - rowGap - row1H);
 
     const attestRect: Rect = {
       x: tier.x + pad,
-      y: bodyY + 4,
+      y: bodyY + 3,
       w: tier.w - pad * 2,
       h: row1H,
     };
@@ -1932,10 +2049,10 @@ export class ConsensusStage {
         paddingX: isMobile ? 4 : 5,
         paddingY: 1.5,
         bgColor: hexToRgba(
-          att.dataIndex === 0 ? this.theme.ochre : this.theme.verdigris,
-          this.theme.isDark ? 0.28 : 0.3,
+          att.dataIndex === 0 ? this.theme.cobalt : this.theme.verdigris,
+          this.theme.isDark ? 0.28 : 0.22,
         ),
-        borderColor: att.dataIndex === 0 ? this.theme.ochre : this.theme.verdigris,
+        borderColor: att.dataIndex === 0 ? this.theme.cobalt : this.theme.verdigris,
       },
     );
 
@@ -1977,8 +2094,8 @@ export class ConsensusStage {
       }
     }
 
-    const topRowBottom = rect.y + (isMobile ? 14 : 20);
-    const preferredBarH = Math.max(5, rect.h - (isMobile ? 18 : 25));
+    const topRowBottom = rect.y + (isMobile ? 14 : rect.h < 46 ? 17 : 20);
+    const preferredBarH = Math.max(5, rect.h - (isMobile ? 18 : rect.h < 46 ? 21 : 25));
     const barY = Math.max(topRowBottom + 1, rect.y + rect.h - preferredBarH - 3);
     const barH = Math.max(4, rect.y + rect.h - barY - 2);
 
@@ -1986,8 +2103,8 @@ export class ConsensusStage {
     ctx.fillRect(barX, barY, barW, barH);
 
     const fillRatio = clamp((att.participationPct * att.progress) / 100, 0, 1);
-    const barColor = att.builderPaymentQuorumReached ? this.theme.cobalt : this.theme.ochre;
-    drawDitherRect(ctx, barX, barY, barW * fillRatio, barH, barColor, 0.8);
+    const barColor = att.active ? this.theme.cobalt : this.theme.ochre;
+    drawDitherRect(ctx, barX, barY, barW * fillRatio, barH, barColor, 0.85);
 
     ctx.strokeStyle = hexToRgba(this.theme.inkSoft, 0.45);
     ctx.lineWidth = 0.9;
@@ -2115,8 +2232,8 @@ export class ConsensusStage {
       rect.y + (isMobile ? 3 : 5),
     );
 
-    const payloadTopRowBottom = rect.y + (isMobile ? 13 : 20);
-    const preferredBarH = Math.max(5, rect.h - (isMobile ? 18 : 25));
+    const payloadTopRowBottom = rect.y + (isMobile ? 13 : rect.h < 46 ? 17 : 20);
+    const preferredBarH = Math.max(5, rect.h - (isMobile ? 18 : rect.h < 46 ? 21 : 25));
     const barY = Math.max(payloadTopRowBottom + 1, rect.y + rect.h - preferredBarH - 3);
     const barH = Math.max(4, rect.y + rect.h - barY - 2);
     ctx.fillStyle = hexToRgba(this.theme.inkMuted, 0.16);
@@ -2155,6 +2272,7 @@ export class ConsensusStage {
       ctx,
       tier,
       '03 PTC 512 & FORK CHOICE · 9s–12s',
+      '512 PTC bears check timely body + PeerDAS blobs at 9s -> FULL or EMPTY',
       active,
       this.theme.verdigris,
     );
@@ -2252,7 +2370,7 @@ export class ConsensusStage {
     };
 
     const m1Y = rect.y + 4;
-    const m2Y = m1Y + (isMobile ? 21 : 26);
+    const m2Y = m1Y + (isMobile ? 21 : rect.h < 115 ? 23 : 26);
     drawMeter(m1Y, 'PRESENT', presentVal, ptc.payloadTimely, ptc.payloadUntimely);
     drawMeter(m2Y, 'BLOB DA', daVal, ptc.daTimely, ptc.daUntimely);
 
@@ -2529,18 +2647,19 @@ export class ConsensusStage {
       ctx,
       tier,
       '04 CHAIN RIBBON & CASPER FFG',
+      'Chain adds FULL or EMPTY blocks; 2 justified epochs = FINALIZED',
       snapshot.ffg.finalizedEpoch > 0 && snapshot.slotInEpoch === 31,
-      this.theme.ochre,
+      this.theme.plum,
     );
     const pad = isMobile ? 6 : 10;
-    const bodyH = Math.max(36, tier.y + tier.h - bodyY - 6);
-    const gap = isMobile ? 4 : 7;
+    const bodyH = Math.max(36, tier.y + tier.h - bodyY - 5);
+    const gap = isMobile ? 4 : bodyH < 104 ? 5 : 7;
     const ribbonH = Math.floor((bodyH - gap) * 0.54);
     const ffgH = Math.max(20, bodyH - gap - ribbonH);
 
     const ribbonRect: Rect = {
       x: tier.x + pad,
-      y: bodyY + 4,
+      y: bodyY + 3,
       w: tier.w - pad * 2,
       h: ribbonH,
     };
@@ -2583,7 +2702,7 @@ export class ConsensusStage {
           role: 'hauler',
           facing: 1,
           scale: haulerScale,
-          accentColor: i === 0 ? this.theme.taupe : this.theme.ochre,
+          accentColor: i === 0 ? this.theme.cobalt : this.theme.plum,
           mood: 'determined',
           lean: 0.16 + heave,
           walkPhase: this.elapsedSeconds * 3.8 + i * 1.4,
@@ -2661,8 +2780,7 @@ export class ConsensusStage {
       ctx.fillText(`S${entry.slot}`, cx + cardW * 0.5, cardY + 3);
 
       ctx.font = `700 ${isMobile ? 7 : 7.8}px ${MONO_FONT}`;
-      ctx.fillStyle =
-        !this.theme.isDark && entry.badge === 'PENDING' ? this.theme.inkSoft : outcomeColor;
+      ctx.fillStyle = this.theme.isDark ? outcomeColor : this.theme.inkSoft;
       ctx.textBaseline = 'bottom';
       ctx.fillText(
         truncateText(ctx, entry.badge, cardW - 4),
@@ -2856,7 +2974,7 @@ export class ConsensusStage {
     ) {
       const slipCount = this.layout.isMobile ? 3 : 5;
       const slipColor =
-        snapshot.attestation.dataIndex === 0 ? this.theme.ochre : this.theme.verdigris;
+        snapshot.attestation.dataIndex === 0 ? this.theme.cobalt : this.theme.verdigris;
       for (let i = 0; i < slipCount; i += 1) {
         const localT = clamp((tMs - ATTESTATION_DUE_MS - i * 110) / 850, 0, 1);
         if (localT <= 0.02 || localT >= 0.98) {
@@ -2939,7 +3057,7 @@ export class ConsensusStage {
     const pad = 2;
 
     ctx.save();
-    ctx.strokeStyle = this.theme.tangerine;
+    ctx.strokeStyle = this.theme.cobalt;
     ctx.lineWidth = 2.2;
     ctx.lineCap = 'square';
 
@@ -3038,7 +3156,7 @@ export class ConsensusStage {
       query: { kind: 'builder', builderId: builder.id },
       loupe: {
         key: `builder:${builder.id}:${snapshot.slot}:${builder.isWinner}:${builder.pendingPaymentEth.toFixed(3)}`,
-        eyebrow: 'ENSHRINED EPBS BUILDER',
+        eyebrow: 'ENSHRINED BUILDER BEAR',
         title: builder.label,
         badge: builder.isWinner ? 'WINNER' : builder.isSelfBuild ? 'SELF-BUILD' : 'BIDDER',
         badgeTone: builder.isWinner ? 'positive' : 'neutral',
@@ -3099,7 +3217,7 @@ export class ConsensusStage {
     const blk = snapshot.block;
     return {
       key: `proposer:${blk.slot}:${blk.proposerBoostApplied}`,
-      eyebrow: 'SLOT PROPOSER',
+      eyebrow: 'SLOT PROPOSER BEAR',
       title: `Validator #${blk.proposerIndex}`,
       badge: blk.proposerBoostApplied ? '+40% BOOST' : 'NO BOOST',
       badgeTone: blk.proposerBoostApplied ? 'positive' : 'warning',
@@ -3119,7 +3237,7 @@ export class ConsensusStage {
     const att = snapshot.attestation;
     return {
       key: `attesters:${snapshot.slot}:${att.dataIndex}:${att.builderPaymentQuorumReached}:${att.participationPct.toFixed(1)}`,
-      eyebrow: 'CONSENSUS ATTESTERS',
+      eyebrow: 'ATTESTER POLAR BEARS',
       title: `Committee · Slot ${snapshot.slot}`,
       badge: `data.index = ${att.dataIndex}`,
       badgeTone: att.isSameSlot ? 'accent' : 'warning',
@@ -3157,7 +3275,7 @@ export class ConsensusStage {
     const ptc = snapshot.ptc;
     return {
       key: `ptc:${snapshot.slot}:${ptc.verdict}:${ptc.payloadPresentVotes}`,
-      eyebrow: 'PAYLOAD TIMELINESS COMMITTEE',
+      eyebrow: 'PTC 512 INSPECTOR BEARS',
       title: `PTC 512 · Slot ${snapshot.slot}`,
       badge: ptc.verdict,
       badgeTone:
