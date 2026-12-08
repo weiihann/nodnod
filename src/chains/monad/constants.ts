@@ -50,7 +50,7 @@ export const VISUAL_DURATION_MS = 8_000;
 export const QUARTER_DURATION_MS = 2_000;
 
 export const MONAD_ACCENT: ChainAccent = {
-  primaryLight: '#8566E6',
+  primaryLight: '#6F4FD1',
   primaryDark: '#C4A8FF',
   softLight: '#ECE5FE',
   softDark: '#2E264F',

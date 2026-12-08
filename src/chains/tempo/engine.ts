@@ -1125,7 +1125,7 @@ export class TempoSimulation implements ProtocolEngine {
             : 64;
 
       const inspect: ProtocolInspectable = {
-        id: `tempo-validator-${validator.id}-v${ctx.view}`,
+        id: `tempo-validator-${validator.id}`,
         eyebrow: isLeader
           ? 'VRF VIEW LEADER · BLS12-381 MINSIG'
           : 'SIMPLEX VALIDATOR · THRESHOLD SHARE',
@@ -1222,7 +1222,7 @@ export class TempoSimulation implements ProtocolEngine {
           : `QUORUM ${ctx.quorumRequired}/${COMMITTEE_SIZE}`;
 
     const inspect: ProtocolInspectable = {
-      id: `tempo-voters-v${ctx.view}`,
+      id: 'tempo-voters',
       eyebrow: 'SIMPLEX COMMITTEE · N3f1 QUORUM',
       title: `BLS12-381 Threshold Committee (${COMMITTEE_SIZE} Validators)`,
       badge: badgeText,
@@ -1441,12 +1441,12 @@ export class TempoSimulation implements ProtocolEngine {
           ];
 
     const sealLabel = ctx.profile.leaderOffline
-      ? 'OFFLINE'
+      ? 'STALL'
       : ctx.profile.leaderEquivocates
-        ? 'EQUIVOC'
+        ? 'FAULT'
         : ctx.profile.isDkgBoundaryDemo
-          ? '30M CAP'
-          : 'HOP 1 OK';
+          ? '30MCAP'
+          : 'HOP 1';
 
     const sealTone: FrameTone = ctx.profile.leaderOffline
       ? 'warning'
@@ -1455,7 +1455,7 @@ export class TempoSimulation implements ProtocolEngine {
         : 'positive';
 
     const inspect: ProtocolInspectable = {
-      id: `tempo-tier1-v${ctx.view}`,
+      id: 'tempo-tier1',
       eyebrow: 'TIER 1 · HOP 1 PROPOSAL & TIP-20 PAYMENT LANES',
       title: cardHeadline,
       badge: sealLabel,
@@ -1584,7 +1584,7 @@ export class TempoSimulation implements ProtocolEngine {
           : 'delivered';
 
     const inspect: ProtocolInspectable = {
-      id: `tempo-tier2-v${ctx.view}`,
+      id: 'tempo-tier2',
       eyebrow: 'TIER 2 · NOTARIZATION, T14 CERTIFY & SAFETY INVARIANT',
       title: isNullifyPath
         ? `Nullification Path & Safety Guard (v#${ctx.view})`
@@ -1727,22 +1727,22 @@ export class TempoSimulation implements ProtocolEngine {
 
     const sealLabel =
       ctx.detectedFault !== 'NONE'
-        ? 'FAULT BLOCKED'
+        ? 'FAULT'
         : ctx.mode === 'offline-nullify'
           ? nullificationFormed
-            ? 'NULLIFIED'
-            : 'TIMING OUT'
+            ? 'NULL'
+            : 'WAIT'
           : ctx.mode === 'late-notarize-race'
             ? nullificationFormed
-              ? 'SAFETY GUARD'
-              : 'RACING'
+              ? 'GUARD'
+              : 'RACE'
             : finalizationFormed && commitStageActive
               ? ctx.profile.isDkgBoundaryDemo
-                ? 'DKG FINALIZED'
-                : 'FINALIZED'
+                ? 'DKG OK'
+                : 'FINAL'
               : notarizationFormed
-                ? 'NOTARIZED'
-                : 'PROPOSING';
+                ? 'NOTAR'
+                : 'PROP';
 
     const sealTone: FrameTone =
       ctx.detectedFault !== 'NONE'
@@ -1762,7 +1762,7 @@ export class TempoSimulation implements ProtocolEngine {
     );
 
     const inspect: ProtocolInspectable = {
-      id: `tempo-tier3-v${ctx.view}`,
+      id: 'tempo-tier3',
       eyebrow: 'TIER 3 · 3-HOP FINALITY & VIEW GRAPH',
       title: `Simplex View DAG & Safety Proof (v#${ctx.view})`,
       badge: sealLabel,

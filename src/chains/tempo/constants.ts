@@ -74,7 +74,7 @@ export const VISUAL_DURATION_MS = 8_000;
 export const QUARTER_DURATION_MS = 2_000;
 
 export const TEMPO_ACCENT: ChainAccent = {
-  primaryLight: '#DE7368',
+  primaryLight: '#B8453B',
   primaryDark: '#F7A69C',
   softLight: '#FDE8E5',
   softDark: '#472524',

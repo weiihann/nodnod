@@ -413,7 +413,7 @@ function createInitialHistory(
         qcFormed: false,
         tcFormed: true,
         necFormed: false,
-        blockRound: r2,
+        blockRound: r3,
         parentQcRound: r2,
         committableRound: null,
         executedSeqNum: getExecutedSeqNum(baseSeq - 1),
@@ -513,7 +513,7 @@ function createInitialHistory(
         qcFormed: false,
         tcFormed: true,
         necFormed: false,
-        blockRound: r2,
+        blockRound: r3,
         parentQcRound: r2,
         committableRound: null,
         executedSeqNum: getExecutedSeqNum(baseSeq - 1),
@@ -603,6 +603,7 @@ export class MonadSimulation implements ProtocolEngine {
   private visualTimeMs: number;
   private emittedMask: number;
   private history: MonadRoundRecord[];
+  private lastQcRound: number;
 
   constructor(
     initialScenario: MonadScenarioId = 'live-loop',
@@ -616,6 +617,7 @@ export class MonadSimulation implements ProtocolEngine {
     this.visualTimeMs = 0;
     this.emittedMask = 0;
     this.history = createInitialHistory(initialScenario, seed);
+    this.lastQcRound = this.findLastQcRecord(INITIAL_ROUND - 1)?.round ?? INITIAL_ROUND - 2;
   }
 
   getScenarioId(): MonadScenarioId {
@@ -641,6 +643,7 @@ export class MonadSimulation implements ProtocolEngine {
     this.visualTimeMs = 0;
     this.emittedMask = 0;
     this.history = createInitialHistory(resolved, this.seed);
+    this.lastQcRound = this.findLastQcRecord(INITIAL_ROUND - 1)?.round ?? INITIAL_ROUND - 2;
     return this.getFrame();
   }
 
@@ -805,23 +808,17 @@ export class MonadSimulation implements ProtocolEngine {
     const leaderIndex = selectWeightedLeaderIndex(this.round, this.seed);
     const epoch = Math.floor(this.round / EPOCH_LENGTH) + 1;
 
-    const lastQcRecord = this.findLastQcRecord();
-    const defaultParentQc =
-      lastQcRecord !== null
-        ? lastQcRecord.round
-        : Math.max(0, this.round - profile.parentQcGap);
-
-    const parentQcRound =
+    const maxParentRound =
       mode === 'non-consecutive-pause' ||
       mode === 'tail-fork-repropose' ||
       mode === 'nec-recovery'
-        ? Math.min(defaultParentQc, this.round - 2)
-        : mode === 'happy-2chain'
-          ? this.round - 1
-          : defaultParentQc;
+        ? this.round - 2
+        : this.round - 1;
+    const matchedQc = this.findLastQcRecord(maxParentRound);
+    const parentQcRound = matchedQc !== null ? matchedQc.round : this.lastQcRound;
 
     const blockRound =
-      mode === 'tail-fork-repropose' ? Math.max(0, this.round - 2) : this.round;
+      mode === 'tail-fork-repropose' ? Math.max(0, this.round - 1) : this.round;
 
     const skipVotePace = shouldSkipVotePace(parentQcRound, this.round);
     const recoveryAction: RecoveryAction =
@@ -854,10 +851,10 @@ export class MonadSimulation implements ProtocolEngine {
     };
   }
 
-  private findLastQcRecord(): MonadRoundRecord | null {
+  private findLastQcRecord(maxRound: number = this.round - 1): MonadRoundRecord | null {
     for (let i = this.history.length - 1; i >= 0; i -= 1) {
       const item = this.history[i];
-      if (item !== undefined && item.qcFormed) {
+      if (item !== undefined && item.qcFormed && item.round <= maxRound) {
         return item;
       }
     }
@@ -1031,6 +1028,9 @@ export class MonadSimulation implements ProtocolEngine {
     };
 
     this.history = [...this.history, record].slice(-MAX_HISTORY);
+    if (record.qcFormed) {
+      this.lastQcRound = record.round;
+    }
     this.round += 1;
     if (ctx.mode !== 'timeout-tc') {
       this.seqNum += 1;
@@ -1073,7 +1073,7 @@ export class MonadSimulation implements ProtocolEngine {
           : Math.round(validator.stake * 2.2);
 
       const inspect: ProtocolInspectable = {
-        id: `validator-${validator.id}-r${ctx.round}`,
+        id: `monad-validator-${validator.id}`,
         eyebrow: isLeader ? 'ROUND LEADER · WEIGHTED RR' : 'VALIDATOR · RAPTORCAST RELAY',
         title: `${validator.name} (${validator.stake}% Stake)`,
         badge: isFaulty ? 'STALLED' : isLeader ? 'LEADER' : 'ACTIVE',
@@ -1160,7 +1160,7 @@ export class MonadSimulation implements ProtocolEngine {
               : 'AWAIT CAST';
 
     const inspect: ProtocolInspectable = {
-      id: `voters-committee-r${ctx.round}`,
+      id: 'monad-voters',
       eyebrow: 'STAKE-WEIGHTED QUORUM COMMITTEE',
       title: `MonadBFT Validators (${TOTAL_VALIDATOR_STAKE} Stake Units)`,
       badge: badgeText,
@@ -1362,10 +1362,10 @@ export class MonadSimulation implements ProtocolEngine {
       ctx.mode === 'timeout-tc'
         ? 'MISSED'
         : ctx.mode === 'tail-fork-repropose'
-          ? 'RE-PROP'
+          ? 'REPROP'
           : ctx.mode === 'nec-recovery'
-            ? 'RECOVER'
-            : 'CAST OK';
+            ? 'RECOV'
+            : 'CAST';
 
     const sealTone: FrameTone =
       ctx.mode === 'timeout-tc'
@@ -1375,7 +1375,7 @@ export class MonadSimulation implements ProtocolEngine {
           : 'positive';
 
     const inspect: ProtocolInspectable = {
-      id: `tier1-raptorcast-r${ctx.round}`,
+      id: 'monad-tier1',
       eyebrow: 'TIER 1 · PROPOSAL & RAPTORCAST',
       title: cardHeadline,
       badge: sealLabel,
@@ -1484,7 +1484,7 @@ export class MonadSimulation implements ProtocolEngine {
           : 'delivered';
 
     const inspect: ProtocolInspectable = {
-      id: `tier2-quorum-r${ctx.round}`,
+      id: 'monad-tier2',
       eyebrow: 'TIER 2 · PACEMAKER & QUORUM MATH',
       title: isTimeout
         ? `Pacemaker Timeout (${ROUND_TIMEOUT_MS}ms)`
@@ -1643,20 +1643,18 @@ export class MonadSimulation implements ProtocolEngine {
     const sealLabel =
       ctx.mode === 'timeout-tc'
         ? quorumReached
-          ? 'TC FORMED'
-          : 'TIMING OUT'
+          ? 'TC'
+          : 'WAIT'
         : ctx.mode === 'tail-fork-repropose'
-          ? quorumReached
-            ? 'RE-PROPOSED'
-            : 'RE-PROPOSING'
+          ? 'REPROP'
           : ctx.mode === 'nec-recovery'
             ? quorumReached
-              ? 'NEC FRESH'
-              : 'AWAIT NEC'
+              ? 'NEC'
+              : 'WAIT'
             : ctx.mode === 'non-consecutive-pause'
-              ? 'COMMIT PAUSED'
+              ? 'PAUSE'
               : isConsecutive && commitStageActive
-                ? 'FINALIZED'
+                ? 'FINAL'
                 : 'VOTED';
 
     const sealTone: FrameTone =
@@ -1673,7 +1671,7 @@ export class MonadSimulation implements ProtocolEngine {
     const graphNodes = this.buildGraphNodes(ctx, quorumReached, commitStageActive);
 
     const inspect: ProtocolInspectable = {
-      id: `tier3-commit-r${ctx.round}`,
+      id: 'monad-tier3',
       eyebrow: 'TIER 3 · 2-CHAIN COMMIT & TAIL-FORK RANK',
       title: `2-Chain Rule & HighExtendRank (R#${ctx.round})`,
       badge: sealLabel,

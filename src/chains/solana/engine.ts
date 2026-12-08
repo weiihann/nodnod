@@ -162,6 +162,10 @@ function leaderIndexForSlot(slot: number): number {
   return Math.abs(windowNumber) % SOLANA_VALIDATORS.length;
 }
 
+function formatShortSlot(slot: number): string {
+  return `s#${String(Math.abs(slot) % 10_000).padStart(4, '0')}`;
+}
+
 export class SolanaSimulation implements ProtocolEngine {
   readonly chainId = SOLANA_CHAIN_ID;
   readonly scenarios: readonly ProtocolScenario[] = SOLANA_SCENARIOS;
@@ -224,6 +228,8 @@ export class SolanaSimulation implements ProtocolEngine {
     readonly finalNow: number;
     readonly fallbackNotarNow: number;
     readonly fallbackSkipNow: number;
+    readonly instantTotalNotar: number;
+    readonly instantMaxNotar: number;
     readonly resolution: VotorResolution;
     readonly finalOutcome: VotorResolution;
   } {
@@ -281,6 +287,8 @@ export class SolanaSimulation implements ProtocolEngine {
       finalNow,
       fallbackNotarNow,
       fallbackSkipNow,
+      instantTotalNotar,
+      instantMaxNotar,
       resolution,
       finalOutcome,
     };
@@ -479,6 +487,8 @@ export class SolanaSimulation implements ProtocolEngine {
       finalNow,
       fallbackNotarNow,
       fallbackSkipNow,
+      instantTotalNotar,
+      instantMaxNotar,
       resolution,
       finalOutcome,
     } = instant;
@@ -528,6 +538,8 @@ export class SolanaSimulation implements ProtocolEngine {
       finalNow,
       fallbackNotarNow,
       fallbackSkipNow,
+      instantTotalNotar,
+      instantMaxNotar,
       resolution,
       finalOutcome,
       standstillTimeoutMs,
@@ -1087,6 +1099,8 @@ export class SolanaSimulation implements ProtocolEngine {
     finalNow: number,
     fallbackNotarNow: number,
     fallbackSkipNow: number,
+    instantTotalNotar: number,
+    instantMaxNotar: number,
     resolution: VotorResolution,
     finalOutcome: VotorResolution,
     standstillTimeoutMs: number,
@@ -1153,10 +1167,10 @@ export class SolanaSimulation implements ProtocolEngine {
     }
 
     if (this.script.equivocatingLeader) {
-      const skipSafetySum =
-        this.script.skipPct +
-        this.script.totalNotarPct -
-        this.script.maxNotarBlockPct;
+      const skipSafetySum = Math.max(
+        0,
+        skipNow + instantTotalNotar - instantMaxNotar,
+      );
       meters.push({
         label: `SafeToNotar (${resolution.safeToNotar ? 'YES' : 'NO'}) · SafeToSkip (${skipSafetySum}%)`,
         valueText: `${Math.min(100, skipSafetySum)}%`,
@@ -1291,7 +1305,7 @@ export class SolanaSimulation implements ProtocolEngine {
         id: 'sol-g-parent',
         column: 0,
         row: 1,
-        label: `s${parentSlot % 1000}`,
+        label: formatShortSlot(parentSlot),
         tone: 'positive',
         isHead: false,
         isOrphaned: false,
@@ -1319,7 +1333,7 @@ export class SolanaSimulation implements ProtocolEngine {
           id: 'sol-g-prop-a',
           column: 1,
           row: 0,
-          label: `s${this.slot % 1000}·A`,
+          label: `${formatShortSlot(this.slot)}·A`,
           tone: 'warning',
           isHead: false,
           isOrphaned: false,
@@ -1347,7 +1361,7 @@ export class SolanaSimulation implements ProtocolEngine {
           id: 'sol-g-prop-b',
           column: 1,
           row: 2,
-          label: `s${this.slot % 1000}·B`,
+          label: `${formatShortSlot(this.slot)}·B`,
           tone: 'danger',
           isHead: false,
           isOrphaned: certStamped,
@@ -1380,7 +1394,7 @@ export class SolanaSimulation implements ProtocolEngine {
         id: 'sol-g-prop',
         column: 1,
         row: 1,
-        label: `s${this.slot % 1000}`,
+        label: formatShortSlot(this.slot),
         tone: this.script.shredsWithheld ? 'danger' : 'accent',
         isHead: false,
         isOrphaned: resolution.skipped,
@@ -1407,9 +1421,6 @@ export class SolanaSimulation implements ProtocolEngine {
 
     const propMainId = this.script.equivocatingLeader
       ? 'sol-g-prop-a'
-      : 'sol-g-prop';
-    const propAltId = this.script.equivocatingLeader
-      ? 'sol-g-prop-b'
       : 'sol-g-prop';
 
     nodes.push(
@@ -1473,7 +1484,7 @@ export class SolanaSimulation implements ProtocolEngine {
           : 'neutral',
         isHead: isSkipOrFbWin && !certStamped && visualMs >= 4_200,
         isOrphaned: certStamped && !isSkipOrFbWin,
-        parentId: propAltId,
+        parentId: propMainId,
         inspect: {
           id: 'sol-node-fb',
           eyebrow: 'SKIP & FALLBACK PATH',
@@ -1559,7 +1570,7 @@ export class SolanaSimulation implements ProtocolEngine {
         const badge = certificateShortBadge(item.certificate);
         return {
           id: `sol-rib-${item.slot}`,
-          label: `s${item.slot % 1000}`,
+          label: formatShortSlot(item.slot),
           badge,
           tone,
           isCurrent: false,
@@ -1588,7 +1599,7 @@ export class SolanaSimulation implements ProtocolEngine {
       currentCert === 'None' ? 'LIVE' : certificateShortBadge(currentCert);
     ribbon.push({
       id: `sol-rib-${this.slot}`,
-      label: `s${this.slot % 1000}`,
+      label: formatShortSlot(this.slot),
       badge: currentBadge,
       tone: currentCert === 'None' ? 'accent' : currentTone,
       isCurrent: true,
@@ -1644,7 +1655,7 @@ export class SolanaSimulation implements ProtocolEngine {
 
       footerCells.push({
         id: `sol-win-${cellSlot}`,
-        label: `W${offset + 1} · s${cellSlot % 1000}`,
+        label: `W${offset + 1} · ${formatShortSlot(cellSlot)}`,
         badge,
         tone,
         pips,

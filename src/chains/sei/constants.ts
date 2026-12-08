@@ -43,7 +43,7 @@ export const VISUAL_DURATION_MS = 8_000;
 export const QUARTER_DURATION_MS = 2_000;
 
 export const SEI_ACCENT: ChainAccent = {
-  primaryLight: '#D8647A',
+  primaryLight: '#B33B54',
   primaryDark: '#F59BAA',
   softLight: '#FCE6EB',
   softDark: '#47212A',

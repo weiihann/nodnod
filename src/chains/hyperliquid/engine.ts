@@ -717,10 +717,13 @@ export class HyperliquidSimulation implements ProtocolEngine {
       lastQcRecord !== null
         ? lastQcRecord.round
         : Math.max(0, this.round - profile.childQcGap);
+    const childParentQcRound =
+      lastQcRecord !== null ? lastQcRecord.childQcRound : childQcRound - 1;
 
-    const committedAtEnd = profile.stalled
-      ? null
-      : evaluateTwoChainCommit(childQcRound, this.round);
+    const committedAtEnd =
+      profile.stalled || lastQcRecord === null || !lastQcRecord.qcFormed
+        ? null
+        : evaluateTwoChainCommit(childQcRound, this.round, childParentQcRound);
 
     let prevL1TimeMs = this.l1TimeMs;
     if (mode === 'hyperevm-dual') {
@@ -902,7 +905,10 @@ export class HyperliquidSimulation implements ProtocolEngine {
         out.push({
           id: `hl-r${ctx.round}-gap`,
           kind: 'QUORUM',
-          callout: `Qc(${ctx.round}) rebuilt chain continuity after Tc gap; next consecutive GrandchildQc will commit B(${ctx.round - 1}).`,
+          callout:
+            ctx.childQcRound === ctx.round - 1
+              ? `Qc(${ctx.round}) certified child of B(${ctx.childQcRound}); next consecutive GrandchildQc(${ctx.round + 1}) will commit B(${ctx.childQcRound}).`
+              : `Qc(${ctx.round}) rebuilt chain continuity after Tc gap; two consecutive QCs will commit B(${ctx.round}).`,
           tone: 'warning',
         });
       }
@@ -1018,7 +1024,7 @@ export class HyperliquidSimulation implements ProtocolEngine {
           : Math.round(validator.stake * 2.2);
 
       const inspect: ProtocolInspectable = {
-        id: `hl-validator-${validator.id}-r${ctx.round}`,
+        id: `hl-validator-${validator.id}`,
         eyebrow: isCurrentlyJailed
           ? 'JAILED VALIDATOR · REMOVED FROM ACTIVE 27'
           : isLeader
@@ -1132,7 +1138,7 @@ export class HyperliquidSimulation implements ProtocolEngine {
         : 'BLOCKVOTE';
 
     const inspect: ProtocolInspectable = {
-      id: `hl-voters-r${ctx.round}`,
+      id: 'hl-voters',
       eyebrow: '27 ACTIVE VALIDATORS · STRICT > 2/3 HYPE QUORUM',
       title: `HyperBFT Voting Committee (${TOTAL_VALIDATOR_STAKE} Stake Units)`,
       badge: badgeText,
@@ -1346,14 +1352,14 @@ export class HyperliquidSimulation implements ProtocolEngine {
 
     const sealLabel =
       ctx.mode === 'timeout-jail'
-        ? 'STALLED'
+        ? 'STALL'
         : ctx.mode === 'clob-burst'
-          ? 'CLOB OK'
+          ? 'CLOB'
           : ctx.mode === 'hyperevm-dual'
-            ? 'DUAL EVM'
+            ? 'DUAL'
             : ctx.mode === 'latency-adapt'
-              ? 'STRETCH'
-              : 'PROPOSED';
+              ? 'ADAPT'
+              : 'PROP';
 
     const sealTone: FrameTone =
       ctx.mode === 'timeout-jail'
@@ -1363,7 +1369,7 @@ export class HyperliquidSimulation implements ProtocolEngine {
           : 'positive';
 
     const inspect: ProtocolInspectable = {
-      id: `hl-tier1-propose-r${ctx.round}`,
+      id: 'hl-tier1',
       eyebrow: 'TIER 1 · BLOCKPROPOSE & ON-CHAIN CLOB / REVM',
       title: cardHeadline,
       badge: sealLabel,
@@ -1491,7 +1497,7 @@ export class HyperliquidSimulation implements ProtocolEngine {
           : 'delivered';
 
     const inspect: ProtocolInspectable = {
-      id: `hl-tier2-quorum-r${ctx.round}`,
+      id: 'hl-tier2',
       eyebrow: 'TIER 2 · > 2/3 QC & HEARTBEAT LIVENESS',
       title: isTimeout
         ? `Tc(${ctx.round}) & Heartbeat Jailing`
@@ -1647,15 +1653,15 @@ export class HyperliquidSimulation implements ProtocolEngine {
     const sealLabel =
       ctx.mode === 'timeout-jail'
         ? jailReached
-          ? 'TC + JAILED'
-          : 'TIMING OUT'
+          ? 'JAIL'
+          : 'TC'
         : isConsecutiveCommit && commitStageActive
           ? ctx.mode === 'hyperevm-dual'
-            ? 'DUAL COMMIT'
-            : '2-CHAIN FINAL'
+            ? 'DUAL'
+            : '2-CHN'
           : !isConsecutiveCommit
             ? 'GAP QC'
-            : 'QC VOTING';
+            : 'VOTE';
 
     const sealTone: FrameTone =
       ctx.mode === 'timeout-jail'
@@ -1673,7 +1679,7 @@ export class HyperliquidSimulation implements ProtocolEngine {
     );
 
     const inspect: ProtocolInspectable = {
-      id: `hl-tier3-twochain-r${ctx.round}`,
+      id: 'hl-tier3',
       eyebrow: 'TIER 3 · CERTIFIEDTWOCHAINCOMMIT (HOTSTUFF-2)',
       title: `ChildQcCommitProof -> GrandchildQcCommitProof (R#${ctx.round})`,
       badge: sealLabel,
@@ -1795,7 +1801,7 @@ export class HyperliquidSimulation implements ProtocolEngine {
             : becomesCommittedNow
               ? `Block B(${rec.round}) just achieved CertifiedTwoChainCommit via ChildQc(${ctx.childQcRound}) and GrandchildQc(${ctx.round}) with zero probabilistic reorgs.`
               : isChildProof
-                ? `Qc(${rec.round}) serves as ChildQcCommitProof for B(${rec.round - 1}), awaiting consecutive GrandchildQc(${rec.round + 1}).`
+                ? `Qc(${rec.round}) serves as ChildQcCommitProof for B(${rec.childQcRound}), awaiting consecutive GrandchildQc(${rec.round + 1}).`
                 : `Block B(${rec.round}) certified in ${rec.roundDurationMs}ms at execution height H#${rec.executionHeight}.`,
           rows: [
             { label: 'Consensus Round', value: `R#${rec.round}` },

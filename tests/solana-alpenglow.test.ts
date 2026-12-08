@@ -47,7 +47,7 @@ describe('Solana Alpenglow constants and authoritative metadata', () => {
     expect(SOLANA_CHAIN_ID).toBe('solana-alpenglow');
     expect(SOLANA_MASCOT_SPECIES).toBe('shiba');
     expect(SOLANA_ACCENT).toEqual({
-      primaryLight: '#36B398',
+      primaryLight: '#177E68',
       primaryDark: '#74DFC4',
       softLight: '#DCF6EF',
       softDark: '#1C3F3A',
@@ -346,5 +346,31 @@ describe('SolanaSimulation engine across all 6 scenarios', () => {
 
     const fallbackFrame = engineA.setScenario('unknown-scenario-id');
     expect(fallbackFrame.scenarioId).toBe('live-loop');
+  });
+
+  it('wires split-fallback to winning prop-a, formats slots as s#0000, and ramps SafeToSkip from 0%', () => {
+    const engine = createSolanaEngine('split-fallback', 99);
+    const startFrame = engine.seek(0);
+
+    const parentNode = startFrame.tier3.graphNodes.find((n) => n.id === 'sol-g-parent');
+    const propANode = startFrame.tier3.graphNodes.find((n) => n.id === 'sol-g-prop-a');
+    const fbNode = startFrame.tier3.graphNodes.find((n) => n.id === 'sol-g-fb');
+
+    expect(parentNode?.label).toBe('s#9999');
+    expect(propANode?.label).toBe('s#0000·A');
+    expect(fbNode?.parentId).toBe('sol-g-prop-a');
+
+    const startSafetyMeter = startFrame.tier3.meters[2];
+    expect(startSafetyMeter).toBeDefined();
+    expect(startSafetyMeter!.fillPct).toBe(0);
+    expect(startSafetyMeter!.valueText).toBe('0%');
+
+    const midSafetyMeter = engine.seek(4_275).tier3.meters[2];
+    expect(midSafetyMeter!.fillPct).toBeGreaterThan(0);
+    expect(midSafetyMeter!.fillPct).toBeLessThan(40);
+
+    const lateSafetyMeter = engine.seek(7_500).tier3.meters[2];
+    expect(lateSafetyMeter!.fillPct).toBe(40);
+    expect(lateSafetyMeter!.valueText).toBe('40%');
   });
 });

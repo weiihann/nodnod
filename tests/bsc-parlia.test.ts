@@ -38,7 +38,7 @@ describe('BSC Parlia constants and authoritative grounding', () => {
     expect(BSC_MAINNET_CHAIN_ID).toBe(56);
     expect(BSC_MASCOT_SPECIES).toBe('bunny');
     expect(BSC_ACCENT).toEqual({
-      primaryLight: '#CFA027',
+      primaryLight: '#946C07',
       primaryDark: '#F5D678',
       softLight: '#FCF4D6',
       softDark: '#423819',
@@ -312,16 +312,17 @@ describe('BSC Parlia ProtocolEngine simulation across all 6 scenarios', () => {
   it('renders scenario-specific protocol telemetry for wiggle, BEP-590 depth 3, justified > TD, and epoch slash', () => {
     const engine = createBscEngine('happy-fast-finality', 56);
     const happyEnd = engine.seek(7500);
-    expect(happyEnd.tier1.sealLabel).toBe('DIFF = 2');
+    expect(happyEnd.tier1.sealLabel).toBe('DIFF=2');
     expect(happyEnd.realTimeDisplay).toContain('/ 450ms');
-    expect(happyEnd.tier3.sealLabel).toBe('FINALIZED');
+    expect(happyEnd.tier3.sealLabel).toBe('FINAL');
 
     engine.setScenario('noturn-wiggle');
     const wiggleStart = engine.step(500);
     expect(wiggleStart.events.some((e) => e.kind === 'TIMEOUT')).toBe(true);
     const wiggleEnd = engine.seek(7500);
-    expect(wiggleEnd.tier1.sealLabel).toBe('DIFF = 1');
+    expect(wiggleEnd.tier1.sealLabel).toBe('DIFF=1');
     expect(wiggleEnd.realTimeDisplay).toContain('/ 2450ms');
+    expect(wiggleEnd.realCadenceTag).toBe('2450ms wiggle · slow-mo');
 
     engine.setScenario('turn-streak-bep590');
     const streakMid = engine.seek(5000);
@@ -330,7 +331,7 @@ describe('BSC Parlia ProtocolEngine simulation across all 6 scenarios', () => {
 
     engine.setScenario('justified-beats-td');
     const reorgFrame = engine.seek(5500);
-    expect(reorgFrame.tier3.sealLabel).toBe('REORGED');
+    expect(reorgFrame.tier3.sealLabel).toBe('REORG');
     const orphanedRival = reorgFrame.tier3.graphNodes.find((n) => n.isOrphaned);
     const headNode = reorgFrame.tier3.graphNodes.find((n) => n.isHead);
     expect(orphanedRival).toBeDefined();
@@ -341,7 +342,7 @@ describe('BSC Parlia ProtocolEngine simulation across all 6 scenarios', () => {
     const slashStep = engine.step(5000);
     expect(slashStep.events.some((e) => e.kind === 'FAULT' && e.callout.includes('DOUBLE_VOTE'))).toBe(true);
     const slashFrame = slashStep.frame;
-    expect(slashFrame.tier3.sealLabel).toBe('SLASHED');
+    expect(slashFrame.tier3.sealLabel).toBe('SLASH');
     expect(slashFrame.producers.some((p) => p.name === 'FermiCab' && p.isFaulty)).toBe(true);
     expect(slashFrame.tier4.footerCells[1]?.badge).toBe('ROT');
 
@@ -353,5 +354,69 @@ describe('BSC Parlia ProtocolEngine simulation across all 6 scenarios', () => {
       engine.advanceRound();
     }
     expect(liveSeals.size).toBeGreaterThanOrEqual(4);
+  });
+
+  it('keeps producer, voter, and tier inspectable IDs stable across block rollovers', () => {
+    const engine = createBscEngine('live-loop', 56);
+    const frameA = engine.getFrame();
+    engine.advanceRound();
+    const frameB = engine.getFrame();
+
+    expect(frameA.producers.map((p) => p.inspect.id)).toEqual([
+      'bsc-validator-bsc-val-pancakebun',
+      'bsc-validator-bsc-val-fermicab',
+      'bsc-validator-bsc-val-parliagold',
+      'bsc-validator-bsc-val-maxwellhop',
+    ]);
+    expect(frameB.producers.map((p) => p.inspect.id)).toEqual(
+      frameA.producers.map((p) => p.inspect.id),
+    );
+    expect(frameA.voters.inspect.id).toBe('bsc-voters');
+    expect(frameB.voters.inspect.id).toBe('bsc-voters');
+    expect(frameA.tier1.inspect.id).toBe('bsc-tier1');
+    expect(frameB.tier1.inspect.id).toBe('bsc-tier1');
+    expect(frameA.tier2.inspect.id).toBe('bsc-tier2');
+    expect(frameB.tier2.inspect.id).toBe('bsc-tier2');
+    expect(frameA.tier3.inspect.id).toBe('bsc-tier3');
+    expect(frameB.tier3.inspect.id).toBe('bsc-tier3');
+  });
+
+  it('increments blockNumber strictly by +1 across 15 rounds in epoch-slash and live-loop', () => {
+    const parseBlockNumber = (roundLabel: string): number => {
+      const match = roundLabel.match(/#([\d,]+)/);
+      expect(match).not.toBeNull();
+      return Number(match![1]!.replaceAll(',', ''));
+    };
+
+    for (const scenarioId of ['epoch-slash', 'live-loop'] as const) {
+      const engine = createBscEngine(scenarioId, 56);
+      let prev = parseBlockNumber(engine.getFrame().roundLabel);
+      if (scenarioId === 'epoch-slash') {
+        expect(prev).toBe(49_000_000);
+      }
+
+      for (let i = 0; i < 15; i += 1) {
+        engine.advanceRound();
+        const next = parseBlockNumber(engine.getFrame().roundLabel);
+        expect(next).toBe(prev + 1);
+        prev = next;
+      }
+    }
+  });
+
+  it('aligns realTimeDisplay piecewise-linearly within active phase bounds during wiggle', () => {
+    const engine = createBscEngine('noturn-wiggle', 56);
+    const phase1Boundary = engine.seek(1800);
+    expect(phase1Boundary.activePhaseIndex).toBe(1);
+    expect(phase1Boundary.realTimeDisplay).toBe('2000ms / 2450ms');
+    expect(phase1Boundary.realCadenceTag).toBe('2450ms wiggle · slow-mo');
+
+    const phase2Boundary = engine.seek(4200);
+    expect(phase2Boundary.activePhaseIndex).toBe(2);
+    expect(phase2Boundary.realTimeDisplay).toBe('2180ms / 2450ms');
+
+    const phase3Boundary = engine.seek(6400);
+    expect(phase3Boundary.activePhaseIndex).toBe(3);
+    expect(phase3Boundary.realTimeDisplay).toBe('2340ms / 2450ms');
   });
 });

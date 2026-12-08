@@ -62,7 +62,7 @@ export const VISUAL_DURATION_MS = 8_000;
 export const QUARTER_DURATION_MS = 2_000;
 
 export const HYPERLIQUID_ACCENT: ChainAccent = {
-  primaryLight: '#2FA89B',
+  primaryLight: '#157A6E',
   primaryDark: '#7AE6D8',
   softLight: '#DCF5F1',
   softDark: '#173A38',

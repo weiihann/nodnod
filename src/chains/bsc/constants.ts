@@ -15,7 +15,7 @@ export const BSC_FORK_NAME = 'Fermi (BEP-590)';
 export const BSC_MASCOT_SPECIES: MascotSpecies = 'bunny';
 
 export const BSC_ACCENT: ChainAccent = {
-  primaryLight: '#CFA027',
+  primaryLight: '#946C07',
   primaryDark: '#F5D678',
   softLight: '#FCF4D6',
   softDark: '#423819',

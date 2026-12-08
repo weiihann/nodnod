@@ -16,7 +16,7 @@ export const SOLANA_FORK_NAME = 'Alpenglow';
 export const SOLANA_MASCOT_SPECIES: MascotSpecies = 'shiba';
 
 export const SOLANA_ACCENT: ChainAccent = {
-  primaryLight: '#36B398',
+  primaryLight: '#177E68',
   primaryDark: '#74DFC4',
   softLight: '#DCF6EF',
   softDark: '#1C3F3A',

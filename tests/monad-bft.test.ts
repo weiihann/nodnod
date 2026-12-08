@@ -53,7 +53,7 @@ describe('MonadBFT authoritative constants', () => {
     expect(EXECUTION_DELAY).toBe(3);
     expect(VISUAL_DURATION_MS).toBe(8_000);
     expect(MONAD_ACCENT).toEqual({
-      primaryLight: '#8566E6',
+      primaryLight: '#6F4FD1',
       primaryDark: '#C4A8FF',
       softLight: '#ECE5FE',
       softDark: '#2E264F',
@@ -247,7 +247,7 @@ describe('MonadSimulation ProtocolEngine across all 6 scenarios', () => {
 
     const lateFrame = engine.seek(7_500);
     expect(lateFrame.realTimeDisplay).toContain('/ 300ms');
-    expect(lateFrame.tier3.sealLabel).toBe('FINALIZED');
+    expect(lateFrame.tier3.sealLabel).toBe('FINAL');
     expect(lateFrame.tier4.subtitle).toContain(
       `#${getExecutedSeqNum(engine.getSeqNum())}`,
     );
@@ -267,7 +267,7 @@ describe('MonadSimulation ProtocolEngine across all 6 scenarios', () => {
     const lateFrame = engine.getFrame();
     expect(lateFrame.realTimeDisplay).toContain('/ 700ms');
     expect(lateFrame.tier2.parcelState).toBe('withheld');
-    expect(lateFrame.tier3.sealLabel).toBe('TC FORMED');
+    expect(lateFrame.tier3.sealLabel).toBe('TC');
     expect(collected.some((e) => e.kind === 'FAULT')).toBe(true);
     expect(collected.some((e) => e.kind === 'TIMEOUT')).toBe(true);
     expect(collected.some((e) => e.kind === 'FINALIZED')).toBe(false);
@@ -289,7 +289,7 @@ describe('MonadSimulation ProtocolEngine across all 6 scenarios', () => {
     const lateFrame = engine.getFrame();
     expect(lateFrame.tier1.cardHeadline).toContain('Re-propose Tip');
     expect(lateFrame.tier1.cardFooter).toContain('skips 300ms pace');
-    expect(lateFrame.tier3.sealLabel).toBe('RE-PROPOSED');
+    expect(lateFrame.tier3.sealLabel).toBe('REPROP');
     expect(
       collected.some((e) => e.callout.includes('re-proposed coherent Tip')),
     ).toBe(true);
@@ -306,7 +306,7 @@ describe('MonadSimulation ProtocolEngine across all 6 scenarios', () => {
 
     const lateFrame = engine.getFrame();
     expect(lateFrame.realTimeDisplay).toContain('/ 700ms');
-    expect(lateFrame.tier3.sealLabel).toBe('NEC FRESH');
+    expect(lateFrame.tier3.sealLabel).toBe('NEC');
     expect(
       lateFrame.tier3.graphNodes.some((node) => node.label.includes('NEC')),
     ).toBe(true);
@@ -328,7 +328,7 @@ describe('MonadSimulation ProtocolEngine across all 6 scenarios', () => {
     }
 
     const lateFrame = engine.getFrame();
-    expect(lateFrame.tier3.sealLabel).toBe('COMMIT PAUSED');
+    expect(lateFrame.tier3.sealLabel).toBe('PAUSE');
     expect(collected.some((e) => e.kind === 'QUORUM')).toBe(true);
     expect(collected.some((e) => e.kind === 'FINALIZED')).toBe(false);
     expect(
@@ -349,10 +349,64 @@ describe('MonadSimulation ProtocolEngine across all 6 scenarios', () => {
       engine.advanceRound();
     }
 
-    expect(seenSeals.has('FINALIZED')).toBe(true);
-    expect(seenSeals.has('TC FORMED')).toBe(true);
-    expect(seenSeals.has('RE-PROPOSED')).toBe(true);
-    expect(seenSeals.has('NEC FRESH')).toBe(true);
-    expect(seenSeals.has('COMMIT PAUSED')).toBe(true);
+    expect(seenSeals.has('FINAL')).toBe(true);
+    expect(seenSeals.has('TC')).toBe(true);
+    expect(seenSeals.has('REPROP')).toBe(true);
+    expect(seenSeals.has('NEC')).toBe(true);
+    expect(seenSeals.has('PAUSE')).toBe(true);
+  });
+
+  it('keeps producer, voter, and tier inspectable IDs stable across round rollovers', () => {
+    const engine = createMonadEngine('live-loop', 143);
+    const frameA = engine.getFrame();
+    engine.advanceRound();
+    const frameB = engine.getFrame();
+
+    expect(frameA.producers.map((p) => p.inspect.id)).toEqual([
+      'monad-validator-molandak',
+      'monad-validator-chog',
+      'monad-validator-moyaki',
+      'monad-validator-salmonad',
+    ]);
+    expect(frameB.producers.map((p) => p.inspect.id)).toEqual(
+      frameA.producers.map((p) => p.inspect.id),
+    );
+    expect(frameA.voters.inspect.id).toBe('monad-voters');
+    expect(frameB.voters.inspect.id).toBe('monad-voters');
+    expect(frameA.tier1.inspect.id).toBe('monad-tier1');
+    expect(frameB.tier1.inspect.id).toBe('monad-tier1');
+    expect(frameA.tier2.inspect.id).toBe('monad-tier2');
+    expect(frameB.tier2.inspect.id).toBe('monad-tier2');
+    expect(frameA.tier3.inspect.id).toBe('monad-tier3');
+    expect(frameB.tier3.inspect.id).toBe('monad-tier3');
+  });
+
+  it('ranks TIP(r-1) above QC(r-2) in tail-fork-repropose and never uses TIMEOUT_TC as parentQcRound', () => {
+    const engine = createMonadEngine('tail-fork-repropose', 143);
+    const initialFrame = engine.seek(7_000);
+    const winnerRow = initialFrame.tier3.inspect.rows.find(
+      (row) => row.label === 'HighExtend Winner',
+    );
+    expect(winnerRow?.value).toBe('TIP(103)');
+
+    const live = createMonadEngine('live-loop', 143);
+    const timeoutRounds = new Set<number>();
+    for (let i = 0; i < 16; i += 1) {
+      const frame = live.seek(7_200);
+      const currentRound = live.getRound();
+      const parentQcRow = frame.tier1.inspect.rows.find(
+        (row) => row.label === 'Parent QC Round',
+      );
+      const match = parentQcRow?.value.match(/^QC\((\d+)\)$/);
+      expect(match).not.toBeNull();
+      const parentQcRound = Number(match![1]);
+      expect(timeoutRounds.has(parentQcRound)).toBe(false);
+
+      if (frame.tier3.sealLabel === 'TC') {
+        timeoutRounds.add(currentRound);
+      }
+      live.advanceRound();
+    }
+    expect(timeoutRounds.size).toBeGreaterThan(0);
   });
 });

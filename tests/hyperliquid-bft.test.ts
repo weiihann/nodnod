@@ -63,7 +63,7 @@ describe('Hyperliquid HyperBFT verified constants and transparency', () => {
     ).toBe(100);
 
     expect(HYPERLIQUID_ACCENT).toEqual({
-      primaryLight: '#2FA89B',
+      primaryLight: '#157A6E',
       primaryDark: '#7AE6D8',
       softLight: '#DCF5F1',
       softDark: '#173A38',
@@ -113,8 +113,10 @@ describe('Hyperliquid HyperBFT pure protocol rules', () => {
     expect(hasHyperQuorum(50, -10)).toBe(false);
   });
 
-  it('commits B(childQcRound - 1) iff grandchildQcRound === childQcRound + 1', () => {
+  it('commits B(childQcRound - 1) iff grandchildQcRound === childQcRound + 1 and childParentQcRound === childQcRound - 1', () => {
     expect(evaluateTwoChainCommit(10, 11)).toBe(9);
+    expect(evaluateTwoChainCommit(10, 11, 9)).toBe(9);
+    expect(evaluateTwoChainCommit(10, 11, 8)).toBeNull();
     expect(evaluateTwoChainCommit(1, 2)).toBe(0);
     expect(evaluateTwoChainCommit(10, 12)).toBeNull();
     expect(evaluateTwoChainCommit(10, 10)).toBeNull();
@@ -300,7 +302,7 @@ describe('HyperliquidSimulation ProtocolEngine across all 6 scenarios', () => {
     const lateFrame = engine.seek(7_400);
     expect(lateFrame.realTimeDisplay).toContain('/ 54ms');
     expect(lateFrame.realCadenceTag).toContain('~54ms');
-    expect(lateFrame.tier3.sealLabel).toBe('2-CHAIN FINAL');
+    expect(lateFrame.tier3.sealLabel).toBe('2-CHN');
   });
 
   it('processes 200k orders/sec CLOB burst with LtHash in clob-burst', () => {
@@ -316,7 +318,7 @@ describe('HyperliquidSimulation ProtocolEngine across all 6 scenarios', () => {
     const lateFrame = engine.seek(7_400);
     expect(lateFrame.tier1.cardHeadline).toContain('200,000 orders/s');
     expect(lateFrame.tier1.cardFooter).toContain('LtHash');
-    expect(lateFrame.tier3.sealLabel).toBe('2-CHAIN FINAL');
+    expect(lateFrame.tier3.sealLabel).toBe('2-CHN');
     expect(engine.getExecutionHeight()).toBe(startHeight + 1);
     expect(collected.some((e) => e.kind === 'FINALIZED')).toBe(true);
   });
@@ -337,7 +339,7 @@ describe('HyperliquidSimulation ProtocolEngine across all 6 scenarios', () => {
       `/ ${ILLUSTRATIVE_TIMEOUT_MS}ms`,
     );
     expect(lateFrame.tier2.parcelState).toBe('withheld');
-    expect(lateFrame.tier3.sealLabel).toBe('TC + JAILED');
+    expect(lateFrame.tier3.sealLabel).toBe('JAIL');
     expect(lateFrame.epochLabel).toContain('26/27 Val');
     expect(lateFrame.tier4.ribbon.at(-1)?.isSplitEmpty).toBe(true);
     expect(collected.some((e) => e.kind === 'FAULT')).toBe(true);
@@ -362,7 +364,7 @@ describe('HyperliquidSimulation ProtocolEngine across all 6 scenarios', () => {
 
     const lateFrame = engine.getFrame();
     expect(lateFrame.realTimeDisplay).toContain('/ 250ms');
-    expect(lateFrame.tier3.sealLabel).toBe('2-CHAIN FINAL');
+    expect(lateFrame.tier3.sealLabel).toBe('2-CHN');
     expect(collected.some((e) => e.kind === 'TIMEOUT')).toBe(false);
     expect(collected.some((e) => e.kind === 'FINALIZED')).toBe(true);
 
@@ -374,7 +376,7 @@ describe('HyperliquidSimulation ProtocolEngine across all 6 scenarios', () => {
     const engine = createHyperliquidEngine('hyperevm-dual', 999);
     const lateFrame = engine.seek(7_400);
 
-    expect(lateFrame.tier3.sealLabel).toBe('DUAL COMMIT');
+    expect(lateFrame.tier3.sealLabel).toBe('DUAL');
     expect(lateFrame.tier4.footerCells[0]?.badge).toBe('1s FIRED');
     expect(lateFrame.tier4.footerCells[1]?.badge).toBe('60s FIRED');
     expect(lateFrame.tier4.footerCells[1]?.meta).toContain('usingBigBlocks');
@@ -399,9 +401,69 @@ describe('HyperliquidSimulation ProtocolEngine across all 6 scenarios', () => {
 
     expect(engine.getRound()).toBe(startRound + 8);
     expect(engine.getExecutionHeight()).toBe(startHeight + 7);
-    expect(seenSeals.has('2-CHAIN FINAL')).toBe(true);
-    expect(seenSeals.has('DUAL COMMIT')).toBe(true);
-    expect(seenSeals.has('TC + JAILED')).toBe(true);
+    expect(seenSeals.has('2-CHN')).toBe(true);
+    expect(seenSeals.has('DUAL')).toBe(true);
+    expect(seenSeals.has('JAIL')).toBe(true);
     expect(seenSeals.has('GAP QC')).toBe(true);
+  });
+
+  it('keeps producer, voter, and tier inspectable IDs stable across round rollovers', () => {
+    const engine = createHyperliquidEngine('live-loop', 999);
+    const frameA = engine.getFrame();
+    engine.advanceRound();
+    const frameB = engine.getFrame();
+
+    expect(frameA.producers.map((p) => p.inspect.id)).toEqual([
+      'hl-validator-purr-core',
+      'hl-validator-hype-val',
+      'hl-validator-clob-node',
+      'hl-validator-mint-guard',
+    ]);
+    expect(frameB.producers.map((p) => p.inspect.id)).toEqual(
+      frameA.producers.map((p) => p.inspect.id),
+    );
+    expect(frameA.voters.inspect.id).toBe('hl-voters');
+    expect(frameB.voters.inspect.id).toBe('hl-voters');
+    expect(frameA.tier1.inspect.id).toBe('hl-tier1');
+    expect(frameB.tier1.inspect.id).toBe('hl-tier1');
+    expect(frameA.tier2.inspect.id).toBe('hl-tier2');
+    expect(frameB.tier2.inspect.id).toBe('hl-tier2');
+    expect(frameA.tier3.inspect.id).toBe('hl-tier3');
+    expect(frameB.tier3.inspect.id).toBe('hl-tier3');
+  });
+
+  it('never commits or finalizes a Tc timeout round after advancing live-loop past timeout-jail', () => {
+    const engine = createHyperliquidEngine('live-loop', 999);
+    const tcRounds = new Set<number>();
+    const finalizedEvents: ProtocolEvent[] = [];
+
+    for (let roundIdx = 0; roundIdx < 12; roundIdx += 1) {
+      const roundNum = engine.getRound();
+      const lateFrame = engine.seek(7_400);
+      if (lateFrame.tier3.sealLabel === 'JAIL') {
+        tcRounds.add(roundNum);
+      }
+
+      const commitRow = lateFrame.tier3.inspect.rows.find(
+        (row) => row.label === 'CertifiedTwoChainCommit',
+      );
+      for (const tcRound of tcRounds) {
+        expect(commitRow?.value).not.toContain(`B(${tcRound})`);
+      }
+
+      const stepRes = engine.advanceRound();
+      for (const ev of stepRes.events) {
+        if (ev.kind === 'FINALIZED') {
+          finalizedEvents.push(ev);
+        }
+      }
+    }
+
+    expect(tcRounds.size).toBeGreaterThan(0);
+    for (const tcRound of tcRounds) {
+      for (const ev of finalizedEvents) {
+        expect(ev.callout).not.toContain(`B(${tcRound})`);
+      }
+    }
   });
 });

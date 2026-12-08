@@ -135,6 +135,7 @@ export interface ProtocolGraphNode {
   readonly isHead: boolean;
   readonly isOrphaned: boolean;
   readonly parentId: string | null;
+  readonly parentIds?: readonly string[];
   readonly inspect: ProtocolInspectable;
 }
 

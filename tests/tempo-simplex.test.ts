@@ -58,7 +58,7 @@ describe('Tempo Presto & Commonware Simplex authoritative constants', () => {
     expect(COMMONWARE_CONSENSUS_VERSION).toBe('2026.11.0');
     expect(VISUAL_DURATION_MS).toBe(8_000);
     expect(TEMPO_ACCENT).toEqual({
-      primaryLight: '#DE7368',
+      primaryLight: '#B8453B',
       primaryDark: '#F7A69C',
       softLight: '#FDE8E5',
       softDark: '#472524',
@@ -316,7 +316,7 @@ describe('TempoSimulation ProtocolEngine across all 6 scenarios', () => {
     const lateFrame = engine.seek(7_400);
     expect(lateFrame.realTimeDisplay).toContain('/ 550ms');
     expect(lateFrame.realCadenceTag).toContain('550ms view · slow-mo');
-    expect(lateFrame.tier3.sealLabel).toBe('FINALIZED');
+    expect(lateFrame.tier3.sealLabel).toBe('FINAL');
   });
 
   it('nullifies offline leader at 1200ms without finalizing or advancing block height in offline-nullify', () => {
@@ -333,7 +333,7 @@ describe('TempoSimulation ProtocolEngine across all 6 scenarios', () => {
     const lateFrame = engine.getFrame();
     expect(lateFrame.realTimeDisplay).toContain('/ 1200ms');
     expect(lateFrame.tier2.parcelState).toBe('withheld');
-    expect(lateFrame.tier3.sealLabel).toBe('NULLIFIED');
+    expect(lateFrame.tier3.sealLabel).toBe('NULL');
     expect(collected.some((e) => e.kind === 'TIMEOUT')).toBe(true);
     expect(collected.some((e) => e.kind === 'FINALIZED')).toBe(false);
 
@@ -354,7 +354,7 @@ describe('TempoSimulation ProtocolEngine across all 6 scenarios', () => {
 
     const lateFrame = engine.getFrame();
     expect(lateFrame.realTimeDisplay).toContain('/ 2000ms');
-    expect(lateFrame.tier3.sealLabel).toBe('SAFETY GUARD');
+    expect(lateFrame.tier3.sealLabel).toBe('GUARD');
     expect(collected.some((e) => e.kind === 'QUORUM')).toBe(true);
     expect(collected.some((e) => e.kind === 'TIMEOUT')).toBe(true);
     expect(collected.some((e) => e.kind === 'FINALIZED')).toBe(false);
@@ -380,7 +380,7 @@ describe('TempoSimulation ProtocolEngine across all 6 scenarios', () => {
     }
 
     const lateFrame = engine.getFrame();
-    expect(lateFrame.tier3.sealLabel).toBe('FAULT BLOCKED');
+    expect(lateFrame.tier3.sealLabel).toBe('FAULT');
     expect(
       lateFrame.tier3.graphNodes.some((node) => node.label.includes('BAN 4h')),
     ).toBe(true);
@@ -405,10 +405,10 @@ describe('TempoSimulation ProtocolEngine across all 6 scenarios', () => {
     }
 
     const lateFrame = engine.getFrame();
-    expect(lateFrame.tier1.sealLabel).toBe('30M CAP');
+    expect(lateFrame.tier1.sealLabel).toBe('30MCAP');
     expect(lateFrame.tier1.cardFooter).toContain('30.0M');
     expect(lateFrame.tier1.cardFooter).toContain('70.0M');
-    expect(lateFrame.tier3.sealLabel).toBe('DKG FINALIZED');
+    expect(lateFrame.tier3.sealLabel).toBe('DKG OK');
     expect(lateFrame.tier4.footerCells[0]?.badge).toBe('OUTCOME');
     expect(collected.some((e) => e.kind === 'FINALIZED')).toBe(true);
   });
@@ -426,10 +426,44 @@ describe('TempoSimulation ProtocolEngine across all 6 scenarios', () => {
       engine.advanceRound();
     }
 
-    expect(seenSeals.has('FINALIZED')).toBe(true);
-    expect(seenSeals.has('DKG FINALIZED')).toBe(true);
-    expect(seenSeals.has('NULLIFIED')).toBe(true);
-    expect(seenSeals.has('SAFETY GUARD')).toBe(true);
-    expect(seenSeals.has('FAULT BLOCKED')).toBe(true);
+    expect(seenSeals.has('FINAL')).toBe(true);
+    expect(seenSeals.has('DKG OK')).toBe(true);
+    expect(seenSeals.has('NULL')).toBe(true);
+    expect(seenSeals.has('GUARD')).toBe(true);
+    expect(seenSeals.has('FAULT')).toBe(true);
+  });
+
+  it('keeps producer, voter, and tier inspectable IDs stable across view rollovers', () => {
+    const engine = createTempoEngine('live-loop', 4217);
+    const frameA = engine.getFrame();
+    engine.advanceRound();
+    const frameB = engine.getFrame();
+
+    expect(frameA.producers.map((p) => p.inspect.id)).toEqual([
+      'tempo-validator-presto-finch',
+      'tempo-validator-vrf-chorus',
+      'tempo-validator-path-usd',
+      'tempo-validator-simplex-one',
+    ]);
+    expect(frameB.producers.map((p) => p.inspect.id)).toEqual(
+      frameA.producers.map((p) => p.inspect.id),
+    );
+    expect(frameA.voters.inspect.id).toBe('tempo-voters');
+    expect(frameB.voters.inspect.id).toBe('tempo-voters');
+    expect(frameA.tier1.inspect.id).toBe('tempo-tier1');
+    expect(frameB.tier1.inspect.id).toBe('tempo-tier1');
+    expect(frameA.tier2.inspect.id).toBe('tempo-tier2');
+    expect(frameB.tier2.inspect.id).toBe('tempo-tier2');
+    expect(frameA.tier3.inspect.id).toBe('tempo-tier3');
+    expect(frameB.tier3.inspect.id).toBe('tempo-tier3');
+  });
+
+  it('describes byzantine-fault withholding Finalize and sealing a 3/4 Nullification', () => {
+    const faultScenario = TEMPO_SCENARIOS.find((s) => s.id === 'byzantine-fault');
+    expect(faultScenario).toBeDefined();
+    expect(faultScenario!.summary).toContain('canCastFinalize === false');
+    expect(faultScenario!.summary).toContain('3/4 Nullification');
+    expect(faultScenario!.watchFor).toContain('canCastFinalize === false');
+    expect(faultScenario!.watchFor).toContain('3/4 Nullification');
   });
 });

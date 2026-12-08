@@ -1138,7 +1138,7 @@ export class SeiSimulation implements ProtocolEngine {
           );
 
       const inspect: ProtocolInspectable = {
-        id: `sei-lane-${validator.id}-v${ctx.view}`,
+        id: `sei-validator-${validator.id}`,
         eyebrow: isLeader
           ? 'PARALLEL LANE + VIEW CUT LEADER'
           : 'PARALLEL ASYNC DATA LANE',
@@ -1255,7 +1255,7 @@ export class SeiSimulation implements ProtocolEngine {
             : 'VOTING';
 
     const inspect: ProtocolInspectable = {
-      id: `sei-committee-v${ctx.view}`,
+      id: 'sei-voters',
       eyebrow: 'AUTOBAHN COMMITTEE · DUAL QUORUMS',
       title: `Sei Giga Committee (${TOTAL_COMMITTEE_WEIGHT} Weight · f=${faultyStake(TOTAL_COMMITTEE_WEIGHT)})`,
       badge: badgeText,
@@ -1488,12 +1488,12 @@ export class SeiSimulation implements ProtocolEngine {
 
     const sealLabel =
       ctx.mode === 'stalled-cut-lanes-live'
-        ? 'LANES LIVE'
+        ? 'LIVE'
         : ctx.mode === 'straggler-no-poa'
-          ? '3/4 POA'
+          ? '3/4 OK'
           : ctx.mode === 'backlog-tip-merge'
-            ? 'CAP 10 OK'
-            : '4/4 POA OK';
+            ? 'CAP 10'
+            : '4/4 OK';
 
     const sealTone: FrameTone =
       ctx.mode === 'straggler-no-poa'
@@ -1501,7 +1501,7 @@ export class SeiSimulation implements ProtocolEngine {
         : 'positive';
 
     const inspect: ProtocolInspectable = {
-      id: `sei-tier1-lanes-v${ctx.view}`,
+      id: 'sei-tier1',
       eyebrow: 'TIER 1 · PARALLEL ASYNC DATA LANES',
       title: cardHeadline,
       badge: sealLabel,
@@ -1631,7 +1631,7 @@ export class SeiSimulation implements ProtocolEngine {
       : undefined;
 
     const inspect: ProtocolInspectable = {
-      id: `sei-tier2-quorums-v${ctx.view}`,
+      id: 'sei-tier2',
       eyebrow: 'TIER 2 · DUAL QUORUM GATE (f+1 vs 2f+1)',
       title: isStalled
         ? `TimeoutQC (${VIEW_TIMEOUT_MS}ms) While Lanes Stay Live`
@@ -1764,25 +1764,25 @@ export class SeiSimulation implements ProtocolEngine {
 
     const sealLabel = isStalled
       ? cutQuorumCleared
-        ? 'TIMEOUTQC'
-        : 'TIMING OUT'
+        ? 'TMOQC'
+        : 'WAIT'
       : ctx.mode === 'straggler-no-poa'
         ? appQcCleared
-          ? '3/4 FINAL'
-          : 'PARTIAL CUT'
+          ? '3/4 OK'
+          : '3/4'
         : ctx.mode === 'backlog-tip-merge'
           ? appQcCleared
-            ? '40-BLK MERGE'
-            : 'CLAMPED 10'
+            ? 'MERGE'
+            : 'CAP 10'
           : ctx.mode === 'two-phase-appqc'
             ? appQcCleared
-              ? 'APPQC FINAL'
-              : '2-PHASE CUT'
+              ? 'APPQC'
+              : '2-PH'
             : fastCommitLive && execStageActive
-              ? 'FAST + APPQC'
+              ? 'FAST'
               : cutQuorumCleared
-                ? 'CUT SEALED'
-                : 'ORDERING';
+                ? 'CUT'
+                : 'ORDER';
 
     const sealTone: FrameTone = isStalled
       ? 'warning'
@@ -1802,7 +1802,7 @@ export class SeiSimulation implements ProtocolEngine {
     );
 
     const inspect: ProtocolInspectable = {
-      id: `sei-tier3-dag-v${ctx.view}`,
+      id: 'sei-tier3',
       eyebrow: 'TIER 3 · PARALLEL LANES -> ROADBLOCK CUT & APPQC',
       title: `RoadBlockHeader Cut #${ctx.cutHeight} & Tip-Priority Merge`,
       badge: sealLabel,
@@ -1876,10 +1876,14 @@ export class SeiSimulation implements ProtocolEngine {
     const nodes: ProtocolGraphNode[] = [];
     const poaThreshold = lanePoaQuorum(TOTAL_COMMITTEE_WEIGHT);
     const cutThreshold = cutBftQuorum(TOTAL_COMMITTEE_WEIGHT);
+    const certifiedLaneIds: string[] = [];
 
     for (const plan of ctx.lanePlans) {
       const laneId = `sei-dag-lane-${plan.replicaIndex}-v${ctx.view}`;
       const isExcluded = !plan.poaCertified;
+      if (!isExcluded) {
+        certifiedLaneIds.push(laneId);
+      }
       const laneLabel = ctx.profile.cutLeaderStalled
         ? `L${plan.replicaIndex} +${plan.newBlocksThisCycle} PoA`
         : isExcluded
@@ -1933,48 +1937,6 @@ export class SeiSimulation implements ProtocolEngine {
       });
     }
 
-    const prevRecord = this.history[this.history.length - 1];
-    const prevId = `sei-dag-prev-v${ctx.view}`;
-    const prevWasTimeout = prevRecord?.status === 'TIMEOUT_QC';
-    const prevCutHeight = prevRecord?.cutHeight ?? ctx.cutHeight - 1;
-
-    nodes.push({
-      id: prevId,
-      column: 1,
-      row: prevWasTimeout ? 2 : 1,
-      label: prevWasTimeout
-        ? `TMOQC V#${prevRecord.view}`
-        : `Cut #${prevCutHeight}`,
-      tone: prevWasTimeout ? 'warning' : 'positive',
-      isHead: false,
-      isOrphaned: prevWasTimeout,
-      parentId: `sei-dag-lane-0-v${ctx.view}`,
-      inspect: {
-        id: `inspect-${prevId}`,
-        eyebrow: prevWasTimeout ? 'PRIOR TIMEOUT CERTIFICATE' : 'PRIOR ROADBLOCK CUT',
-        title: prevWasTimeout
-          ? `TimeoutQC View #${prevRecord.view}`
-          : `RoadBlock Cut #${prevCutHeight}`,
-        badge: prevWasTimeout ? 'NON-BLOCKING' : 'FINALIZED',
-        badgeTone: prevWasTimeout ? 'warning' : 'positive',
-        explainer: prevWasTimeout
-          ? `View #${prevRecord.view} timed out at ${VIEW_TIMEOUT_MS}ms while lanes accumulated +${prevRecord.laneBlocksProduced} certified blocks for instant catch-up.`
-          : `Previous finalized RoadBlockHeader cut anchoring the consensus chain.`,
-        rows: [
-          { label: 'Cut Height', value: `#${prevCutHeight}` },
-          {
-            label: 'Blocks Committed',
-            value: `${prevRecord?.committedBlocks ?? 8} lane blocks`,
-          },
-          {
-            label: 'Lanes Produced',
-            value: `+${prevRecord?.laneBlocksProduced ?? 8} blocks`,
-          },
-        ],
-        references: [SEI_REFS.roadBlockHeader, SEI_REFS.fullTimeoutVote],
-      },
-    });
-
     const currentCutId = `sei-dag-cut-v${ctx.view}`;
     const isStalled = ctx.profile.cutLeaderStalled;
     const currentTone: FrameTone = isStalled
@@ -1985,15 +1947,16 @@ export class SeiSimulation implements ProtocolEngine {
 
     nodes.push({
       id: currentCutId,
-      column: 2,
+      column: 1,
       row: isStalled ? 2 : 1,
       label: isStalled
         ? `TimeoutQC V#${ctx.view}`
         : `Cut #${ctx.cutHeight} (${ctx.totalCommittedBlocks})`,
       tone: currentTone,
-      isHead: !isStalled,
+      isHead: !isStalled && !appQcCleared,
       isOrphaned: isStalled,
-      parentId: prevId,
+      parentId: certifiedLaneIds[0] ?? null,
+      parentIds: certifiedLaneIds,
       inspect: {
         id: `inspect-${currentCutId}`,
         eyebrow: isStalled ? 'VIEW TIMEOUT CERTIFICATE' : 'ACTIVE ROADBLOCKHEADER CUT',
@@ -2021,7 +1984,7 @@ export class SeiSimulation implements ProtocolEngine {
       },
     });
 
-    const appId = `sei-dag-appqc-v${ctx.view}`;
+    const mergeId = `sei-dag-appqc-v${ctx.view}`;
     const appTone: FrameTone = isStalled
       ? 'accent'
       : appQcCleared && execStageActive
@@ -2029,8 +1992,8 @@ export class SeiSimulation implements ProtocolEngine {
         : 'accent';
 
     nodes.push({
-      id: appId,
-      column: 3,
+      id: mergeId,
+      column: 2,
       row: 1,
       label: isStalled
         ? `Queue +${ctx.totalBacklogRemaining}`
@@ -2038,11 +2001,11 @@ export class SeiSimulation implements ProtocolEngine {
           ? `AppQC #${ctx.cutHeight}`
           : `Merge #${ctx.cutHeight}`,
       tone: appTone,
-      isHead: !isStalled && appQcCleared,
+      isHead: false,
       isOrphaned: false,
       parentId: currentCutId,
       inspect: {
-        id: `inspect-${appId}`,
+        id: `inspect-${mergeId}`,
         eyebrow: isStalled ? 'NON-BLOCKING CATCH-UP BUFFER' : 'ASYNC EVM & APPQC',
         title: isStalled
           ? `Next-Cut Lane Backlog (+${ctx.totalBacklogRemaining} blocks)`
@@ -2071,6 +2034,49 @@ export class SeiSimulation implements ProtocolEngine {
           },
         ],
         references: [SEI_REFS.appQc, SEI_REFS.appQuorum],
+      },
+    });
+
+    const nextStateId = `sei-dag-next-v${ctx.view}`;
+    const nextStateTone: FrameTone = isStalled
+      ? 'warning'
+      : appQcCleared && execStageActive
+        ? 'positive'
+        : 'neutral';
+
+    nodes.push({
+      id: nextStateId,
+      column: 3,
+      row: 1,
+      label: isStalled
+        ? `Next V#${ctx.view + 1}`
+        : appQcCleared
+          ? `State #${ctx.cutHeight}`
+          : `Next #${ctx.cutHeight + 1}`,
+      tone: nextStateTone,
+      isHead: !isStalled && appQcCleared,
+      isOrphaned: false,
+      parentId: mergeId,
+      inspect: {
+        id: `inspect-${nextStateId}`,
+        eyebrow: isStalled ? 'NEXT VIEW CUT ROTATION' : 'FINALIZED STATE & NEXT CUT',
+        title: isStalled
+          ? `View #${ctx.view + 1} Catch-Up Cut`
+          : `Finalized State Root #${ctx.cutHeight}`,
+        badge: isStalled ? 'CATCH-UP' : appQcCleared ? 'FINALIZED' : 'PENDING',
+        badgeTone: nextStateTone,
+        explainer: isStalled
+          ? `View #${ctx.view + 1} rotates to the next Cut Leader and packs the buffered certified lane tips with zero hangover.`
+          : `AppQC #${ctx.cutHeight} commits the Block-STM execution root while parallel lanes continue feeding Cut #${ctx.cutHeight + 1}.`,
+        rows: [
+          { label: 'Cut Height', value: `#${ctx.cutHeight}` },
+          { label: 'Next View', value: `#${ctx.view + 1}` },
+          {
+            label: 'Execution Throughput',
+            value: `${ctx.profile.gigagasRate.toFixed(1)} Ggas/s`,
+          },
+        ],
+        references: [SEI_REFS.appQc, SEI_REFS.roadBlockHeader],
       },
     });
 
@@ -2173,94 +2179,94 @@ export class SeiSimulation implements ProtocolEngine {
       },
     });
 
-    const footerCells: ProtocolFooterCell[] = SEI_VALIDATORS.map(
-      (_validator, rankIndex) => {
-        const mergedLane = ctx.mergeResult.orderedLanes[rankIndex];
-        if (mergedLane === undefined) {
-          const fallbackPlan =
-            ctx.lanePlans.find((p) => !p.poaCertified) ??
-            ctx.lanePlans[rankIndex]!;
-          const isStalled = ctx.profile.cutLeaderStalled;
-          return {
-            id: `sei-merge-slot-${rankIndex}-v${ctx.view}`,
-            label: isStalled
-              ? `L${fallbackPlan.replicaIndex} ${fallbackPlan.shortName}`
-              : `L${fallbackPlan.replicaIndex} EXCLUDED`,
-            badge: isStalled ? 'QUEUED' : 'NO PoA',
-            tone: isStalled ? 'warning' : 'danger',
-            pips: [isStalled, false, false] as const,
-            meta: isStalled
-              ? `+${fallbackPlan.newBlocksThisCycle} blks · f+1 OK`
-              : `${fallbackPlan.targetPoaWeight}% < ${lanePoaQuorum(TOTAL_COMMITTEE_WEIGHT)}% PoA`,
-            inspect: {
-              id: `inspect-sei-merge-slot-${rankIndex}-v${ctx.view}`,
-              eyebrow: isStalled
-                ? 'BUFFERED LANE · NEXT CUT'
-                : 'EXCLUDED STRAGGLER LANE',
-              title: `${fallbackPlan.laneName} (Lane ${fallbackPlan.replicaIndex})`,
-              badge: isStalled ? 'QUEUED' : 'NO PoA',
-              badgeTone: isStalled ? 'warning' : 'danger',
-              explainer: isStalled
-                ? `Lane ${fallbackPlan.replicaIndex} kept certifying f+1 LaneQCs during the 1500ms cut timeout and will enter tip-priority merge on the very next RoadBlockHeader cut.`
-                : `Lane ${fallbackPlan.replicaIndex} missed f+1 PoA (${fallbackPlan.targetPoaWeight} < ${lanePoaQuorum(TOTAL_COMMITTEE_WEIGHT)}) so it is excluded from Cut #${ctx.cutHeight} execution.`,
-              rows: [
-                { label: 'Replica Index', value: `${fallbackPlan.replicaIndex}` },
-                {
-                  label: 'LaneQC PoA',
-                  value: `${fallbackPlan.targetPoaWeight}/${TOTAL_COMMITTEE_WEIGHT}`,
-                },
-                {
-                  label: 'Status',
-                  value: isStalled ? 'Buffered for next cut' : 'Excluded (< f+1)',
-                },
-              ],
-              references: [SEI_REFS.laneQuorum, SEI_REFS.appQc],
-            },
-          };
-        }
-
-        const validator = SEI_VALIDATORS[mergedLane.replicaIndex]!;
-        const pips: readonly boolean[] = [
-          true,
-          cutQuorumCleared || execStageActive,
-          appQcCleared,
-        ];
-        const cellTone: FrameTone = appQcCleared
-          ? 'positive'
-          : cutQuorumCleared
-            ? 'accent'
-            : 'neutral';
-
-        return {
-          id: `sei-merge-rank-${rankIndex}-l${mergedLane.replicaIndex}-v${ctx.view}`,
-          label: `#${rankIndex + 1} ${validator.shortName} (L${mergedLane.replicaIndex})`,
-          badge: `${mergedLane.maxTipGwei}g TIP`,
-          tone: cellTone,
-          pips,
-          meta: `${mergedLane.includedCount} tx · -${mergedLane.duplicateCount} dup`,
+    const footerCells: ProtocolFooterCell[] = [];
+    for (let rankIndex = 0; rankIndex < SEI_VALIDATORS.length; rankIndex += 1) {
+      const mergedLane = ctx.mergeResult.orderedLanes[rankIndex];
+      if (mergedLane === undefined) {
+        const fallbackPlan =
+          ctx.lanePlans.find((p) => !p.poaCertified) ??
+          ctx.lanePlans[rankIndex]!;
+        const isStalled = ctx.profile.cutLeaderStalled;
+        footerCells.push({
+          id: `sei-merge-slot-${rankIndex}-v${ctx.view}`,
+          label: isStalled
+            ? `L${fallbackPlan.replicaIndex} ${fallbackPlan.shortName}`
+            : `L${fallbackPlan.replicaIndex} EXCLUDED`,
+          badge: isStalled ? 'QUEUED' : 'NO PoA',
+          tone: isStalled ? 'warning' : 'danger',
+          pips: [isStalled, false, false] as const,
+          meta: isStalled
+            ? `+${fallbackPlan.newBlocksThisCycle} blks · f+1 OK`
+            : `${fallbackPlan.targetPoaWeight}% < ${lanePoaQuorum(TOTAL_COMMITTEE_WEIGHT)}% PoA`,
           inspect: {
-            id: `inspect-sei-merge-rank-${rankIndex}-l${mergedLane.replicaIndex}-v${ctx.view}`,
-            eyebrow: 'ASYNC TIP-PRIORITY MERGE & APPQC (§4.1)',
-            title: `Merge Rank #${rankIndex + 1} · ${mergedLane.laneName} (Replica ${mergedLane.replicaIndex})`,
-            badge: appQcCleared ? 'APPQC SEALED' : 'TIP MERGING',
-            badgeTone: cellTone,
-            explainer: `Sei Giga sorts newly committed lanes by descending max tx tip (tie-break ascending replica index), preserves intra-lane order, and prunes cross-lane duplicate tx hashes before parallel Block-STM execution and >= 2f+1 AppQC.`,
+            id: `inspect-sei-merge-slot-${rankIndex}-v${ctx.view}`,
+            eyebrow: isStalled
+              ? 'BUFFERED LANE · NEXT CUT'
+              : 'EXCLUDED STRAGGLER LANE',
+            title: `${fallbackPlan.laneName} (Lane ${fallbackPlan.replicaIndex})`,
+            badge: isStalled ? 'QUEUED' : 'NO PoA',
+            badgeTone: isStalled ? 'warning' : 'danger',
+            explainer: isStalled
+              ? `Lane ${fallbackPlan.replicaIndex} kept certifying f+1 LaneQCs during the 1500ms cut timeout and will enter tip-priority merge on the very next RoadBlockHeader cut.`
+              : `Lane ${fallbackPlan.replicaIndex} missed f+1 PoA (${fallbackPlan.targetPoaWeight} < ${lanePoaQuorum(TOTAL_COMMITTEE_WEIGHT)}) so it is excluded from Cut #${ctx.cutHeight} execution.`,
             rows: [
-              { label: 'Merge Priority Rank', value: `#${rankIndex + 1}` },
-              { label: 'Max Tx Tip', value: `${mergedLane.maxTipGwei} gwei` },
-              { label: 'Tie-Break Replica Index', value: `${mergedLane.replicaIndex}` },
-              { label: 'Unique Txs Executed', value: `${mergedLane.includedCount}` },
+              { label: 'Replica Index', value: `${fallbackPlan.replicaIndex}` },
               {
-                label: 'Duplicate Hashes Dropped',
-                value: `${mergedLane.duplicateCount}`,
-                tone: mergedLane.duplicateCount > 0 ? 'warning' : 'positive',
+                label: 'LaneQC PoA',
+                value: `${fallbackPlan.targetPoaWeight}/${TOTAL_COMMITTEE_WEIGHT}`,
+              },
+              {
+                label: 'Status',
+                value: isStalled ? 'Buffered for next cut' : 'Excluded (< f+1)',
               },
             ],
-            references: [SEI_REFS.appQc, SEI_REFS.appQuorum],
+            references: [SEI_REFS.laneQuorum, SEI_REFS.appQc],
           },
-        };
-      },
-    );
+        });
+        continue;
+      }
+
+      const validator = SEI_VALIDATORS[mergedLane.replicaIndex]!;
+      const pips: readonly boolean[] = [
+        true,
+        cutQuorumCleared || execStageActive,
+        appQcCleared,
+      ];
+      const cellTone: FrameTone = appQcCleared
+        ? 'positive'
+        : cutQuorumCleared
+          ? 'accent'
+          : 'neutral';
+
+      footerCells.push({
+        id: `sei-merge-rank-${rankIndex}-l${mergedLane.replicaIndex}-v${ctx.view}`,
+        label: `#${rankIndex + 1} ${validator.shortName} (L${mergedLane.replicaIndex})`,
+        badge: `${mergedLane.maxTipGwei}g TIP`,
+        tone: cellTone,
+        pips,
+        meta: `${mergedLane.includedCount} tx · -${mergedLane.duplicateCount} dup`,
+        inspect: {
+          id: `inspect-sei-merge-rank-${rankIndex}-l${mergedLane.replicaIndex}-v${ctx.view}`,
+          eyebrow: 'ASYNC TIP-PRIORITY MERGE & APPQC (§4.1)',
+          title: `Merge Rank #${rankIndex + 1} · ${mergedLane.laneName} (Replica ${mergedLane.replicaIndex})`,
+          badge: appQcCleared ? 'APPQC SEALED' : 'TIP MERGING',
+          badgeTone: cellTone,
+          explainer: `Sei Giga sorts newly committed lanes by descending max tx tip (tie-break ascending replica index), preserves intra-lane order, and prunes cross-lane duplicate tx hashes before parallel Block-STM execution and >= 2f+1 AppQC.`,
+          rows: [
+            { label: 'Merge Priority Rank', value: `#${rankIndex + 1}` },
+            { label: 'Max Tx Tip', value: `${mergedLane.maxTipGwei} gwei` },
+            { label: 'Tie-Break Replica Index', value: `${mergedLane.replicaIndex}` },
+            { label: 'Unique Txs Executed', value: `${mergedLane.includedCount}` },
+            {
+              label: 'Duplicate Hashes Dropped',
+              value: `${mergedLane.duplicateCount}`,
+              tone: mergedLane.duplicateCount > 0 ? 'warning' : 'positive',
+            },
+          ],
+          references: [SEI_REFS.appQc, SEI_REFS.appQuorum],
+        },
+      });
+    }
 
     const mergeSummary = ctx.profile.cutLeaderStalled
       ? `TimeoutQC(V#${ctx.view}) · +${ctx.totalBacklogRemaining} certified lane blocks queued for next cut`

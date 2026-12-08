@@ -156,23 +156,53 @@ function activePhaseIndexForMs(visualMs: number): number {
   return 0;
 }
 
-function buildDynamicPhases(realDurationMs: number): readonly ProtocolPhase[] {
+function realPhaseBounds(realDurationMs: number): readonly (readonly [number, number])[] {
   if (realDurationMs <= FERMI_BLOCK_INTERVAL_MS) {
-    return BSC_PHASES;
+    return [
+      [0, 150],
+      [150, 310],
+      [310, 410],
+      [410, realDurationMs],
+    ];
   }
   const t1 = LORENTZ_INITIAL_BACKOFF_MS;
   const t2 = LORENTZ_INITIAL_BACKOFF_MS + 180;
   const t3 = LORENTZ_INITIAL_BACKOFF_MS + 340;
-  const ranges = [
-    `0ms -> ${t1}ms`,
-    `${t1}ms -> ${t2}ms`,
-    `${t2}ms -> ${t3}ms`,
-    `${t3}ms -> ${realDurationMs}ms`,
+  return [
+    [0, t1],
+    [t1, t2],
+    [t2, t3],
+    [t3, realDurationMs],
   ];
-  return BSC_PHASES.map((phase, index) => ({
-    ...phase,
-    realTimeRange: ranges[index] ?? phase.realTimeRange,
-  }));
+}
+
+function computePhaseAlignedRealMs(visualMs: number, realDurationMs: number): number {
+  const clamped = clamp(visualMs, 0, VISUAL_CYCLE_MS);
+  const phaseIdx = activePhaseIndexForMs(clamped);
+  const phase = BSC_PHASES[phaseIdx] ?? BSC_PHASES[0]!;
+  const bounds = realPhaseBounds(realDurationMs);
+  const [realStart, realEnd] = bounds[phaseIdx] ?? [0, realDurationMs];
+  const localProgress = clamp(
+    (clamped - phase.startMs) / Math.max(1, phase.endMs - phase.startMs),
+    0,
+    1,
+  );
+  return Math.round(realStart + localProgress * (realEnd - realStart));
+}
+
+function buildDynamicPhases(realDurationMs: number): readonly ProtocolPhase[] {
+  if (realDurationMs <= FERMI_BLOCK_INTERVAL_MS) {
+    return BSC_PHASES;
+  }
+  const bounds = realPhaseBounds(realDurationMs);
+  return BSC_PHASES.map((phase, index) => {
+    const pair = bounds[index];
+    return {
+      ...phase,
+      realTimeRange:
+        pair !== undefined ? `${pair[0]}ms -> ${pair[1]}ms` : phase.realTimeRange,
+    };
+  });
 }
 
 function buildGuideData(): ProtocolGuideData {
@@ -598,9 +628,7 @@ export class BscSimulation implements ProtocolEngine {
 
   private computeRoundState(roundIndex: number): RoundComputedState {
     const blueprint = resolveBscRoundBlueprint(this.scenarioId, roundIndex);
-    const blockNumber = blueprint.isEpochBoundary
-      ? Math.ceil(this.blockNumber / MAXWELL_EPOCH_LENGTH) * MAXWELL_EPOCH_LENGTH
-      : this.blockNumber;
+    const blockNumber = this.blockNumber;
     const epochNumber = Math.floor(blockNumber / MAXWELL_EPOCH_LENGTH);
     const epochOffset = blockNumber % MAXWELL_EPOCH_LENGTH;
     const turnIndex = Math.floor((blockNumber + 1) / FERMI_TURN_LENGTH);
@@ -737,8 +765,7 @@ export class BscSimulation implements ProtocolEngine {
 
   private buildFrame(round: RoundComputedState, visualMs: number): ProtocolFrame {
     const phaseIdx = activePhaseIndexForMs(visualMs);
-    const progress = clamp(visualMs / VISUAL_CYCLE_MS, 0, 1);
-    const realMs = Math.round(progress * round.blueprint.realBlockDurationMs);
+    const realMs = computePhaseAlignedRealMs(visualMs, round.blueprint.realBlockDurationMs);
     const realTimeDisplay = `${realMs}ms / ${round.blueprint.realBlockDurationMs}ms`;
     const phases = buildDynamicPhases(round.blueprint.realBlockDurationMs);
 
@@ -776,7 +803,10 @@ export class BscSimulation implements ProtocolEngine {
       visualTimeMs: visualMs,
       visualDurationMs: VISUAL_CYCLE_MS,
       realTimeDisplay,
-      realCadenceTag: '450ms block · slow-mo',
+      realCadenceTag:
+        round.blueprint.realBlockDurationMs > FERMI_BLOCK_INTERVAL_MS
+          ? `${round.blueprint.realBlockDurationMs}ms wiggle · slow-mo`
+          : `${FERMI_BLOCK_INTERVAL_MS}ms block · slow-mo`,
       phases,
       activePhaseIndex: phaseIdx,
       scenarioId: this.scenarioId,
@@ -863,7 +893,7 @@ export class BscSimulation implements ProtocolEngine {
             : 'neutral';
 
       const inspect: ProtocolInspectable = {
-        id: `bsc-producer-${val.id}-${round.blockNumber}`,
+        id: `bsc-validator-${val.id}`,
         eyebrow: `${val.roleLabel} · Chain ID ${BSC_MAINNET_CHAIN_ID}`,
         title: val.name,
         badge,
@@ -935,7 +965,7 @@ export class BscSimulation implements ProtocolEngine {
           : 'idle';
 
     const inspect: ProtocolInspectable = {
-      id: `bsc-voters-${round.blockNumber}`,
+      id: 'bsc-voters',
       eyebrow: 'BEP-126 / BEP-590 BLS VotePool',
       title: '21 Active Cabinet Voters',
       badge: quorumReached ? `${voteRamp}/21 QUORUM` : `${voteRamp}/21 VOTING`,
@@ -1069,7 +1099,7 @@ export class BscSimulation implements ProtocolEngine {
       };
     });
 
-    const sealLabel = round.blueprint.isInTurn ? 'DIFF = 2' : 'DIFF = 1';
+    const sealLabel = round.blueprint.isInTurn ? 'DIFF=2' : 'DIFF=1';
     const sealTone: FrameTone = round.blueprint.isInTurn ? 'positive' : 'warning';
     const proposerMood: 'idle' | 'happy' | 'alert' = !round.blueprint.isInTurn
       ? 'alert'
@@ -1078,7 +1108,7 @@ export class BscSimulation implements ProtocolEngine {
         : 'idle';
 
     const inspect: ProtocolInspectable = {
-      id: `bsc-tier1-${round.blockNumber}`,
+      id: 'bsc-tier1',
       eyebrow: 'Step 1 · Parlia Block Sealing',
       title: round.blueprint.isInTurn
         ? 'In-Turn Sealing (DIFF_INTURN = 2)'
@@ -1180,7 +1210,7 @@ export class BscSimulation implements ProtocolEngine {
           : 'delivered';
 
     const inspect: ProtocolInspectable = {
-      id: `bsc-tier2-${round.blockNumber}`,
+      id: 'bsc-tier2',
       eyebrow: 'Step 2 · BEP-126 & BEP-590 Attestation',
       title: 'BLS VotePool & Ancestor Depth Window',
       badge: quorumReached ? `${voteRamp}/21 ATTESTED` : `${voteRamp}/21 GATHERING`,
@@ -1294,14 +1324,14 @@ export class BscSimulation implements ProtocolEngine {
 
     const sealLabel =
       round.maliciousVerdict !== 'NONE' && phaseIdx >= 2
-        ? 'SLASHED'
+        ? 'SLASH'
         : round.reorgTriggered && phaseIdx >= 2
-          ? 'REORGED'
+          ? 'REORG'
           : finalizedNow
-            ? 'FINALIZED'
+            ? 'FINAL'
             : justifiedNow
-              ? 'JUSTIFIED'
-              : 'SEALING';
+              ? 'JUST'
+              : 'SEAL';
 
     const sealTone: FrameTone =
       round.maliciousVerdict !== 'NONE' && phaseIdx >= 2
@@ -1315,7 +1345,7 @@ export class BscSimulation implements ProtocolEngine {
               : 'neutral';
 
     const inspect: ProtocolInspectable = {
-      id: `bsc-tier3-${round.blockNumber}`,
+      id: 'bsc-tier3',
       eyebrow: 'Step 3 · Fork-Choice & Fast Finality',
       title: 'ReorgNeededWithFastFinality & Finalization',
       badge: sealLabel,

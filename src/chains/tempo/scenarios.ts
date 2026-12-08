@@ -97,9 +97,9 @@ export const TEMPO_SCENARIOS: readonly ProtocolScenario[] = [
     name: 'Byzantine Equivocation & 4h Ban',
     badge: 'FAULT PROOF',
     badgeTone: 'danger',
-    summary: `A faulty leader broadcasts conflicting Notarize proposals (or signs Nullify + Finalize). Honest nodes emit a ConflictingNotarize / NullifyFinalize proof, block the peer for ${BYZANTINE_PEER_BLOCK_HOURS}h, and still finalize via the remaining 3/4 honest quorum.`,
+    summary: `A faulty leader broadcasts conflicting Notarize proposals for the same view. Honest validators detect equivocation, withhold Finalize (canCastFinalize === false), emit a ConflictingNotarize proof to block the peer for ${BYZANTINE_PEER_BLOCK_HOURS}h, and seal a 3/4 Nullification to advance cleanly to view v + 1.`,
     watchFor:
-      'See detectSimplexFault catch equivocation immediately, isolate the Byzantine branch in the view DAG, and preserve liveness with 3 honest validators.',
+      'See detectSimplexFault catch equivocation, withhold Finalize (canCastFinalize === false), orphan the Byzantine branch, and seal a 3/4 Nullification to advance cleanly to v + 1.',
   },
   {
     id: 'dkg-payment-lane',

@@ -31,11 +31,18 @@ export function hasHyperQuorum(
 export function evaluateTwoChainCommit(
   childQcRound: number,
   grandchildQcRound: number,
+  childParentQcRound: number = childQcRound - 1,
 ): number | null {
   if (childQcRound < 1) {
     return null;
   }
-  return grandchildQcRound === childQcRound + 1 ? childQcRound - 1 : null;
+  if (grandchildQcRound !== childQcRound + 1) {
+    return null;
+  }
+  if (childParentQcRound !== childQcRound - 1) {
+    return null;
+  }
+  return childParentQcRound;
 }
 
 export function computeResponsiveRoundMs(

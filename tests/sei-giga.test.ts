@@ -48,7 +48,7 @@ describe('Sei Giga Autobahn authoritative constants', () => {
       'TurboCut',
     ]);
     expect(SEI_ACCENT).toEqual({
-      primaryLight: '#D8647A',
+      primaryLight: '#B33B54',
       primaryDark: '#F59BAA',
       softLight: '#FCE6EB',
       softDark: '#47212A',
@@ -310,7 +310,7 @@ describe('SeiSimulation ProtocolEngine across all 6 scenarios', () => {
     expect(lateFrame.tier2.topMeter.thresholdPct).toBe(34);
     expect(lateFrame.tier2.bottomMeter.thresholdPct).toBe(67);
     expect(lateFrame.tier2.bottomMeter.fillPct).toBe(100);
-    expect(lateFrame.tier3.sealLabel).toBe('FAST + APPQC');
+    expect(lateFrame.tier3.sealLabel).toBe('FAST');
     expect(collected.some((e) => e.kind === 'PROPOSAL')).toBe(true);
     expect(collected.some((e) => e.kind === 'QUORUM')).toBe(true);
     expect(collected.some((e) => e.kind === 'FINALIZED')).toBe(true);
@@ -330,7 +330,7 @@ describe('SeiSimulation ProtocolEngine across all 6 scenarios', () => {
     const lateFrame = engine.getFrame();
     expect(lateFrame.realTimeDisplay).toContain('/ 350ms');
     expect(lateFrame.tier2.bottomMeter.fillPct).toBe(82);
-    expect(lateFrame.tier3.sealLabel).toBe('APPQC FINAL');
+    expect(lateFrame.tier3.sealLabel).toBe('APPQC');
     expect(collected.some((e) => e.callout.includes('2-phase PrepareQC -> CommitQC'))).toBe(true);
     expect(collected.some((e) => e.kind === 'FINALIZED')).toBe(true);
   });
@@ -349,9 +349,9 @@ describe('SeiSimulation ProtocolEngine across all 6 scenarios', () => {
 
     const lateFrame = engine.getFrame();
     expect(lateFrame.realTimeDisplay).toContain('/ 1500ms');
-    expect(lateFrame.tier1.sealLabel).toBe('LANES LIVE');
+    expect(lateFrame.tier1.sealLabel).toBe('LIVE');
     expect(lateFrame.tier2.parcelState).toBe('withheld');
-    expect(lateFrame.tier3.sealLabel).toBe('TIMEOUTQC');
+    expect(lateFrame.tier3.sealLabel).toBe('TMOQC');
     expect(collected.some((e) => e.kind === 'FAULT')).toBe(true);
     expect(collected.some((e) => e.kind === 'TIMEOUT')).toBe(true);
     expect(collected.some((e) => e.kind === 'FINALIZED')).toBe(false);
@@ -377,9 +377,9 @@ describe('SeiSimulation ProtocolEngine across all 6 scenarios', () => {
     }
 
     const lateFrame = engine.getFrame();
-    expect(lateFrame.tier1.sealLabel).toBe('3/4 POA');
+    expect(lateFrame.tier1.sealLabel).toBe('3/4 OK');
     expect(lateFrame.tier2.topMeter.fillPct).toBe(28);
-    expect(lateFrame.tier3.sealLabel).toBe('3/4 FINAL');
+    expect(lateFrame.tier3.sealLabel).toBe('3/4 OK');
     expect(
       lateFrame.tier3.graphNodes.some(
         (node) => node.label.includes('NO PoA') && node.isOrphaned,
@@ -406,8 +406,8 @@ describe('SeiSimulation ProtocolEngine across all 6 scenarios', () => {
     }
 
     const lateFrame = engine.getFrame();
-    expect(lateFrame.tier1.sealLabel).toBe('CAP 10 OK');
-    expect(lateFrame.tier3.sealLabel).toBe('40-BLK MERGE');
+    expect(lateFrame.tier1.sealLabel).toBe('CAP 10');
+    expect(lateFrame.tier3.sealLabel).toBe('MERGE');
     expect(lateFrame.tier4.footerCells[0]?.label).toContain('GigaLn (L1)');
     expect(lateFrame.tier4.footerCells[1]?.label).toContain('Autobn (L2)');
     expect(lateFrame.tier4.footerCells[2]?.label).toContain('Seiyan (L0)');
@@ -435,10 +435,70 @@ describe('SeiSimulation ProtocolEngine across all 6 scenarios', () => {
       engine.advanceRound();
     }
 
-    expect(seenSeals.has('FAST + APPQC')).toBe(true);
-    expect(seenSeals.has('APPQC FINAL')).toBe(true);
-    expect(seenSeals.has('TIMEOUTQC')).toBe(true);
-    expect(seenSeals.has('40-BLK MERGE')).toBe(true);
-    expect(seenSeals.has('3/4 FINAL')).toBe(true);
+    expect(seenSeals.has('FAST')).toBe(true);
+    expect(seenSeals.has('APPQC')).toBe(true);
+    expect(seenSeals.has('TMOQC')).toBe(true);
+    expect(seenSeals.has('MERGE')).toBe(true);
+    expect(seenSeals.has('3/4 OK')).toBe(true);
+  });
+
+  it('keeps producer, voter, and tier inspectable IDs stable across view rollovers', () => {
+    const engine = createSeiEngine('live-loop', 1329);
+    const frameA = engine.getFrame();
+    engine.advanceRound();
+    const frameB = engine.getFrame();
+
+    expect(frameA.producers.map((p) => p.inspect.id)).toEqual([
+      'sei-validator-seiyan-panda',
+      'sei-validator-giga-lane',
+      'sei-validator-autobahn-red',
+      'sei-validator-turbo-cut',
+    ]);
+    expect(frameB.producers.map((p) => p.inspect.id)).toEqual(
+      frameA.producers.map((p) => p.inspect.id),
+    );
+    expect(frameA.voters.inspect.id).toBe('sei-voters');
+    expect(frameB.voters.inspect.id).toBe('sei-voters');
+    expect(frameA.tier1.inspect.id).toBe('sei-tier1');
+    expect(frameB.tier1.inspect.id).toBe('sei-tier1');
+    expect(frameA.tier2.inspect.id).toBe('sei-tier2');
+    expect(frameB.tier2.inspect.id).toBe('sei-tier2');
+    expect(frameA.tier3.inspect.id).toBe('sei-tier3');
+    expect(frameB.tier3.inspect.id).toBe('sei-tier3');
+  });
+
+  it('fans all certified Column 0 lanes into Column 1 Current Cut with strictly forward DAG edges', () => {
+    for (const scenarioId of ['happy-lanes-cut', 'straggler-no-poa', 'stalled-cut-lanes-live'] as const) {
+      const engine = createSeiEngine(scenarioId, 1329);
+      const frame = engine.seek(7_000);
+      const nodes = frame.tier3.graphNodes;
+      const byId = new Map(nodes.map((node) => [node.id, node]));
+
+      const col0Lanes = nodes.filter((node) => node.column === 0);
+      expect(col0Lanes).toHaveLength(4);
+      const certifiedLaneIds = col0Lanes
+        .filter((node) => !node.isOrphaned)
+        .map((node) => node.id);
+
+      const currentCut = nodes.find((node) => node.column === 1);
+      expect(currentCut).toBeDefined();
+      expect(currentCut!.parentIds).toEqual(certifiedLaneIds);
+      expect(currentCut!.parentId).toBe(certifiedLaneIds[0] ?? null);
+
+      const expectedCertified = scenarioId === 'straggler-no-poa' ? 3 : 4;
+      expect(certifiedLaneIds).toHaveLength(expectedCertified);
+
+      for (const node of nodes) {
+        const allParents = [
+          ...(node.parentId !== null ? [node.parentId] : []),
+          ...(node.parentIds ?? []),
+        ];
+        for (const parentId of allParents) {
+          const parent = byId.get(parentId);
+          expect(parent).toBeDefined();
+          expect(parent!.column).toBeLessThan(node.column);
+        }
+      }
+    }
   });
 });
