@@ -1,7 +1,7 @@
 import type { BuilderColorKey } from '../chains/ethereum-glamsterdam/constants.ts';
 import type { SlotOutcomeBadge } from '../chains/ethereum-glamsterdam/engine.ts';
 
-export type ThemeId = 'eth-sky' | 'aurora' | 'cloud-blush' | 'fjord-mint';
+export type ThemeId = 'eth-sky';
 
 export type WashBlendMode = 'multiply' | 'source-over';
 
@@ -35,158 +35,44 @@ export interface ThemePalette {
 
 export const DEFAULT_THEME_ID: ThemeId = 'eth-sky';
 
-export const THEME_ORDER: readonly ThemeId[] = [
-  'eth-sky',
-  'aurora',
-  'cloud-blush',
-  'fjord-mint',
-] as const;
+export const SKY_THEME: ThemePalette = {
+  id: 'eth-sky',
+  name: 'Glacier Blue',
+  subtitle: 'Pastel Ethereum',
+  swatch: ['#ECF3FC', '#5B87F5', '#62C8A5'],
+  bg: '#ECF3FC',
+  bgWarm: '#E1ECFA',
+  surface: '#F8FBFF',
+  surfaceAlt: '#DCE8F7',
+  ink: '#1F2B46',
+  inkSoft: '#354566',
+  inkMuted: '#63759B',
+  ochre: '#F3CF72',
+  tangerine: '#F29A8B',
+  gold: '#F5D87F',
+  taupe: '#9FB3D6',
+  wing: '#D8E6F7',
+  belly: '#FFFFFF',
+  cobalt: '#5B87F5',
+  plum: '#A98EF0',
+  verdigris: '#62C8A5',
+  vermilion: '#EE7E89',
+  blockFill: '#D4E4FC',
+  washBlend: 'multiply',
+  isDark: false,
+  builderColors: {
+    coral: '#F29A8B',
+    amber: '#F3CF72',
+    mint: '#62C8A5',
+    slate: '#6B96F7',
+  },
+};
 
 export const THEMES: Readonly<Record<ThemeId, ThemePalette>> = {
-  'eth-sky': {
-    id: 'eth-sky',
-    name: 'Glacier Blue',
-    subtitle: 'Pastel Ethereum',
-    swatch: ['#ECF3FC', '#5B87F5', '#62C8A5'],
-    bg: '#ECF3FC',
-    bgWarm: '#E1ECFA',
-    surface: '#F8FBFF',
-    surfaceAlt: '#DCE8F7',
-    ink: '#1F2B46',
-    inkSoft: '#354566',
-    inkMuted: '#63759B',
-    ochre: '#F3CF72',
-    tangerine: '#F29A8B',
-    gold: '#F5D87F',
-    taupe: '#9FB3D6',
-    wing: '#D8E6F7',
-    belly: '#FFFFFF',
-    cobalt: '#5B87F5',
-    plum: '#A98EF0',
-    verdigris: '#62C8A5',
-    vermilion: '#EE7E89',
-    blockFill: '#D4E4FC',
-    washBlend: 'multiply',
-    isDark: false,
-    builderColors: {
-      coral: '#F29A8B',
-      amber: '#F3CF72',
-      mint: '#62C8A5',
-      slate: '#6B96F7',
-    },
-  },
-  aurora: {
-    id: 'aurora',
-    name: 'Aurora Dusk',
-    subtitle: 'Twilight Pastel',
-    swatch: ['#131C31', '#86B3FF', '#C9A8FF'],
-    bg: '#131C31',
-    bgWarm: '#192542',
-    surface: '#1D2B4B',
-    surfaceAlt: '#263861',
-    ink: '#EDF4FF',
-    inkSoft: '#CFDDF5',
-    inkMuted: '#8FA6CE',
-    ochre: '#F7DB8A',
-    tangerine: '#F7A69E',
-    gold: '#F8E096',
-    taupe: '#7A90B8',
-    wing: '#B9CEEE',
-    belly: '#F6FAFF',
-    cobalt: '#86B3FF',
-    plum: '#C9A8FF',
-    verdigris: '#7CE0BE',
-    vermilion: '#F593A0',
-    blockFill: '#293F6E',
-    washBlend: 'source-over',
-    isDark: true,
-    builderColors: {
-      coral: '#F7A69E',
-      amber: '#F7DB8A',
-      mint: '#7CE0BE',
-      slate: '#86B3FF',
-    },
-  },
-  'cloud-blush': {
-    id: 'cloud-blush',
-    name: 'Cloud Pastel',
-    subtitle: 'Lavender Mist',
-    swatch: ['#F2EFFB', '#678EF5', '#F4A2B2'],
-    bg: '#F2EFFB',
-    bgWarm: '#E9E4F7',
-    surface: '#FAF8FF',
-    surfaceAlt: '#E2DCF5',
-    ink: '#252542',
-    inkSoft: '#3D3D61',
-    inkMuted: '#6E6D94',
-    ochre: '#F5D684',
-    tangerine: '#F4A2B2',
-    gold: '#F7DC91',
-    taupe: '#A8A2C8',
-    wing: '#DFDCF2',
-    belly: '#FFFFFF',
-    cobalt: '#678EF5',
-    plum: '#B494F2',
-    verdigris: '#75CFBA',
-    vermilion: '#EB859A',
-    blockFill: '#DCE4FC',
-    washBlend: 'multiply',
-    isDark: false,
-    builderColors: {
-      coral: '#F4A2B2',
-      amber: '#F5D684',
-      mint: '#75CFBA',
-      slate: '#678EF5',
-    },
-  },
-  'fjord-mint': {
-    id: 'fjord-mint',
-    name: 'Mint Fjord',
-    subtitle: 'Seafoam Glacier',
-    swatch: ['#EBF6F5', '#5A94ED', '#5FC7A8'],
-    bg: '#EBF6F5',
-    bgWarm: '#DFF0EE',
-    surface: '#F6FCFB',
-    surfaceAlt: '#D6EAE7',
-    ink: '#1B313B',
-    inkSoft: '#314E5C',
-    inkMuted: '#5D7E8C',
-    ochre: '#F2D27E',
-    tangerine: '#F2A68C',
-    gold: '#F5DA8A',
-    taupe: '#93B6BE',
-    wing: '#D3EAEB',
-    belly: '#FFFFFF',
-    cobalt: '#5A94ED',
-    plum: '#A39BF2',
-    verdigris: '#5FC7A8',
-    vermilion: '#EC8488',
-    blockFill: '#D4E9FA',
-    washBlend: 'multiply',
-    isDark: false,
-    builderColors: {
-      coral: '#F2A68C',
-      amber: '#F2D27E',
-      mint: '#5FC7A8',
-      slate: '#5A94ED',
-    },
-  },
+  'eth-sky': SKY_THEME,
 } as const;
 
-export const THEME_LIST: readonly ThemePalette[] = THEME_ORDER.map(
-  (id) => THEMES[id],
-);
-
-export function isThemeId(value: unknown): value is ThemeId {
-  return (
-    value === 'eth-sky' ||
-    value === 'aurora' ||
-    value === 'cloud-blush' ||
-    value === 'fjord-mint'
-  );
-}
-
-export function getTheme(id: ThemeId): ThemePalette {
+export function getTheme(id: ThemeId = DEFAULT_THEME_ID): ThemePalette {
   return THEMES[id];
 }
 

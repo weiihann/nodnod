@@ -16,15 +16,7 @@ import type {
   ProtocolScenario,
 } from '../core/protocol.ts';
 import type { ScenarioId } from '../core/types.ts';
-
-export type UiThemeId = 'eth-sky' | 'aurora' | 'cloud-blush' | 'fjord-mint';
-
-export const UI_THEMES: readonly UiThemeId[] = [
-  'eth-sky',
-  'aurora',
-  'cloud-blush',
-  'fjord-mint',
-] as const;
+import { createChainLogoSvg } from './chainLogos.ts';
 
 export type PlaybackSpeed = 0.5 | 1 | 2;
 
@@ -34,7 +26,6 @@ export interface HudViewState {
   readonly speed: PlaybackSpeed;
   readonly sfxEnabled: boolean;
   readonly audioEnabled: boolean;
-  readonly theme: UiThemeId;
 }
 
 export interface HudCallbacks {
@@ -46,7 +37,6 @@ export interface HudCallbacks {
   readonly onNextSlot: () => void;
   readonly onToggleSfx: () => void;
   readonly onToggleAudio: () => void;
-  readonly onCycleTheme: () => void;
   readonly onSelectScenario: (scenarioId: string) => void;
   readonly onOpenGuide?: () => void;
   readonly onOpenSpec?: () => void;
@@ -111,23 +101,8 @@ const ETH_QUARTER_SEGMENTS: readonly {
   { sec: '9s', tag: 'PTC · 12s' },
 ];
 
-const THEME_LABELS = {
-  'eth-sky': 'SKY',
-  aurora: 'AURORA',
-  'cloud-blush': 'CLOUD',
-  'fjord-mint': 'MINT',
-} as const satisfies Record<UiThemeId, string>;
-
 function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
-}
-
-function isDarkTheme(theme: UiThemeId): boolean {
-  return theme === 'aurora';
-}
-
-function accentForTheme(entry: LiveChainEntry, dark: boolean): string {
-  return dark ? entry.accent.primaryDark : entry.accent.primaryLight;
 }
 
 function extractPhaseStartLabel(realTimeRange: string, index: number): string {
@@ -170,6 +145,7 @@ function buildProtocolScenarioItems(
 export class HudController {
   private readonly callbacks: HudCallbacks;
   private readonly chainTrigger: HTMLButtonElement;
+  private chainTriggerLogoEl: SVGSVGElement;
   private readonly chainLabelEl: HTMLElement;
   private readonly chainPopover: HTMLElement;
   private readonly chainTabs = new Map<LiveChainId, HTMLButtonElement>();
@@ -183,11 +159,11 @@ export class HudController {
   private readonly vernierNeedleRail: HTMLElement;
   private readonly quarterRefs: QuarterSlotRefs[] = [];
   private readonly pauseBtn: HTMLButtonElement;
+  private readonly pauseIconEl: HTMLElement;
+  private readonly pauseLabelEl: HTMLElement;
   private readonly speedBtn: HTMLButtonElement;
   private readonly sfxBtn: HTMLButtonElement;
   private readonly audioBtn: HTMLButtonElement;
-  private readonly themeBtn: HTMLButtonElement;
-  private readonly themeLabelEl: HTMLElement;
   private readonly scenarioStripEl: HTMLElement;
   private readonly scenarioBtns = new Map<string, HTMLButtonElement>();
   private readonly specBtnEl: HTMLButtonElement | null;
@@ -195,6 +171,9 @@ export class HudController {
   private readonly phaseBadgeEl: HTMLElement;
   private readonly phaseTextEl: HTMLElement;
   private readonly phaseNoteEl: HTMLElement;
+  private readonly bannerPauseBtn: HTMLButtonElement;
+  private readonly bannerPauseIconEl: HTMLElement;
+  private readonly bannerPauseLabelEl: HTMLElement;
   private readonly phaseToggleBtn: HTMLButtonElement;
 
   private slotDurationMs = SLOT_DURATION_MS;
@@ -219,7 +198,6 @@ export class HudController {
   private lastSpeed: PlaybackSpeed | null = null;
   private lastSfx: boolean | null = null;
   private lastAudio: boolean | null = null;
-  private lastTheme: UiThemeId | null = null;
 
   private readonly handleDocClick: (event: MouseEvent) => void;
   private readonly handleKeyDown: (event: KeyboardEvent) => void;
@@ -250,9 +228,7 @@ export class HudController {
     this.chainTrigger.setAttribute('aria-haspopup', 'true');
     this.chainTrigger.setAttribute('aria-expanded', 'false');
 
-    const chainDot = document.createElement('span');
-    chainDot.className = 'chain-dot';
-    chainDot.setAttribute('aria-hidden', 'true');
+    this.chainTriggerLogoEl = createChainLogoSvg('ethereum-glamsterdam', 14);
 
     this.chainLabelEl = document.createElement('span');
     this.chainLabelEl.className = 'chain-label';
@@ -263,7 +239,7 @@ export class HudController {
     chainCaret.setAttribute('aria-hidden', 'true');
     chainCaret.textContent = '▾';
 
-    this.chainTrigger.append(chainDot, this.chainLabelEl, chainCaret);
+    this.chainTrigger.append(this.chainTriggerLogoEl, this.chainLabelEl, chainCaret);
     this.chainTrigger.addEventListener('click', (event) => {
       event.stopPropagation();
       this.setPopoverOpen(!this.popoverOpen);
@@ -368,9 +344,17 @@ export class HudController {
 
     this.pauseBtn = document.createElement('button');
     this.pauseBtn.type = 'button';
-    this.pauseBtn.className = 'hud-btn hud-btn-icon';
-    this.pauseBtn.setAttribute('aria-label', 'Pause or resume simulation');
-    this.pauseBtn.textContent = '❚❚';
+    this.pauseBtn.className = 'hud-btn hud-btn-pause';
+    this.pauseBtn.setAttribute('aria-label', 'Pause simulation (P)');
+    this.pauseBtn.title = 'Pause or resume simulation (P)';
+    this.pauseIconEl = document.createElement('span');
+    this.pauseIconEl.className = 'hud-pause-icon';
+    this.pauseIconEl.setAttribute('aria-hidden', 'true');
+    this.pauseIconEl.textContent = '❚❚';
+    this.pauseLabelEl = document.createElement('span');
+    this.pauseLabelEl.className = 'hud-pause-label';
+    this.pauseLabelEl.textContent = 'PAUSE';
+    this.pauseBtn.append(this.pauseIconEl, this.pauseLabelEl);
     this.pauseBtn.addEventListener('click', () => this.callbacks.onTogglePause());
 
     this.speedBtn = document.createElement('button');
@@ -418,22 +402,6 @@ export class HudController {
     this.audioBtn.append(audioIcon, audioLabel);
     this.audioBtn.addEventListener('click', () => this.callbacks.onToggleAudio());
 
-    this.themeBtn = document.createElement('button');
-    this.themeBtn.type = 'button';
-    this.themeBtn.className = 'hud-btn';
-    this.themeBtn.setAttribute('aria-label', 'Cycle pastel color theme');
-    const themeIcon = document.createElement('span');
-    themeIcon.setAttribute('aria-hidden', 'true');
-    themeIcon.textContent = '◐';
-    const themeSwatch = document.createElement('span');
-    themeSwatch.className = 'theme-swatch';
-    themeSwatch.setAttribute('aria-hidden', 'true');
-    this.themeLabelEl = document.createElement('span');
-    this.themeLabelEl.className = 'hud-btn-label';
-    this.themeLabelEl.textContent = 'THEME';
-    this.themeBtn.append(themeIcon, themeSwatch, this.themeLabelEl);
-    this.themeBtn.addEventListener('click', () => this.callbacks.onCycleTheme());
-
     controls.append(
       this.pauseBtn,
       this.speedBtn,
@@ -441,7 +409,6 @@ export class HudController {
       divider,
       this.sfxBtn,
       this.audioBtn,
-      this.themeBtn,
     );
 
     elements.topBar.replaceChildren(brandGroup, vernierWrap, controls);
@@ -503,6 +470,21 @@ export class HudController {
 
     const bannerActions = document.createElement('div');
     bannerActions.className = 'phase-banner-actions';
+
+    this.bannerPauseBtn = document.createElement('button');
+    this.bannerPauseBtn.type = 'button';
+    this.bannerPauseBtn.className = 'phase-pause-btn';
+    this.bannerPauseBtn.setAttribute('aria-label', 'Pause simulation (P)');
+    this.bannerPauseBtn.title = 'Pause or resume simulation (P)';
+    this.bannerPauseIconEl = document.createElement('span');
+    this.bannerPauseIconEl.className = 'phase-pause-icon';
+    this.bannerPauseIconEl.setAttribute('aria-hidden', 'true');
+    this.bannerPauseIconEl.textContent = '❚❚';
+    this.bannerPauseLabelEl = document.createElement('span');
+    this.bannerPauseLabelEl.textContent = 'Pause';
+    this.bannerPauseBtn.append(this.bannerPauseIconEl, this.bannerPauseLabelEl);
+    this.bannerPauseBtn.addEventListener('click', () => this.callbacks.onTogglePause());
+    bannerActions.appendChild(this.bannerPauseBtn);
 
     if (this.callbacks.onOpenGuide !== undefined) {
       const inlineGuideBtn = document.createElement('button');
@@ -602,20 +584,6 @@ export class HudController {
     this.syncControls(state);
   }
 
-  setTheme(theme: UiThemeId): void {
-    this.lastTheme = theme;
-    document.documentElement.setAttribute('data-theme', theme);
-    this.themeLabelEl.textContent = THEME_LABELS[theme];
-    const dark = isDarkTheme(theme);
-    for (const entry of LIVE_CHAINS) {
-      const dotColor = accentForTheme(entry, dark);
-      const tab = this.chainTabs.get(entry.id);
-      tab?.style.setProperty('--tab-dot', dotColor);
-      const card = this.chainCards.get(entry.id);
-      card?.button.style.setProperty('--tab-dot', dotColor);
-    }
-  }
-
   destroy(): void {
     document.removeEventListener('click', this.handleDocClick);
     window.removeEventListener('keydown', this.handleKeyDown);
@@ -630,9 +598,7 @@ export class HudController {
     btn.style.setProperty('--tab-dot', entry.accent.primaryLight);
     btn.title = `${entry.name} · ${entry.forkName} (${entry.cadenceLabel} · ${entry.mascotName})`;
 
-    const dot = document.createElement('span');
-    dot.className = 'chain-tab-dot';
-    dot.setAttribute('aria-hidden', 'true');
+    const logo = createChainLogoSvg(entry.id, 14);
 
     const name = document.createElement('span');
     name.className = 'chain-tab-name';
@@ -647,7 +613,7 @@ export class HudController {
     fork.className = 'chain-tab-fork';
     fork.textContent = entry.forkName;
 
-    btn.append(dot, name, sep, fork);
+    btn.append(logo, name, sep, fork);
     btn.addEventListener('click', () => {
       this.callbacks.onSelectChain(entry.id);
     });
@@ -667,15 +633,13 @@ export class HudController {
     const nameWrap = document.createElement('span');
     nameWrap.className = 'chain-card-name-wrap';
 
-    const dot = document.createElement('span');
-    dot.className = 'chain-tab-dot';
-    dot.setAttribute('aria-hidden', 'true');
+    const logo = createChainLogoSvg(entry.id, 14);
 
     const name = document.createElement('span');
     name.className = 'chain-card-name';
     name.textContent = `${entry.name} · ${entry.forkName}`;
 
-    nameWrap.append(dot, name);
+    nameWrap.append(logo, name);
 
     const badge = document.createElement('span');
     badge.className = 'chain-card-badge';
@@ -710,6 +674,9 @@ export class HudController {
 
     this.renderedChainId = chainId;
     const entry = getLiveChainEntry(chainId);
+    const nextLogo = createChainLogoSvg(chainId, 14);
+    this.chainTriggerLogoEl.replaceWith(nextLogo);
+    this.chainTriggerLogoEl = nextLogo;
     this.chainLabelEl.textContent = `${entry.name.toUpperCase()} · ${entry.forkName.toUpperCase()}`;
 
     if (this.specBtnEl !== null) {
@@ -926,9 +893,19 @@ export class HudController {
   private syncControls(state: HudViewState): void {
     if (this.lastPaused !== state.paused) {
       this.lastPaused = state.paused;
-      this.pauseBtn.textContent = state.paused ? '▶' : '❚❚';
-      this.pauseBtn.classList.toggle('is-active', state.paused);
+      const ariaLabel = state.paused ? 'Resume simulation (P)' : 'Pause simulation (P)';
+
+      this.pauseIconEl.textContent = state.paused ? '▶' : '❚❚';
+      this.pauseLabelEl.textContent = state.paused ? 'RESUME' : 'PAUSE';
+      this.pauseBtn.classList.toggle('is-paused', state.paused);
       this.pauseBtn.setAttribute('aria-pressed', String(state.paused));
+      this.pauseBtn.setAttribute('aria-label', ariaLabel);
+
+      this.bannerPauseIconEl.textContent = state.paused ? '▶' : '❚❚';
+      this.bannerPauseLabelEl.textContent = state.paused ? 'Resume' : 'Pause';
+      this.bannerPauseBtn.classList.toggle('is-paused', state.paused);
+      this.bannerPauseBtn.setAttribute('aria-pressed', String(state.paused));
+      this.bannerPauseBtn.setAttribute('aria-label', ariaLabel);
     }
 
     if (this.lastSpeed !== state.speed) {
@@ -946,10 +923,6 @@ export class HudController {
       this.lastAudio = state.audioEnabled;
       this.audioBtn.classList.toggle('is-active', state.audioEnabled);
       this.audioBtn.setAttribute('aria-pressed', String(state.audioEnabled));
-    }
-
-    if (this.lastTheme !== state.theme) {
-      this.setTheme(state.theme);
     }
   }
 

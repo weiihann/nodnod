@@ -12,6 +12,7 @@ import {
   type ProtocolChainId,
 } from '../src/core/liveCatalog.ts';
 import type { LiveChainId } from '../src/core/protocol.ts';
+import { CHAIN_LOGO_PATHS } from '../src/ui/chainLogos.ts';
 import { formatClientRefUrl } from '../src/ui/drawer.ts';
 
 const EXPECTED_CHAIN_ORDER: readonly LiveChainId[] = [
@@ -85,6 +86,20 @@ describe('Multi-chain live catalog', () => {
     for (const chainId of PROTOCOL_CHAINS) {
       expect(isProtocolChainId(chainId)).toBe(true);
     }
+  });
+
+  it('defines distinct non-empty inline SVG logo geometry for all 7 chains', () => {
+    expect(Object.keys(CHAIN_LOGO_PATHS).sort()).toEqual([...EXPECTED_CHAIN_ORDER].sort());
+    const signatures = new Set<string>();
+    for (const chainId of EXPECTED_CHAIN_ORDER) {
+      const paths = CHAIN_LOGO_PATHS[chainId];
+      expect(paths.length).toBeGreaterThan(0);
+      for (const path of paths) {
+        expect(path.d.trim().length).toBeGreaterThan(4);
+      }
+      signatures.add(paths.map((p) => p.d).join('|'));
+    }
+    expect(signatures.size).toBe(7);
   });
 });
 

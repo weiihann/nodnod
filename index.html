@@ -4,35 +4,6 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>nodnod - Multi-Chain Consensus Visualizer</title>
-    <script>
-      (function () {
-        var legacy = {
-          paper: 'eth-sky',
-          blueprint: 'aurora',
-          matcha: 'fjord-mint',
-          plum: 'cloud-blush',
-        };
-        try {
-          var saved = window.localStorage.getItem('nodnod-theme');
-          if (
-            saved === 'eth-sky' ||
-            saved === 'aurora' ||
-            saved === 'cloud-blush' ||
-            saved === 'fjord-mint'
-          ) {
-            document.documentElement.setAttribute('data-theme', saved);
-          } else if (saved && Object.prototype.hasOwnProperty.call(legacy, saved)) {
-            var migrated = legacy[saved];
-            document.documentElement.setAttribute('data-theme', migrated);
-            window.localStorage.setItem('nodnod-theme', migrated);
-          } else {
-            document.documentElement.setAttribute('data-theme', 'eth-sky');
-          }
-        } catch {
-          document.documentElement.setAttribute('data-theme', 'eth-sky');
-        }
-      })();
-    </script>
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
@@ -45,7 +16,7 @@
       <div id="phase-banner" class="phase-banner" role="status" aria-live="polite"></div>
 
       <footer class="colophon" aria-label="Controls and client reference">
-        <span class="colophon-controls">A/D walk · SPACE hop · E nod · ? Guide · CLICK anything to inspect</span>
+        <span class="colophon-controls">P pause · A/D walk · SPACE hop · E nod · ? Guide · CLICK anything to inspect</span>
         <span class="colophon-sep" aria-hidden="true">·</span>
         <a
           id="colophon-client"

@@ -34,16 +34,12 @@ import { ProtocolStage } from './visual/protocolStage.ts';
 import { ConsensusStage } from './visual/stage.ts';
 import {
   DEFAULT_THEME_ID,
-  THEME_ORDER,
   applyThemeCssVars,
   contrastInkFor,
   getTheme,
-  isThemeId,
-  type ThemeId,
   type ThemePalette,
 } from './visual/themes.ts';
 
-const THEME_STORAGE_KEY = 'nodnod-theme';
 const MAX_FRAME_DELTA_MS = 50;
 
 type ActiveDrawerTarget =
@@ -57,53 +53,12 @@ type ActiveDrawerTarget =
   | { readonly kind: 'guide' }
   | null;
 
-const LEGACY_THEME_MAP: Readonly<Record<string, ThemeId>> = {
-  paper: 'eth-sky',
-  blueprint: 'aurora',
-  matcha: 'fjord-mint',
-  plum: 'cloud-blush',
-};
-
 const ETH_SCENARIO_ID_SET = new Set<string>(
   GLAMSTERDAM_SCENARIOS.map((scenario) => scenario.id),
 );
 
 function isEthereumScenarioId(value: string): value is ScenarioId {
   return ETH_SCENARIO_ID_SET.has(value);
-}
-
-function normalizeSavedTheme(raw: string | null): ThemeId {
-  if (isThemeId(raw)) {
-    return raw;
-  }
-  if (raw !== null) {
-    const migrated = LEGACY_THEME_MAP[raw];
-    if (migrated !== undefined) {
-      return migrated;
-    }
-  }
-  return DEFAULT_THEME_ID;
-}
-
-function readSavedTheme(): ThemeId {
-  try {
-    const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
-    const normalized = normalizeSavedTheme(raw);
-    if (raw !== null && raw !== normalized) {
-      window.localStorage.setItem(THEME_STORAGE_KEY, normalized);
-    }
-    return normalized;
-  } catch {
-    return DEFAULT_THEME_ID;
-  }
-}
-
-function writeSavedTheme(themeId: ThemeId): void {
-  try {
-    window.localStorage.setItem(THEME_STORAGE_KEY, themeId);
-  } catch {
-    return;
-  }
 }
 
 function nextSpeed(current: PlaybackSpeed): PlaybackSpeed {
@@ -114,12 +69,6 @@ function nextSpeed(current: PlaybackSpeed): PlaybackSpeed {
     return 2;
   }
   return 0.5;
-}
-
-function nextTheme(current: ThemeId): ThemeId {
-  const index = THEME_ORDER.indexOf(current);
-  const nextIndex = index < 0 ? 0 : (index + 1) % THEME_ORDER.length;
-  return THEME_ORDER[nextIndex] ?? DEFAULT_THEME_ID;
 }
 
 function isTextInputOrSliderTarget(target: EventTarget | null): boolean {
@@ -213,7 +162,6 @@ function bootstrap(): void {
   const drawerEl = requireElement('ticket-drawer', HTMLElement);
   const scrimEl = requireElement('drawer-scrim', HTMLElement);
 
-  let themeId: ThemeId = readSavedTheme();
   let activeChainId: LiveChainId = resolveChainFromHash(window.location.hash);
   let paused = false;
   let scrubbing = false;
@@ -222,8 +170,8 @@ function bootstrap(): void {
   let audioEnabled = false;
   let activeDrawerTarget: ActiveDrawerTarget = null;
 
-  const initialTheme = getTheme(themeId);
-  applyThemeCssVars(initialTheme);
+  const skyPalette = getTheme(DEFAULT_THEME_ID);
+  applyThemeCssVars(skyPalette);
 
   const ethereumSim = new GlamsterdamSimulation('live-loop', 20261208);
   const protocolEngines = new Map<ProtocolChainId, ProtocolEngine>();
@@ -259,13 +207,12 @@ function bootstrap(): void {
     speed,
     sfxEnabled,
     audioEnabled,
-    theme: themeId,
   });
 
   const applyChainPresentation = (chainId: LiveChainId, palette: ThemePalette): void => {
     const entry = getLiveChainEntry(chainId);
-    const accent = palette.isDark ? entry.accent.primaryDark : entry.accent.primaryLight;
-    const soft = palette.isDark ? entry.accent.softDark : entry.accent.softLight;
+    const accent = entry.accent.primaryLight;
+    const soft = entry.accent.softLight;
     const onAccent = contrastInkFor(accent, palette);
     document.documentElement.style.setProperty('--active-chain-accent', accent);
     document.documentElement.style.setProperty('--active-chain-soft', soft);
@@ -300,7 +247,6 @@ function bootstrap(): void {
 
   const mountStageForChain = (chainId: LiveChainId): void => {
     loupe.hide();
-    const palette = getTheme(themeId);
 
     if (!isProtocolChainId(chainId)) {
       if (protocolStage !== null) {
@@ -308,7 +254,7 @@ function bootstrap(): void {
         protocolStage = null;
       }
       if (ethereumStage === null) {
-        ethereumStage = new ConsensusStage(stageCanvas, palette, {
+        ethereumStage = new ConsensusStage(stageCanvas, skyPalette, {
           onHover: (payload, clientX, clientY) => {
             if (payload === null) {
               loupe.hide();
@@ -338,7 +284,7 @@ function bootstrap(): void {
           },
         });
       }
-      ethereumStage.setTheme(palette);
+      ethereumStage.setTheme(skyPalette);
       ethereumStage.resize();
       return;
     }
@@ -348,7 +294,7 @@ function bootstrap(): void {
       ethereumStage = null;
     }
     if (protocolStage === null) {
-      protocolStage = new ProtocolStage(stageCanvas, palette, {
+      protocolStage = new ProtocolStage(stageCanvas, skyPalette, {
         onHover: (payload, clientX, clientY) => {
           if (payload === null) {
             loupe.hide();
@@ -380,7 +326,7 @@ function bootstrap(): void {
         },
       });
     }
-    protocolStage.setTheme(palette);
+    protocolStage.setTheme(skyPalette);
     protocolStage.resize();
   };
 
@@ -575,7 +521,7 @@ function bootstrap(): void {
       currentEthSnapshot = ethereumSim.getSnapshot();
     }
 
-    applyChainPresentation(activeChainId, getTheme(themeId));
+    applyChainPresentation(activeChainId, skyPalette);
     mountStageForChain(activeChainId);
     leftHeld = false;
     rightHeld = false;
@@ -651,25 +597,13 @@ function bootstrap(): void {
         }
         syncHud();
       },
-      onCycleTheme: () => {
-        themeId = nextTheme(themeId);
-        writeSavedTheme(themeId);
-        const palette = getTheme(themeId);
-        applyThemeCssVars(palette);
-        applyChainPresentation(activeChainId, palette);
-        hud?.setTheme(themeId);
-        ethereumStage?.setTheme(palette);
-        protocolStage?.setTheme(palette);
-        syncHud();
-      },
       onSelectScenario: selectScenario,
       onOpenGuide: openGuideDrawer,
       onOpenSpec: openSpecDrawer,
     },
   );
 
-  hud.setTheme(themeId);
-  applyChainPresentation(activeChainId, initialTheme);
+  applyChainPresentation(activeChainId, skyPalette);
   mountStageForChain(activeChainId);
   syncHud();
 
