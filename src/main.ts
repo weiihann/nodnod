@@ -21,6 +21,7 @@ import type {
   ProtocolEvent,
   ProtocolFrame,
   ProtocolInspectable,
+  ProtocolPhase,
 } from './core/protocol.ts';
 import type { ScenarioId } from './core/types.ts';
 import { DrawerController } from './ui/drawer.ts';
@@ -41,6 +42,29 @@ import {
 } from './visual/themes.ts';
 
 const MAX_FRAME_DELTA_MS = 50;
+const ETH_SHOWCASE_POINTS_MS: readonly [number, number, number, number] = [
+  1200,
+  4200,
+  6800,
+  10200,
+];
+
+function getEthQuarterIndex(slotTimeMs: number): number {
+  if (slotTimeMs < 3000) {
+    return 0;
+  }
+  if (slotTimeMs < 6000) {
+    return 1;
+  }
+  if (slotTimeMs < 9000) {
+    return 2;
+  }
+  return 3;
+}
+
+function getProtocolShowcaseMs(phase: ProtocolPhase): number {
+  return Math.round(phase.startMs + (phase.endMs - phase.startMs) * 0.72);
+}
 
 type ActiveDrawerTarget =
   | { readonly kind: 'eth-entity'; readonly query: EntityQuery }
@@ -158,6 +182,11 @@ function bootstrap(): void {
   const scenarioBar = requireElement('scenario-bar', HTMLElement);
   const phaseBanner = requireElement('phase-banner', HTMLElement);
   const colophonClient = requireElement('colophon-client', HTMLAnchorElement);
+  const colophonControls = document.querySelector('.colophon-controls');
+  if (colophonControls !== null) {
+    colophonControls.textContent =
+      'P pause · [/] step · A/D walk · ? Guide · CLICK to inspect';
+  }
   const loupeEl = requireElement('loupe', HTMLElement);
   const drawerEl = requireElement('ticket-drawer', HTMLElement);
   const scrimEl = requireElement('drawer-scrim', HTMLElement);
@@ -503,6 +532,66 @@ function bootstrap(): void {
     refreshOpenDrawer();
   };
 
+  const stepConsensusPhase = (direction: -1 | 1): void => {
+    sound.unlock();
+    paused = true;
+
+    if (!isProtocolChainId(activeChainId)) {
+      const currentIdx = getEthQuarterIndex(currentEthSnapshot.slotTimeMs);
+      if (direction > 0) {
+        if (currentIdx + 1 < ETH_SHOWCASE_POINTS_MS.length) {
+          const nextMs = ETH_SHOWCASE_POINTS_MS[currentIdx + 1] ?? 10200;
+          currentEthSnapshot = ethereumSim.seek(nextMs);
+        } else {
+          const advanced = ethereumSim.advanceSlot();
+          dispatchEthereumEvents(advanced.events, advanced.snapshot);
+          currentEthSnapshot = ethereumSim.seek(ETH_SHOWCASE_POINTS_MS[0]);
+        }
+      } else if (currentIdx > 0) {
+        const prevMs = ETH_SHOWCASE_POINTS_MS[currentIdx - 1] ?? 1200;
+        currentEthSnapshot = ethereumSim.seek(prevMs);
+      } else {
+        currentEthSnapshot = ethereumSim.seek(0);
+      }
+    } else {
+      const engine = getProtocolEngine(activeChainId);
+      const frame =
+        currentProtocolFrame !== null && currentProtocolFrame.chainId === activeChainId
+          ? currentProtocolFrame
+          : engine.getFrame();
+      const phases = frame.phases;
+      const currentIdx = frame.activePhaseIndex;
+
+      if (direction > 0) {
+        if (currentIdx + 1 < phases.length) {
+          const nextPhase = phases[currentIdx + 1];
+          if (nextPhase !== undefined) {
+            currentProtocolFrame = engine.seek(getProtocolShowcaseMs(nextPhase));
+          }
+        } else {
+          const advanced = engine.advanceRound();
+          dispatchProtocolEvents(advanced.events);
+          const firstPhase = advanced.frame.phases[0];
+          currentProtocolFrame =
+            firstPhase !== undefined
+              ? engine.seek(getProtocolShowcaseMs(firstPhase))
+              : advanced.frame;
+        }
+      } else if (currentIdx > 0) {
+        const prevPhase = phases[currentIdx - 1];
+        if (prevPhase !== undefined) {
+          currentProtocolFrame = engine.seek(getProtocolShowcaseMs(prevPhase));
+        }
+      } else {
+        currentProtocolFrame = engine.seek(0);
+      }
+    }
+
+    syncHud();
+    refreshOpenDrawer();
+    sound.playTick();
+  };
+
   const selectChain = (nextChainId: LiveChainId, syncHash = true): void => {
     if (nextChainId === activeChainId) {
       return;
@@ -567,6 +656,12 @@ function bootstrap(): void {
       },
       onScrubChange: (isScrubbing) => {
         scrubbing = isScrubbing;
+      },
+      onPrevStep: () => {
+        stepConsensusPhase(-1);
+      },
+      onNextStep: () => {
+        stepConsensusPhase(1);
       },
       onTogglePause: () => {
         paused = !paused;
@@ -687,6 +782,16 @@ function bootstrap(): void {
       case 'KeyP':
         paused = !paused;
         syncHud();
+        break;
+      case 'BracketLeft':
+      case 'ArrowLeft':
+        event.preventDefault();
+        stepConsensusPhase(-1);
+        break;
+      case 'BracketRight':
+      case 'ArrowRight':
+        event.preventDefault();
+        stepConsensusPhase(1);
         break;
       case 'KeyN':
         advanceActiveRound();

@@ -32,6 +32,8 @@ export interface HudCallbacks {
   readonly onSelectChain: (chainId: LiveChainId) => void;
   readonly onSeek: (slotTimeMs: number) => void;
   readonly onScrubChange?: (scrubbing: boolean) => void;
+  readonly onPrevStep: () => void;
+  readonly onNextStep: () => void;
   readonly onTogglePause: () => void;
   readonly onCycleSpeed: () => void;
   readonly onNextSlot: () => void;
@@ -60,11 +62,6 @@ interface ScenarioItemDescriptor {
   readonly label: string;
   readonly tone: string;
   readonly title: string;
-}
-
-interface ChainCardRefs {
-  readonly button: HTMLButtonElement;
-  readonly badge: HTMLElement;
 }
 
 const ETH_SCENARIO_PILL_LABELS = {
@@ -144,12 +141,7 @@ function buildProtocolScenarioItems(
 
 export class HudController {
   private readonly callbacks: HudCallbacks;
-  private readonly chainTrigger: HTMLButtonElement;
-  private chainTriggerLogoEl: SVGSVGElement;
-  private readonly chainLabelEl: HTMLElement;
-  private readonly chainPopover: HTMLElement;
   private readonly chainTabs = new Map<LiveChainId, HTMLButtonElement>();
-  private readonly chainCards = new Map<LiveChainId, ChainCardRefs>();
   private readonly slotTextEl: HTMLElement;
   private readonly epochTextEl: HTMLElement;
   private readonly timeTextEl: HTMLElement;
@@ -179,7 +171,6 @@ export class HudController {
   private slotDurationMs = SLOT_DURATION_MS;
   private scrubbing = false;
   private activePointerId: number | null = null;
-  private popoverOpen = false;
   private bannerCollapsed = false;
 
   private renderedChainId: LiveChainId | null = null;
@@ -199,9 +190,6 @@ export class HudController {
   private lastSfx: boolean | null = null;
   private lastAudio: boolean | null = null;
 
-  private readonly handleDocClick: (event: MouseEvent) => void;
-  private readonly handleKeyDown: (event: KeyboardEvent) => void;
-
   constructor(elements: HudElements, callbacks: HudCallbacks) {
     this.callbacks = callbacks;
     this.phaseBannerEl = elements.phaseBanner;
@@ -219,59 +207,15 @@ export class HudController {
     brandText.textContent = 'NODNOD';
     brand.append(brandMark, brandText);
 
-    const switcher = document.createElement('div');
-    switcher.className = 'chain-switcher';
-
-    this.chainTrigger = document.createElement('button');
-    this.chainTrigger.type = 'button';
-    this.chainTrigger.className = 'chain-trigger';
-    this.chainTrigger.setAttribute('aria-haspopup', 'true');
-    this.chainTrigger.setAttribute('aria-expanded', 'false');
-
-    this.chainTriggerLogoEl = createChainLogoSvg('ethereum-glamsterdam', 14);
-
-    this.chainLabelEl = document.createElement('span');
-    this.chainLabelEl.className = 'chain-label';
-    this.chainLabelEl.textContent = 'ETHEREUM · GLAMSTERDAM';
-
-    const chainCaret = document.createElement('span');
-    chainCaret.className = 'chain-caret';
-    chainCaret.setAttribute('aria-hidden', 'true');
-    chainCaret.textContent = '▾';
-
-    this.chainTrigger.append(this.chainTriggerLogoEl, this.chainLabelEl, chainCaret);
-    this.chainTrigger.addEventListener('click', (event) => {
-      event.stopPropagation();
-      this.setPopoverOpen(!this.popoverOpen);
-    });
-
-    this.chainPopover = document.createElement('div');
-    this.chainPopover.className = 'chain-popover';
-    this.chainPopover.hidden = true;
-
-    const popHead = document.createElement('div');
-    popHead.className = 'chain-popover-head';
-    const popTitle = document.createElement('span');
-    popTitle.textContent = 'Live Consensus Chains';
-    const popCount = document.createElement('span');
-    popCount.textContent = `${LIVE_CHAINS.length} LIVE`;
-    popHead.append(popTitle, popCount);
-    this.chainPopover.appendChild(popHead);
-
     const chainTabFragment = document.createDocumentFragment();
     for (const entry of LIVE_CHAINS) {
       const tab = this.buildChainTab(entry);
       this.chainTabs.set(entry.id, tab);
       chainTabFragment.appendChild(tab);
-
-      const cardRefs = this.buildChainPopoverCard(entry);
-      this.chainCards.set(entry.id, cardRefs);
-      this.chainPopover.appendChild(cardRefs.button);
     }
     elements.chainBar.replaceChildren(chainTabFragment);
 
-    switcher.append(this.chainTrigger, this.chainPopover);
-    brandGroup.append(brand, switcher);
+    brandGroup.append(brand);
 
     const vernierWrap = document.createElement('div');
     vernierWrap.className = 'vernier-wrap';
@@ -342,6 +286,14 @@ export class HudController {
     const controls = document.createElement('div');
     controls.className = 'hud-controls';
 
+    const prevStepBtn = document.createElement('button');
+    prevStepBtn.type = 'button';
+    prevStepBtn.className = 'hud-btn hud-btn-icon hud-btn-step';
+    prevStepBtn.setAttribute('aria-label', 'Previous consensus step');
+    prevStepBtn.title = 'Previous consensus step ([)';
+    prevStepBtn.textContent = '‹';
+    prevStepBtn.addEventListener('click', () => this.callbacks.onPrevStep());
+
     this.pauseBtn = document.createElement('button');
     this.pauseBtn.type = 'button';
     this.pauseBtn.className = 'hud-btn hud-btn-pause';
@@ -356,6 +308,20 @@ export class HudController {
     this.pauseLabelEl.textContent = 'PAUSE';
     this.pauseBtn.append(this.pauseIconEl, this.pauseLabelEl);
     this.pauseBtn.addEventListener('click', () => this.callbacks.onTogglePause());
+
+    const nextStepBtn = document.createElement('button');
+    nextStepBtn.type = 'button';
+    nextStepBtn.className = 'hud-btn hud-btn-step-next';
+    nextStepBtn.setAttribute('aria-label', 'Next consensus step');
+    nextStepBtn.title = 'Next consensus step (])';
+    const nextStepLabel = document.createElement('span');
+    nextStepLabel.className = 'hud-step-label';
+    nextStepLabel.textContent = 'STEP';
+    const nextStepArrow = document.createElement('span');
+    nextStepArrow.setAttribute('aria-hidden', 'true');
+    nextStepArrow.textContent = '›';
+    nextStepBtn.append(nextStepLabel, nextStepArrow);
+    nextStepBtn.addEventListener('click', () => this.callbacks.onNextStep());
 
     this.speedBtn = document.createElement('button');
     this.speedBtn.type = 'button';
@@ -403,7 +369,9 @@ export class HudController {
     this.audioBtn.addEventListener('click', () => this.callbacks.onToggleAudio());
 
     controls.append(
+      prevStepBtn,
       this.pauseBtn,
+      nextStepBtn,
       this.speedBtn,
       nextSlotBtn,
       divider,
@@ -486,6 +454,15 @@ export class HudController {
     this.bannerPauseBtn.addEventListener('click', () => this.callbacks.onTogglePause());
     bannerActions.appendChild(this.bannerPauseBtn);
 
+    const bannerStepBtn = document.createElement('button');
+    bannerStepBtn.type = 'button';
+    bannerStepBtn.className = 'phase-step-btn';
+    bannerStepBtn.textContent = 'Next Step ›';
+    bannerStepBtn.setAttribute('aria-label', 'Advance to next consensus step');
+    bannerStepBtn.title = 'Step to next consensus phase (])';
+    bannerStepBtn.addEventListener('click', () => this.callbacks.onNextStep());
+    bannerActions.appendChild(bannerStepBtn);
+
     if (this.callbacks.onOpenGuide !== undefined) {
       const inlineGuideBtn = document.createElement('button');
       inlineGuideBtn.type = 'button';
@@ -512,25 +489,6 @@ export class HudController {
     bannerActions.appendChild(this.phaseToggleBtn);
 
     this.phaseBannerEl.replaceChildren(this.phaseBadgeEl, bannerBody, bannerActions);
-
-    this.handleDocClick = (event: MouseEvent): void => {
-      if (!this.popoverOpen) {
-        return;
-      }
-      const target = event.target;
-      if (target instanceof Node && !switcher.contains(target)) {
-        this.setPopoverOpen(false);
-      }
-    };
-
-    this.handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && this.popoverOpen) {
-        this.setPopoverOpen(false);
-      }
-    };
-
-    document.addEventListener('click', this.handleDocClick);
-    window.addEventListener('keydown', this.handleKeyDown);
   }
 
   update(snapshot: GlamsterdamSnapshot, state: HudViewState): void {
@@ -585,8 +543,7 @@ export class HudController {
   }
 
   destroy(): void {
-    document.removeEventListener('click', this.handleDocClick);
-    window.removeEventListener('keydown', this.handleKeyDown);
+    return;
   }
 
   private buildChainTab(entry: LiveChainEntry): HTMLButtonElement {
@@ -620,50 +577,6 @@ export class HudController {
     return btn;
   }
 
-  private buildChainPopoverCard(entry: LiveChainEntry): ChainCardRefs {
-    const card = document.createElement('button');
-    card.type = 'button';
-    card.className = 'chain-card';
-    card.dataset.chain = entry.id;
-    card.style.setProperty('--tab-dot', entry.accent.primaryLight);
-
-    const top = document.createElement('div');
-    top.className = 'chain-card-top';
-
-    const nameWrap = document.createElement('span');
-    nameWrap.className = 'chain-card-name-wrap';
-
-    const logo = createChainLogoSvg(entry.id, 14);
-
-    const name = document.createElement('span');
-    name.className = 'chain-card-name';
-    name.textContent = `${entry.name} · ${entry.forkName}`;
-
-    nameWrap.append(logo, name);
-
-    const badge = document.createElement('span');
-    badge.className = 'chain-card-badge';
-    badge.textContent = 'LIVE';
-
-    top.append(nameWrap, badge);
-
-    const meta = document.createElement('div');
-    meta.className = 'chain-card-meta';
-    meta.textContent = `${entry.cadenceLabel} · ${entry.mascotName} · ${entry.clientRef}`;
-
-    const desc = document.createElement('div');
-    desc.className = 'chain-card-desc';
-    desc.textContent = entry.tagline;
-
-    card.append(top, meta, desc);
-    card.addEventListener('click', () => {
-      this.setPopoverOpen(false);
-      this.callbacks.onSelectChain(entry.id);
-    });
-
-    return { button: card, badge };
-  }
-
   private ensureChainLayout(
     chainId: LiveChainId,
     scenarioItems: readonly ScenarioItemDescriptor[],
@@ -674,10 +587,6 @@ export class HudController {
 
     this.renderedChainId = chainId;
     const entry = getLiveChainEntry(chainId);
-    const nextLogo = createChainLogoSvg(chainId, 14);
-    this.chainTriggerLogoEl.replaceWith(nextLogo);
-    this.chainTriggerLogoEl = nextLogo;
-    this.chainLabelEl.textContent = `${entry.name.toUpperCase()} · ${entry.forkName.toUpperCase()}`;
 
     if (this.specBtnEl !== null) {
       this.specBtnEl.textContent = entry.specButtonLabel;
@@ -687,14 +596,6 @@ export class HudController {
       const isActive = id === chainId;
       tab.classList.toggle('is-active', isActive);
       tab.setAttribute('aria-pressed', String(isActive));
-    }
-
-    for (const [id, refs] of this.chainCards.entries()) {
-      const isActive = id === chainId;
-      refs.button.classList.toggle('is-active', isActive);
-      refs.button.setAttribute('aria-pressed', String(isActive));
-      refs.badge.classList.toggle('is-active', isActive);
-      refs.badge.textContent = isActive ? 'ACTIVE' : 'LIVE';
     }
 
     this.rebuildScenarioStrip(scenarioItems);
@@ -924,12 +825,6 @@ export class HudController {
       this.audioBtn.classList.toggle('is-active', state.audioEnabled);
       this.audioBtn.setAttribute('aria-pressed', String(state.audioEnabled));
     }
-  }
-
-  private setPopoverOpen(open: boolean): void {
-    this.popoverOpen = open;
-    this.chainPopover.hidden = !open;
-    this.chainTrigger.setAttribute('aria-expanded', String(open));
   }
 
   private seekFromClientX(clientX: number): void {

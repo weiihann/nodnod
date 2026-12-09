@@ -136,8 +136,7 @@ a:focus-visible,
   letter-spacing: 0.08em;
   text-transform: uppercase;
   white-space: nowrap;
-  padding-right: 10px;
-  border-right: 1px solid var(--hairline);
+  padding-right: 4px;
 }
 
 .hud-brand-mark {
@@ -146,173 +145,12 @@ a:focus-visible,
   line-height: 1;
 }
 
-.chain-switcher {
-  position: relative;
-}
-
-.chain-trigger {
-  height: 30px;
-  padding: 0 10px;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  background-color: var(--active-chain-soft);
-  border-color: color-mix(in srgb, var(--active-chain-accent) 35%, transparent);
-  color: var(--ink);
-  border-radius: 8px;
-  white-space: nowrap;
-}
-
-.chain-trigger:hover,
-.chain-trigger[aria-expanded='true'] {
-  background-color: color-mix(in srgb, var(--active-chain-accent) 22%, var(--surface));
-  border-color: var(--active-chain-accent);
-}
-
 .chain-logo {
   width: 14px;
   height: 14px;
   flex: none;
   display: block;
   color: var(--tab-dot, var(--active-chain-accent));
-}
-
-.chain-trigger .chain-logo {
-  color: var(--active-chain-accent);
-}
-
-.chain-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.chain-caret {
-  font-size: 9px;
-  color: var(--ink-muted);
-  flex: none;
-}
-
-.chain-popover {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
-  width: 360px;
-  max-width: calc(100vw - 24px);
-  max-height: calc(100dvh - 110px);
-  overflow-y: auto;
-  background-color: var(--surface);
-  border: 1px solid var(--hairline-strong);
-  border-radius: 12px;
-  box-shadow: var(--shadow-soft);
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  z-index: 60;
-}
-
-.chain-popover[hidden] {
-  display: none;
-}
-
-.chain-popover-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--hairline);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-}
-
-.chain-card {
-  width: 100%;
-  text-align: left;
-  border: 1px solid var(--hairline);
-  border-radius: 10px;
-  background-color: var(--bg-warm);
-  padding: 8px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.chain-card:hover {
-  border-color: var(--tab-dot, var(--active-chain-accent));
-  background-color: var(--surface);
-}
-
-.chain-card.is-active {
-  border-color: var(--active-chain-accent);
-  background-color: var(--active-chain-soft);
-}
-
-.chain-card.is-planned {
-  opacity: 0.86;
-  border-style: dashed;
-}
-
-.chain-card-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.chain-card-name-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-}
-
-.chain-card-name {
-  font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-}
-
-.chain-card-badge {
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  padding: 2px 7px;
-  border-radius: 999px;
-  border: 1px solid var(--hairline-strong);
-  text-transform: uppercase;
-  flex: none;
-}
-
-.chain-card-badge.is-active {
-  background-color: var(--active-chain-accent);
-  border-color: var(--active-chain-accent);
-  color: var(--active-chain-on-accent, var(--on-eth));
-}
-
-.chain-card-badge.is-planned {
-  color: var(--ink-muted);
-}
-
-.chain-card-meta {
-  font-size: 10px;
-  color: var(--ink-muted);
-}
-
-.chain-card-desc {
-  font-family: var(--font-sans);
-  font-size: 11.5px;
-  color: var(--ink-soft);
-  line-height: 1.45;
 }
 
 .vernier-wrap {
@@ -513,6 +351,27 @@ a:focus-visible,
   min-width: 30px;
   padding: 0 7px;
   font-size: 11px;
+}
+
+.hud-btn-step {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.hud-btn-step-next {
+  padding: 0 9px;
+  gap: 4px;
+  font-weight: 700;
+  border-color: color-mix(in srgb, var(--active-chain-accent) 44%, var(--hairline-strong));
+  background-color: var(--active-chain-soft);
+  color: var(--ink);
+}
+
+.hud-btn-step-next:hover {
+  background-color: var(--active-chain-accent);
+  border-color: var(--active-chain-accent);
+  color: var(--active-chain-on-accent, var(--on-eth));
 }
 
 .hud-btn-pause {
@@ -907,6 +766,28 @@ a:focus-visible,
 .phase-pause-icon {
   font-size: 9px;
   line-height: 1;
+}
+
+.phase-step-btn {
+  height: 24px;
+  padding: 0 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 8px;
+  border-color: color-mix(in srgb, var(--active-chain-accent) 48%, transparent);
+  background-color: var(--active-chain-soft);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.phase-step-btn:hover {
+  background-color: var(--active-chain-accent);
+  border-color: var(--active-chain-accent);
+  color: var(--active-chain-on-accent, var(--on-eth));
 }
 
 .phase-guide-btn {
@@ -1965,43 +1846,34 @@ a:focus-visible,
   }
 
   .hud-brand {
-    padding-right: 6px;
-    font-size: 11px;
+    padding-right: 2px;
+    font-size: 11.5px;
     letter-spacing: 0.06em;
     flex: none;
-  }
-
-  .chain-switcher {
-    min-width: 0;
-    flex: 1 1 auto;
-  }
-
-  .chain-trigger {
-    height: 26px;
-    padding: 0 6px;
-    font-size: 9px;
-    max-width: 100%;
-    min-width: 0;
-    overflow: hidden;
   }
 
   .hud-controls {
     grid-column: 2;
     grid-row: 1;
-    gap: 3px;
+    gap: 4px;
     flex: none;
+    justify-self: end;
   }
 
   .hud-btn {
     height: 26px;
     min-width: 24px;
-    padding: 0 5px;
+    padding: 0 6px;
     font-size: 9px;
   }
 
   .hud-btn-pause {
     padding: 0 7px;
     gap: 4px;
+  }
+
+  .hud-btn-step-next {
+    padding: 0 7px;
   }
 
   .hud-btn-label {
@@ -2111,6 +1983,12 @@ a:focus-visible,
     font-size: 10px;
   }
 
+  .phase-step-btn {
+    height: 22px;
+    padding: 0 7px;
+    font-size: 10px;
+  }
+
   .phase-guide-btn {
     display: none;
   }
@@ -2168,7 +2046,14 @@ a:focus-visible,
     padding: 0 6px;
   }
 
-  .hud-pause-label {
+  .hud-pause-label,
+  .hud-step-label {
     display: none;
+  }
+
+  .hud-btn-step-next {
+    min-width: 24px;
+    padding: 0 6px;
+    font-size: 12px;
   }
 }

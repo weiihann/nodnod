@@ -1694,6 +1694,8 @@ export class ConsensusStage {
     const tier = this.layout.tiers[0];
     const isMobile = this.layout.isMobile;
     const active = snapshot.quarter === 'Q1_PROPOSAL';
+    ctx.save();
+    ctx.globalAlpha = active ? 1 : 0.78;
     const bodyY = this.drawTierHeader(
       ctx,
       tier,
@@ -1715,6 +1717,7 @@ export class ConsensusStage {
 
     this.drawBidCurvePlot(ctx, curveRect, snapshot);
     this.drawBeaconBlockAnvil(ctx, anvilRect, snapshot, boilFrame);
+    ctx.restore();
   }
 
   private drawBidCurvePlot(
@@ -1982,6 +1985,8 @@ export class ConsensusStage {
     const isMobile = this.layout.isMobile;
     const active =
       snapshot.quarter === 'Q2_ATTESTATION' || snapshot.quarter === 'Q3_PAYLOAD_REVEAL';
+    ctx.save();
+    ctx.globalAlpha = active ? 1 : 0.78;
     const bodyY = this.drawTierHeader(
       ctx,
       tier,
@@ -2020,6 +2025,7 @@ export class ConsensusStage {
 
     this.drawAttestationRow(ctx, attestRect, snapshot);
     this.drawPayloadRow(ctx, payloadRect, snapshot);
+    ctx.restore();
   }
 
   private drawAttestationRow(
@@ -2272,6 +2278,8 @@ export class ConsensusStage {
     const tier = this.layout.tiers[2];
     const isMobile = this.layout.isMobile;
     const active = snapshot.quarter === 'Q4_PTC_VERDICT';
+    ctx.save();
+    ctx.globalAlpha = active ? 1 : 0.78;
     const bodyY = this.drawTierHeader(
       ctx,
       tier,
@@ -2295,6 +2303,7 @@ export class ConsensusStage {
 
     this.drawPtcDesk(ctx, ptcRect, snapshot, boilFrame);
     this.drawVirtualForkTree(ctx, treeRect, snapshot);
+    ctx.restore();
   }
 
   private drawPtcDesk(
@@ -2647,12 +2656,15 @@ export class ConsensusStage {
   ): void {
     const tier = this.layout.tiers[3];
     const isMobile = this.layout.isMobile;
+    const active = snapshot.ffg.finalizedEpoch > 0 && snapshot.slotInEpoch === 31;
+    ctx.save();
+    ctx.globalAlpha = active ? 1 : 0.78;
     const bodyY = this.drawTierHeader(
       ctx,
       tier,
       '04 CHAIN RIBBON & CASPER FFG',
       'Chain adds FULL or EMPTY blocks; 2 justified epochs = FINALIZED',
-      snapshot.ffg.finalizedEpoch > 0 && snapshot.slotInEpoch === 31,
+      active,
       this.theme.plum,
     );
     const pad = isMobile ? 6 : 10;
@@ -2676,6 +2688,7 @@ export class ConsensusStage {
 
     this.drawChainRibbon(ctx, ribbonRect, snapshot, boilFrame);
     this.drawCasperFfgBar(ctx, ffgRect, snapshot);
+    ctx.restore();
   }
 
   private drawChainRibbon(
