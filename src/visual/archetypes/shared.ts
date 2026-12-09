@@ -913,7 +913,7 @@ export abstract class BaseArchetypeStage implements ArchetypeStage {
   ): void {
     this.keeperLane = laneRect;
     const isMobile = this.safeBounds.isMobile;
-    const horizonY = laneRect.y + laneRect.h - (isMobile ? 8 : 14);
+    const horizonY = laneRect.y + laneRect.h - (isMobile ? 10 : 20);
     const pad = isMobile ? 18 : 34;
     const minX = laneRect.x + pad;
     const maxX = Math.max(minX, laneRect.x + laneRect.w - pad);

@@ -31,7 +31,10 @@ import {
   type PlaybackSpeed,
 } from './ui/hud.ts';
 import { LoupeController } from './ui/loupe.ts';
-import { ProtocolStage } from './visual/protocolStage.ts';
+import { HighwayStage } from './visual/archetypes/highwayStage.ts';
+import { HubConveyorStage } from './visual/archetypes/hubConveyorStage.ts';
+import type { ArchetypeStage, StageCallbacks } from './visual/archetypes/shared.ts';
+import { WheelArchStage } from './visual/archetypes/wheelArchStage.ts';
 import { ConsensusStage } from './visual/stage.ts';
 import {
   DEFAULT_THEME_ID,
@@ -64,6 +67,38 @@ function getEthQuarterIndex(slotTimeMs: number): number {
 
 function getProtocolShowcaseMs(phase: ProtocolPhase): number {
   return Math.round(phase.startMs + (phase.endMs - phase.startMs) * 0.72);
+}
+
+type ProtocolArchetypeKind = 'highway' | 'hub-conveyor' | 'wheel-arch';
+
+function getProtocolArchetypeKind(chainId: ProtocolChainId): ProtocolArchetypeKind {
+  switch (chainId) {
+    case 'solana-alpenglow':
+    case 'sei-giga':
+      return 'highway';
+    case 'monad-bft':
+    case 'hyperliquid-bft':
+    case 'tempo-simplex':
+      return 'hub-conveyor';
+    case 'bsc-parlia':
+      return 'wheel-arch';
+  }
+}
+
+function createArchetypeStage(
+  kind: ProtocolArchetypeKind,
+  canvas: HTMLCanvasElement,
+  palette: ThemePalette,
+  callbacks: StageCallbacks,
+): ArchetypeStage {
+  switch (kind) {
+    case 'highway':
+      return new HighwayStage(canvas, palette, callbacks);
+    case 'hub-conveyor':
+      return new HubConveyorStage(canvas, palette, callbacks);
+    case 'wheel-arch':
+      return new WheelArchStage(canvas, palette, callbacks);
+  }
 }
 
 type ActiveDrawerTarget =
@@ -228,7 +263,8 @@ function bootstrap(): void {
     : null;
 
   let ethereumStage: ConsensusStage | null = null;
-  let protocolStage: ProtocolStage | null = null;
+  let protocolStage: ArchetypeStage | null = null;
+  let activeProtocolArchetype: ProtocolArchetypeKind | null = null;
 
   const getHudState = (): HudViewState => ({
     activeChainId,
@@ -281,6 +317,7 @@ function bootstrap(): void {
       if (protocolStage !== null) {
         protocolStage.destroy();
         protocolStage = null;
+        activeProtocolArchetype = null;
       }
       if (ethereumStage === null) {
         ethereumStage = new ConsensusStage(stageCanvas, skyPalette, {
@@ -322,8 +359,14 @@ function bootstrap(): void {
       ethereumStage.destroy();
       ethereumStage = null;
     }
+    const targetArchetype = getProtocolArchetypeKind(chainId);
+    if (protocolStage !== null && activeProtocolArchetype !== targetArchetype) {
+      protocolStage.destroy();
+      protocolStage = null;
+      activeProtocolArchetype = null;
+    }
     if (protocolStage === null) {
-      protocolStage = new ProtocolStage(stageCanvas, skyPalette, {
+      protocolStage = createArchetypeStage(targetArchetype, stageCanvas, skyPalette, {
         onHover: (payload, clientX, clientY) => {
           if (payload === null) {
             loupe.hide();
@@ -354,6 +397,7 @@ function bootstrap(): void {
           sound.playChirp();
         },
       });
+      activeProtocolArchetype = targetArchetype;
     }
     protocolStage.setTheme(skyPalette);
     protocolStage.resize();

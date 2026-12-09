@@ -1977,18 +1977,8 @@ a:focus-visible,
     display: none;
   }
 
-  .phase-pause-btn {
-    height: 22px;
-    padding: 0 7px;
-    font-size: 10px;
-  }
-
-  .phase-step-btn {
-    height: 22px;
-    padding: 0 7px;
-    font-size: 10px;
-  }
-
+  .phase-pause-btn,
+  .phase-step-btn,
   .phase-guide-btn {
     display: none;
   }
