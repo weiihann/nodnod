@@ -171,36 +171,36 @@ export const HYPERLIQUID_REFS = {
 export const HYPERLIQUID_GUIDE: ProtocolGuideData = {
   title: 'HyperBFT in ~54ms Responsive Rounds',
   subtitle:
-    'Optimistically responsive 2-chain HotStuff powering unified HyperCore CLOB + HyperEVM',
+    'Fast, network-paced 2-step finality powering a unified on-chain orderbook and dual-speed EVM',
   mascotNote:
-    'Purr (the bright mint-eyed Hyperliquid cat) pads through ~54ms optimistic consensus rounds in 8-second slow motion so you can trace ChildQc -> GrandchildQc commits, CLOB matching, and dual HyperEVM blocks.',
-  whyHeading: 'Why HyperBFT skips fixed slot timers',
+    'Purr (the bright mint-eyed Hyperliquid cat) pads through ~54ms consensus rounds in 8-second slow motion so you can watch two-confirmation finality, orderbook matching, and dual HyperEVM blocks.',
+  whyHeading: 'Why HyperBFT skips fixed block timers',
   whyBody:
-    'Fixed-slot chains wait out a static timer even when validators finish voting early. HyperBFT implements optimistically responsive 2-chain HotStuff: as soon as > 2/3 of staked HYPE signs BlockVote to form a Qc, consensus advances immediately at actual network speed (~54ms avg round across 100,000-round ~90 min epochs), committing B(r) deterministically once consecutive ChildQcCommitProof (r+1) and GrandchildQcCommitProof (r+2) form with zero probabilistic reorgs.',
+    'Fixed-slot chains wait out a countdown clock even after validators finish voting early. HyperBFT runs at real network speed instead: the instant more than 2/3 of staked HYPE approves a block, consensus jumps straight to the next round (~54ms average across 100,000-round ~90-minute epochs). Two consecutive validator confirmations permanently lock the block with zero reorgs.',
   clockItems: [
     {
-      label: 'Q1 · BlockPropose & CLOB Match',
+      label: 'Step 1 · Propose & Match Orders',
       timing: '0ms–14ms',
       detail:
-        'A stake-weighted leader among the 27 active validators broadcasts BlockPropose, runs begin_block CLOB matching (up to ~200k orders/sec), and updates LtHash state.',
+        'A stake-weighted leader among the 27 active validators proposes the block, runs on-chain orderbook matching (up to ~200k orders/sec), and updates the state hash.',
     },
     {
-      label: 'Q2 · BlockVote & Heartbeat EMA',
+      label: 'Step 2 · Validator Votes & Health Checks',
       timing: '14ms–27ms',
       detail:
-        'Peers verify the parent Qc, emit BlockVote + VoteAppHashAction, and exchange Heartbeat / HeartbeatAck probes tracked via validator_latency_ema.',
+        'Validators verify the previous approval, cast votes on the block and its state hash, and exchange validator health checks to track peer responsiveness.',
     },
     {
-      label: 'Q3 · > 2/3 Qc or Tc / Jail Quorum',
+      label: 'Step 3 · > 2/3 Approval or Timeout Jail',
       timing: '27ms–41ms',
       detail:
-        'Strictly > 2/3 staked HYPE (67+ of 100) seals Qc immediately with no slot delay—or seals Tc and votes to jail an unresponsive peer (removed until self-unjail, no auto-slashing).',
+        'More than 2/3 of staked HYPE (67+ of 100) seals validator approval immediately with no slot wait — or seals a timeout and votes to jail an unresponsive peer (removed until self-unjail, with no auto-slashing).',
     },
     {
-      label: 'Q4 · 2-Chain Commit & Dual HyperEVM',
+      label: 'Step 4 · 2-Confirmation Lock & Dual HyperEVM',
       timing: '41ms–54ms',
       detail:
-        'Consecutive ChildQc + GrandchildQc locks CertifiedTwoChainCommit. Execution height increments ONLY when txCount > 0; crossing 1s or 60s l1_block_time boundaries triggers Small (3M) or Big (30M) HyperEVM blocks.',
+        'Two consecutive validator confirmations permanently lock the block. Execution height rises only when a round has transactions; crossing 1s or 60s boundaries triggers Small (3M gas) or Big (30M gas) HyperEVM blocks.',
     },
   ],
   castItems: [
@@ -208,34 +208,34 @@ export const HYPERLIQUID_GUIDE: ProtocolGuideData = {
       name: 'PurrCore & 27 Active Validators',
       badge: '10K HYPE LOCK',
       detail:
-        'Top 27 stake-weighted validators (10,000 HYPE self-delegation locked 1 year) propose blocks proportionally to stake and sign BlockVote + VoteAppHashAction.',
+        'The top 27 stake-weighted validators (each with 10,000 HYPE self-delegated and locked for 1 year) take turns proposing blocks in proportion to stake and voting on every state hash.',
       tone: 'accent',
     },
     {
-      name: 'HotStuff-2 Quorum Engine',
-      badge: '2-CHAIN QC',
+      name: 'Two-Confirmation Finality',
+      badge: '2-STEP LOCK',
       detail:
-        'CertifiedTwoChainCommit finalizes B(r) once ChildQcCommitProof(r+1) and GrandchildQcCommitProof(r+2) land consecutively—zero probabilistic reorgs.',
+        'Two consecutive validator confirmations permanently lock a block with zero probabilistic reorgs.',
       tone: 'positive',
     },
     {
-      name: 'Heartbeat & Jail Monitor',
+      name: 'Validator Health Check & Jailing',
       badge: 'NO AUTO-SLASH',
       detail:
-        'Validators track Heartbeat / HeartbeatAck via validator_latency_ema. > 2/3 stake can jail a stalled validator out of the active 27 set until self-unjail.',
+        'Validators ping one another continuously to track latency. More than 2/3 of stake can jail a silent node out of the active 27 set until it self-unjails, without slashing stake.',
       tone: 'warning',
     },
     {
-      name: 'HyperCore + HyperEVM (revm)',
+      name: 'Unified Orderbook + HyperEVM',
       badge: '1s / 60s DUAL',
       detail:
-        'Single unified consensus state runs on-chain CLOB matching plus 1s / 3M gas Small EVM blocks and 60s / 30M gas Big EVM blocks (usingBigBlocks: true).',
+        'One unified state runs on-chain orderbook matching alongside fast 1s / 3M-gas Small EVM blocks and opt-in 60s / 30M-gas Big EVM blocks.',
       tone: 'accent',
     },
   ],
   deepDiveHeading: 'Closed-Source Node Transparency & Round vs Height',
   deepDiveBody:
-    'Transparency note: hl-node is distributed as signed closed-source binaries (hyperliquid-dex/node). Exact timeout millisecond constants shown here (such as the 350ms Tc ceiling and 18ms RTT model) are illustrative/inferred, whereas active validator count (27), 10,000 HYPE self-delegation, > 2/3 quorum, 100,000-round ~90m epochs (~54ms avg round), 0.2s median / 0.9s p99 latency, ~200k orders/sec, dual 1s/3M and 60s/30M HyperEVM blocks, and HotStuff-2 binary symbols (CertifiedTwoChainCommit, Qc, Tc, Heartbeat, validator_latency_ema) are verified from official Hyperliquid docs and hl-node binary build 5f658a69. Note also that consensus round increments every round, while execution height increments only when a committed round contains at least one transaction.',
+    'Transparency note: the Hyperliquid validator node ships as signed closed-source binaries. Exact timeout millisecond constants shown here (such as the 350ms timeout ceiling and 18ms round-trip model) are illustrative/inferred, whereas the 27-validator active set, 10,000 HYPE self-delegation, > 2/3 quorum, 100,000-round ~90m epochs (~54ms average round), 0.2s median / 0.9s p99 latency, ~200k orders/sec throughput, dual 1s/3M and 60s/30M HyperEVM blocks, and 2-chain HotStuff commit structure are verified from official Hyperliquid documentation and released node binaries. Note also that consensus rounds advance every round, while execution height advances only when a committed round contains at least one transaction.',
   sourceLabel: `hyperliquid-dex/node (${HYPERLIQUID_NODE_BUILD.slice(0, 8)} binary) + official docs`,
   references: [
     HYPERLIQUID_REFS.twoChainCommit,

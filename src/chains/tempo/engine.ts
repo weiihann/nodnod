@@ -28,16 +28,13 @@ import {
   COMMONWARE_CONSENSUS_VERSION,
   DEFAULT_BLOCK_GAS_LIMIT,
   DEFAULT_TARGET_BLOCK_TIME_MS,
-  FEE_TOKEN_SYMBOL,
   LEADER_TIMEOUT_MS,
   NETWORK_BUDGET_MAX_MS,
   NETWORK_BUDGET_MIN_MS,
   QUARTER_DURATION_MS,
   SKIP_TIMEOUT_MS,
-  SUBBLOCKS_SHARED_GAS_LIMIT,
   TEMPO_ACCENT,
   TEMPO_CHAIN_ID,
-  TEMPO_CONSENSUS_NAMESPACE,
   TEMPO_EPOCH_LENGTH,
   TEMPO_FORK_NAME,
   TEMPO_GUIDE,
@@ -265,7 +262,7 @@ function buildPhases(profile: TempoModeProfile): readonly ProtocolPhase[] {
         endMs: QUARTER_DURATION_MS,
         realTimeRange: `0–${q1End}ms`,
         plainEnglish:
-          'VRF-elected leader fails to broadcast Notarize(Proposal) as leader_timeout (1200ms) counts up.',
+          'The randomly chosen leader fails to send a block proposal while the 1,200ms leader timer counts up.',
       },
       {
         id: 'TEMPO_Q2_TIMEOUT',
@@ -275,27 +272,27 @@ function buildPhases(profile: TempoModeProfile): readonly ProtocolPhase[] {
         endMs: QUARTER_DURATION_MS * 2,
         realTimeRange: `${q1End}–${q2End}ms`,
         plainEnglish:
-          'Validators cross leader_timeout (1200ms) and check inactive leader skip policy (11,200ms).',
+          'Validators pass the 1,200ms wait limit and check the 11.2-second inactive-leader skip timer.',
       },
       {
         id: 'TEMPO_Q3_NULLIFY',
-        stepLabel: '3 · Nullify >= 3/4',
-        shortLabel: 'Nullify',
+        stepLabel: '3 · Skip >= 3/4',
+        shortLabel: 'Skip Vote',
         startMs: QUARTER_DURATION_MS * 2,
         endMs: QUARTER_DURATION_MS * 3,
         realTimeRange: `${q2End}–${q3End}ms`,
         plainEnglish:
-          'Honest validators sign Nullify(v) under namespace b"TEMPO" until N3f1 quorum (3/4) is reached.',
+          'Honest validators sign skip votes until 3 of 4 validators agree to move on.',
       },
       {
         id: 'TEMPO_Q4_SKIP',
-        stepLabel: '4 · Nullification',
+        stepLabel: '4 · Skipped View',
         shortLabel: 'View +1',
         startMs: QUARTER_DURATION_MS * 3,
         endMs: VISUAL_DURATION_MS,
         realTimeRange: `${q3End}–${d}ms`,
         plainEnglish:
-          'Nullification certificate seals the skipped view and immediately advances all honest peers to view v+1.',
+          'A skipped-view certificate closes the timed-out round and moves every honest validator straight to the next round.',
       },
     ];
   }
@@ -310,17 +307,17 @@ function buildPhases(profile: TempoModeProfile): readonly ProtocolPhase[] {
         endMs: QUARTER_DURATION_MS,
         realTimeRange: `0–${q1End}ms`,
         plainEnglish:
-          'Leader proposal arrives late as validators approach leader_timeout (1200ms) and cast Nullify(v).',
+          'The leader proposal arrives late as validators hit the 1,200ms timer and cast votes to skip.',
       },
       {
         id: 'TEMPO_Q2_RACE',
-        stepLabel: '2 · Late Notarize',
-        shortLabel: 'Notarize',
+        stepLabel: '2 · Late Accept',
+        shortLabel: 'Accepted',
         startMs: QUARTER_DURATION_MS,
         endMs: QUARTER_DURATION_MS * 2,
         realTimeRange: `${q1End}–${q2End}ms`,
         plainEnglish:
-          'Late Notarize votes still reach 3/4 Notarization before certification_timeout (2000ms) and pass T14 certify(c).',
+          'Late approval votes still reach 3 of 4 before the 2,000ms cutoff, and validators verify transactions before finalizing.',
       },
       {
         id: 'TEMPO_Q3_GUARD',
@@ -330,17 +327,17 @@ function buildPhases(profile: TempoModeProfile): readonly ProtocolPhase[] {
         endMs: QUARTER_DURATION_MS * 3,
         realTimeRange: `${q2End}–${q3End}ms`,
         plainEnglish:
-          'Because honest validators already signed Nullify(v), canCastFinalize returns false — no validator signs both Nullify and Finalize.',
+          'Because honest validators already voted to skip, the safety guard blocks finalization — never both skip and finalize the same round.',
       },
       {
         id: 'TEMPO_Q4_RECURSIVE',
-        stepLabel: '4 · Ancestor Wait',
+        stepLabel: '4 · Next-Round Lock',
         shortLabel: 'Deferred',
         startMs: QUARTER_DURATION_MS * 3,
         endMs: VISUAL_DURATION_MS,
         realTimeRange: `${q3End}–${d}ms`,
         plainEnglish:
-          'Nullification advances to v+1 while preserving the notarized block so v+1 Finalization recursively finalizes it.',
+          'A skipped view (timeout) advances to the next round while keeping the accepted block so the next round finalizes it automatically.',
       },
     ];
   }
@@ -349,13 +346,13 @@ function buildPhases(profile: TempoModeProfile): readonly ProtocolPhase[] {
     return [
       {
         id: 'TEMPO_Q1_EQUIV',
-        stepLabel: '1 · Equivocate',
-        shortLabel: 'Equivoc',
+        stepLabel: '1 · Double-Sign',
+        shortLabel: 'Conflict',
         startMs: 0,
         endMs: QUARTER_DURATION_MS,
         realTimeRange: `0–${q1End}ms`,
         plainEnglish:
-          'Faulty leader signs two conflicting Notarize proposals (payload A and payload B) in the same view.',
+          'A dishonest leader signs two conflicting block proposals (A and B) for the exact same round.',
       },
       {
         id: 'TEMPO_Q2_PROOF',
@@ -365,17 +362,17 @@ function buildPhases(profile: TempoModeProfile): readonly ProtocolPhase[] {
         endMs: QUARTER_DURATION_MS * 2,
         realTimeRange: `${q1End}–${q2End}ms`,
         plainEnglish:
-          'Honest validators assemble a ConflictingNotarize proof and block the Byzantine peer for 4 hours.',
+          'Honest validators assemble cryptographic proof of the double-sign and ban the dishonest peer for 4 hours.',
       },
       {
         id: 'TEMPO_Q3_NULLIFY',
-        stepLabel: '3 · Honest Nullify',
-        shortLabel: 'Nullify',
+        stepLabel: '3 · Honest Skip',
+        shortLabel: 'Skip',
         startMs: QUARTER_DURATION_MS * 2,
         endMs: QUARTER_DURATION_MS * 3,
         realTimeRange: `${q2End}–${q3End}ms`,
         plainEnglish:
-          'Equivocation suppresses Finalize(c, v); the 3 honest validators still satisfy N3f1 quorum (3/4) to sign Nullify(v).',
+          'Spotting double-signing blocks finalization; the 3 honest validators still have the 3-of-4 majority needed to skip the round.',
       },
       {
         id: 'TEMPO_Q4_ISOLATE',
@@ -385,7 +382,7 @@ function buildPhases(profile: TempoModeProfile): readonly ProtocolPhase[] {
         endMs: VISUAL_DURATION_MS,
         realTimeRange: `${q3End}–${d}ms`,
         plainEnglish:
-          'Nullification cert advances the honest committee to view v+1 with zero safety violation.',
+          'The skipped-view certificate moves the honest committee cleanly to the next round with zero risk to safety.',
       },
     ];
   }
@@ -394,23 +391,23 @@ function buildPhases(profile: TempoModeProfile): readonly ProtocolPhase[] {
     return [
       {
         id: 'TEMPO_Q1_DKG_LANES',
-        stepLabel: '1 · TIP-20 & DKG',
+        stepLabel: '1 · Lanes & Keys',
         shortLabel: 'Lanes',
         startMs: 0,
         endMs: QUARTER_DURATION_MS,
         realTimeRange: `0–${q1End}ms`,
         plainEnglish:
-          'General EVM demand (46M) is capped at 30M gas, keeping 70M reserved for PATH_USD payments while extra_data carries Feldman-Desmedt DKG logs.',
+          'Heavy smart-contract demand (46M) hits the 30M general gas cap, keeping 70M reserved for the stablecoin payment lane while the block carries key-rotation shares.',
       },
       {
         id: 'TEMPO_Q2_NOTARIZE',
-        stepLabel: '2 · Notarize + T14',
-        shortLabel: 'Certify',
+        stepLabel: '2 · Accept & Check',
+        shortLabel: 'Verify',
         startMs: QUARTER_DURATION_MS,
         endMs: QUARTER_DURATION_MS * 2,
         realTimeRange: `${q1End}–${q2End}ms`,
         plainEnglish:
-          '3/4 Notarize votes form Notarization; T14 VerificationMode::Deferred verifies payload execution and DKG shares during certify(c).',
+          '3 of 4 validators accept the proposal, then validators verify transactions and key-rotation shares before finalizing.',
       },
       {
         id: 'TEMPO_Q3_FINALIZE',
@@ -420,17 +417,17 @@ function buildPhases(profile: TempoModeProfile): readonly ProtocolPhase[] {
         endMs: QUARTER_DURATION_MS * 3,
         realTimeRange: `${q2End}–${q3End}ms`,
         plainEnglish:
-          'Honest validators confirm zero Nullify and zero equivocation, casting BLS12-381 Finalize(c, v) signatures.',
+          'Honest validators confirm no timeout skip and no double-signing, then cast threshold finalize votes.',
       },
       {
         id: 'TEMPO_Q4_OUTCOME',
-        stepLabel: '4 · Epoch Outcome',
+        stepLabel: '4 · Keys Rotated',
         shortLabel: 'DKG Done',
         startMs: QUARTER_DURATION_MS * 3,
         endMs: VISUAL_DURATION_MS,
         realTimeRange: `${q3End}–${d}ms`,
         plainEnglish:
-          'Finalization commits OnchainDkgOutcome at the 21,600-block boundary and settles 3,150 TIP-20 payments in 550ms.',
+          'Finalization locks in the next epoch threshold keys at the 21,600-block boundary and settles 3,150 stablecoin payments in 550ms.',
       },
     ];
   }
@@ -438,23 +435,23 @@ function buildPhases(profile: TempoModeProfile): readonly ProtocolPhase[] {
   return [
     {
       id: 'TEMPO_Q1_PROPOSE',
-      stepLabel: '1 · VRF Propose',
+      stepLabel: '1 · Propose Block',
       shortLabel: 'Propose',
       startMs: 0,
       endMs: QUARTER_DURATION_MS,
       realTimeRange: `0–${q1End}ms`,
       plainEnglish:
-        'BLS12-381 threshold VRF elects the view leader, who broadcasts Notarize(Proposal) with TIP-20 payment lanes.',
+        'A verifiable random draw picks the round leader, who broadcasts a block proposal with reserved stablecoin payment lanes.',
     },
     {
       id: 'TEMPO_Q2_NOTARIZE',
-      stepLabel: '2 · Notarize + T14',
-      shortLabel: 'Notarize',
+      stepLabel: '2 · Accept & Verify',
+      shortLabel: 'Accept',
       startMs: QUARTER_DURATION_MS,
       endMs: QUARTER_DURATION_MS * 2,
       realTimeRange: `${q1End}–${q2End}ms`,
       plainEnglish:
-        'Reaching N3f1 quorum (3/4) forms a Notarization certificate and executes T14 VerificationMode::Deferred certify(c).',
+        'Needs 3 of 4 validators to agree to accept the proposal, and validators verify transactions before finalizing.',
     },
     {
       id: 'TEMPO_Q3_FINALIZE',
@@ -464,17 +461,17 @@ function buildPhases(profile: TempoModeProfile): readonly ProtocolPhase[] {
       endMs: QUARTER_DURATION_MS * 3,
       realTimeRange: `${q2End}–${q3End}ms`,
       plainEnglish:
-        'Validators advance to view v+1 and cast Finalize(c, v) after confirming !alreadyNullified && !sawEquivocation.',
+        'Validators advance to the next round and cast finalize votes after checking they did not skip and saw no double-signing.',
     },
     {
       id: 'TEMPO_Q4_FINALITY',
-      stepLabel: '4 · 3-Hop Finality',
+      stepLabel: '4 · Finalized',
       shortLabel: 'Finalized',
       startMs: QUARTER_DURATION_MS * 3,
       endMs: VISUAL_DURATION_MS,
       realTimeRange: `${q3End}–${d}ms`,
       plainEnglish:
-        'Finalization cert locks irreversible single-slot finality in 550ms and recursively finalizes any notarized ancestors.',
+        'Proposal accepted -> Finalized permanently in 550ms, automatically locking any earlier accepted blocks behind it.',
     },
   ];
 }
@@ -815,8 +812,8 @@ export class TempoSimulation implements ProtocolEngine {
       activePhaseIndex,
       scenarioId: this.scenarioId,
       scenarioNote: ctx.profile.note,
-      meadowTitle: 'Tempo Simplex Committee · BLS12-381 VRF',
-      meadowSubtitle: `N3f1 quorum ${ctx.quorumRequired}/${COMMITTEE_SIZE} (f=${ctx.maxByzantine}) · b"${TEMPO_CONSENSUS_NAMESPACE}" · max ${TEMPO_MAX_PEERS} peers`,
+      meadowTitle: 'Tempo Simplex Committee · Random Leader Draw',
+      meadowSubtitle: `Needs ${ctx.quorumRequired} of ${COMMITTEE_SIZE} validators to agree (tolerates ${ctx.maxByzantine} faulty) · up to ${TEMPO_MAX_PEERS} peers`,
       producers,
       voters,
       keeperLabel: 'PrestoFinch · Simplex BFT',
@@ -933,28 +930,28 @@ export class TempoSimulation implements ProtocolEngine {
         out.push({
           id: `tempo-v${ctx.view}-offline`,
           kind: 'TIMEOUT',
-          callout: `${leader.name} silent in view #${ctx.view}; leader_timeout (${LEADER_TIMEOUT_MS}ms) and skip timer (${SKIP_TIMEOUT_MS}ms) engaged.`,
+          callout: `${leader.name} stayed silent in Round #${ctx.view}; the ${LEADER_TIMEOUT_MS}ms leader timer and ${SKIP_TIMEOUT_MS}ms skip timer started.`,
           tone: 'warning',
         });
       } else if (ctx.mode === 'byzantine-fault') {
         out.push({
           id: `tempo-v${ctx.view}-equivocate`,
           kind: 'FAULT',
-          callout: `${leader.name} equivocated in view #${ctx.view}: ConflictingNotarize detected on two payloads.`,
+          callout: `${leader.name} double-signed in Round #${ctx.view}: ConflictingNotarize caught on two different proposals.`,
           tone: 'danger',
         });
       } else if (ctx.mode === 'dkg-payment-lane') {
         out.push({
           id: `tempo-v${ctx.view}-dkg-lanes`,
           kind: 'PROPOSAL',
-          callout: `${leader.name} proposed Block #${ctx.blockHeight}: general gas capped at ${formatGasMillions(ctx.gasAllocation.generalGasUsed)}, reserving ${formatGasMillions(ctx.gasAllocation.paymentLaneGasReserved)} for ${FEE_TOKEN_SYMBOL} payment lanes + DKG extra_data.`,
+          callout: `${leader.name} proposed Block #${ctx.blockHeight}: general gas capped at ${formatGasMillions(ctx.gasAllocation.generalGasUsed)}, reserving ${formatGasMillions(ctx.gasAllocation.paymentLaneGasReserved)} for the stablecoin payment lane plus key-rotation data.`,
           tone: 'accent',
         });
       } else {
         out.push({
           id: `tempo-v${ctx.view}-propose`,
           kind: 'PROPOSAL',
-          callout: `${leader.name} (VRF ${ctx.vrfSeedHex}) broadcast Notarize(Proposal v#${ctx.view}) with ${ctx.profile.paymentTxCount.toLocaleString()} TIP-20 tx.`,
+          callout: `${leader.name} broadcast Round #${ctx.view} Proposal with ${ctx.profile.paymentTxCount.toLocaleString()} stablecoin payments.`,
           tone: 'accent',
         });
       }
@@ -966,28 +963,28 @@ export class TempoSimulation implements ProtocolEngine {
         out.push({
           id: `tempo-v${ctx.view}-skip-check`,
           kind: 'TIMEOUT',
-          callout: `Leader silent >= ${SKIP_TIMEOUT_MS}ms skip policy: honest validators broadcast Nullify(v#${ctx.view}).`,
+          callout: `Leader stayed silent past the ${SKIP_TIMEOUT_MS}ms skip limit: honest validators voted to skip Round #${ctx.view}.`,
           tone: 'warning',
         });
       } else if (ctx.mode === 'byzantine-fault') {
         out.push({
           id: `tempo-v${ctx.view}-fault-proof`,
           kind: 'FAULT',
-          callout: `ConflictingNotarize proof verified for ${leader.name}; peer blocked for ${BYZANTINE_PEER_BLOCK_HOURS}h and Finalize(c, v) forbidden.`,
+          callout: `ConflictingNotarize proof verified for ${leader.name}; peer banned for ${BYZANTINE_PEER_BLOCK_HOURS}h and finalization blocked.`,
           tone: 'danger',
         });
       } else if (ctx.mode === 'late-notarize-race') {
         out.push({
           id: `tempo-v${ctx.view}-late-notarize`,
           kind: 'QUORUM',
-          callout: `Late 3/4 Notarization formed for v#${ctx.view} and passed T14 certify(c), racing certification_timeout (${CERTIFICATION_TIMEOUT_MS}ms).`,
+          callout: `Late 3-of-4 approval arrived for Round #${ctx.view} right before the ${CERTIFICATION_TIMEOUT_MS}ms cutoff, and validators verified the transactions.`,
           tone: 'warning',
         });
       } else {
         out.push({
           id: `tempo-v${ctx.view}-notarization`,
           kind: 'QUORUM',
-          callout: `N3f1 quorum (${ctx.quorumRequired}/${COMMITTEE_SIZE}) formed Notarization(v#${ctx.view}) and ran T14 VerificationMode::Deferred certify(c).`,
+          callout: `${ctx.quorumRequired} of ${COMMITTEE_SIZE} validators accepted Round #${ctx.view} and verified transactions before finalizing.`,
           tone: 'positive',
         });
       }
@@ -999,21 +996,21 @@ export class TempoSimulation implements ProtocolEngine {
         out.push({
           id: `tempo-v${ctx.view}-safety-guard`,
           kind: 'TIMEOUT',
-          callout: `Safety invariant held: alreadyNullified = true blocked Finalize(c, v#${ctx.view}); 3/4 Nullify(v#${ctx.view}) sealed Nullification.`,
+          callout: `Safety rule held: validators already skipped Round #${ctx.view} (alreadyNullified = true), blocking finalization; 3 of 4 sealed a skipped view (timeout).`,
           tone: 'warning',
         });
       } else if (ctx.mode === 'offline-nullify' || ctx.mode === 'byzantine-fault') {
         out.push({
           id: `tempo-v${ctx.view}-nullification`,
           kind: 'TIMEOUT',
-          callout: `${ctx.quorumRequired}/${COMMITTEE_SIZE} honest validators sealed Nullification(v#${ctx.view}), advancing cleanly to v#${ctx.view + 1}.`,
+          callout: `${ctx.quorumRequired} of ${COMMITTEE_SIZE} honest validators sealed a skipped view (timeout) for Round #${ctx.view}, advancing cleanly to Round #${ctx.view + 1}.`,
           tone: 'warning',
         });
       } else {
         out.push({
           id: `tempo-v${ctx.view}-finalize-votes`,
           kind: 'QUORUM',
-          callout: `Validators confirmed !nullified && !equivocation and streamed ${ctx.quorumRequired}+/${COMMITTEE_SIZE} BLS12-381 Finalize(c, v#${ctx.view}) votes.`,
+          callout: `Validators confirmed no skip and no double-sign, streaming ${ctx.quorumRequired}+ of ${COMMITTEE_SIZE} finalize votes for Round #${ctx.view}.`,
           tone: 'positive',
         });
       }
@@ -1024,12 +1021,12 @@ export class TempoSimulation implements ProtocolEngine {
       if (ctx.willFinalize) {
         const recursiveSuffix =
           ctx.unfinalizedAncestorViews.length > 0
-            ? ` + recursively finalized ancestor v#${ctx.unfinalizedAncestorViews.join(', #')}`
+            ? ` and recursively finalized earlier Round #${ctx.unfinalizedAncestorViews.join(', #')}`
             : '';
         out.push({
           id: `tempo-v${ctx.view}-finalized`,
           kind: 'FINALIZED',
-          callout: `Finalization cert locked Block #${ctx.blockHeight} in ${ctx.profile.realDurationMs}ms${recursiveSuffix}.`,
+          callout: `Finalized permanently: Block #${ctx.blockHeight} locked in ${ctx.profile.realDurationMs}ms${recursiveSuffix}.`,
           tone: 'positive',
         });
       }
@@ -1140,24 +1137,24 @@ export class TempoSimulation implements ProtocolEngine {
         badgeTone: isFaulty ? 'danger' : isLeader ? 'accent' : 'positive',
         explainer: isFaulty
           ? ctx.profile.leaderEquivocates
-            ? `${validator.name} signed conflicting Notarize proposals for view #${ctx.view}. Honest peers emit ConflictingNotarize and block this peer for ${BYZANTINE_PEER_BLOCK_HOURS} hours.`
-            : `${validator.name} was elected by elector::Random<Sha256> for view #${ctx.view} but stayed silent past ${LEADER_TIMEOUT_MS}ms leader_timeout (skip threshold ${SKIP_TIMEOUT_MS}ms).`
+            ? `${validator.name} signed two conflicting proposals for Round #${ctx.view}. Honest peers produce fault proof and ban this validator for ${BYZANTINE_PEER_BLOCK_HOURS} hours.`
+            : `${validator.name} was picked as leader for Round #${ctx.view} but stayed silent past the ${LEADER_TIMEOUT_MS}ms timeout (${SKIP_TIMEOUT_MS}ms inactivity skip limit).`
           : isLeader
-            ? `${validator.name} won view #${ctx.view} via BLS12-381 threshold VRF (${ctx.vrfSeedHex}) and broadcasts Notarize(Proposal) with TIP-20 payment lanes.`
-            : `${validator.name} holds Feldman-Desmedt BLS12-381 MinSig share #${validator.keyShareIndex} under namespace b"${TEMPO_CONSENSUS_NAMESPACE}" and enforces Simplex safety (never signs both Nullify and Finalize).`,
+            ? `${validator.name} won Round #${ctx.view} by random leader draw (${ctx.vrfSeedHex}) and broadcasts a block proposal with reserved stablecoin payment lanes.`
+            : `${validator.name} holds threshold signing key share #${validator.keyShareIndex} and enforces the core safety rule: never both skip and finalize the same round.`,
         rows: [
-          { label: 'BLS12-381 Key Share', value: `#${validator.keyShareIndex} of ${COMMITTEE_SIZE} (MinSig)` },
-          { label: 'View Role', value: isLeader ? `VRF Leader (v#${ctx.view})` : 'Committee Voter' },
-          { label: 'VRF Seed', value: ctx.vrfSeedHex },
+          { label: 'Threshold Key Share', value: `#${validator.keyShareIndex} of ${COMMITTEE_SIZE}` },
+          { label: 'Round Role', value: isLeader ? `Round Leader (#${ctx.view})` : 'Committee Voter' },
+          { label: 'Random Seed', value: ctx.vrfSeedHex },
           {
             label: 'Safety State',
             value: isFaulty
               ? ctx.profile.leaderEquivocates
-                ? `Fault proof (${ctx.detectedFault})`
+                ? 'Double-sign caught (4h ban)'
                 : `Silent (${ctx.profile.leaderSilentMs}ms)`
               : ctx.profile.alreadyNullifiedBeforeCert
-                ? 'Nullify(v) cast -> Finalize blocked'
-                : 'Honest · !Nullified',
+                ? 'Already skipped -> finalization blocked'
+                : 'Honest · ready to finalize',
             tone: isFaulty ? 'danger' : ctx.profile.alreadyNullifiedBeforeCert ? 'warning' : 'positive',
           },
         ],
@@ -1223,8 +1220,8 @@ export class TempoSimulation implements ProtocolEngine {
 
     const inspect: ProtocolInspectable = {
       id: 'tempo-voters',
-      eyebrow: 'SIMPLEX COMMITTEE · N3f1 QUORUM',
-      title: `BLS12-381 Threshold Committee (${COMMITTEE_SIZE} Validators)`,
+      eyebrow: 'SIMPLEX COMMITTEE · SUPERMAJORITY',
+      title: `Threshold Validator Committee (${COMMITTEE_SIZE} Validators)`,
       badge: badgeText,
       badgeTone: finalizationFormed
         ? 'positive'
@@ -1233,32 +1230,32 @@ export class TempoSimulation implements ProtocolEngine {
           : nullificationFormed
             ? 'warning'
             : 'accent',
-      explainer: `Commonware Simplex uses N3f1 fault math: f = floor((n - 1) / 3) = ${ctx.maxByzantine}, quorum = n - f = ${ctx.quorumRequired} (>= 2f+1). Honest validators never cast both Nullify(v) and Finalize(c, v).`,
+      explainer: `Needs ${ctx.quorumRequired} of ${COMMITTEE_SIZE} validators to agree (tolerating up to ${ctx.maxByzantine} faulty node). Honest validators never both skip and finalize the same round.`,
       rows: [
         {
-          label: 'Notarize Votes',
+          label: 'Proposal Approval Votes',
           value: `${currentNotarizeVotes} / ${COMMITTEE_SIZE} (need ${ctx.quorumRequired})`,
           tone: notarizationFormed ? 'positive' : 'neutral',
         },
         {
           label: 'Finalize Votes',
-          value: `${currentFinalizeVotes} / ${COMMITTEE_SIZE} (canCast=${ctx.finalizePermitted ? 'true' : 'false'})`,
+          value: `${currentFinalizeVotes} / ${COMMITTEE_SIZE} (${ctx.finalizePermitted ? 'allowed' : 'blocked for safety'})`,
           tone: finalizationFormed ? 'positive' : ctx.finalizePermitted ? 'neutral' : 'warning',
         },
         {
-          label: 'Nullify Votes',
+          label: 'Skip (Timeout) Votes',
           value: `${currentNullifyVotes} / ${COMMITTEE_SIZE} (need ${ctx.quorumRequired})`,
           tone: nullificationFormed ? 'warning' : 'neutral',
         },
         {
-          label: 'Byzantine Proof Check',
-          value: ctx.detectedFault,
+          label: 'Double-Sign Check',
+          value: ctx.detectedFault === 'NONE' ? 'Clean (0 faults)' : 'Conflicting proposals caught',
           tone: ctx.detectedFault === 'NONE' ? 'positive' : 'danger',
         },
       ],
       meter: {
-        label: ctx.willNullify ? 'Nullify Quorum' : 'Finalization Quorum',
-        valueText: `${ctx.willNullify ? currentNullifyVotes : currentFinalizeVotes} / ${ctx.quorumRequired} required`,
+        label: ctx.willNullify ? 'Skip-View Majority' : 'Finalization Majority',
+        valueText: `${ctx.willNullify ? currentNullifyVotes : currentFinalizeVotes} / ${ctx.quorumRequired} needed`,
         pct: Math.round(
           ((ctx.willNullify ? currentNullifyVotes : currentFinalizeVotes) /
             COMMITTEE_SIZE) *
@@ -1411,33 +1408,33 @@ export class TempoSimulation implements ProtocolEngine {
     const cardHeadline = ctx.profile.leaderOffline
       ? `${leader.name} offline · no proposal`
       : ctx.profile.leaderEquivocates
-        ? `${leader.name} equivocated (A vs B)`
+        ? `${leader.name} double-signed (A vs B)`
         : ctx.profile.isDkgBoundaryDemo
-          ? `Block #${ctx.blockHeight} · DKG Outcome + TIP-20 Lanes`
-          : `Notarize(v#${ctx.view}) · Block #${ctx.blockHeight}`;
+          ? `Block #${ctx.blockHeight} · Key Rotation & Payment Lane`
+          : `Round #${ctx.view} Proposal · Block #${ctx.blockHeight}`;
 
     const cardTags: readonly ProtocolTier1Tag[] = ctx.profile.leaderOffline
       ? [
           { text: `TIMEOUT ${LEADER_TIMEOUT_MS}ms`, tone: 'warning' },
           { text: `SKIP ${SKIP_TIMEOUT_MS}ms`, tone: 'danger' },
-          { text: 'NULLIFY', tone: 'warning' },
+          { text: 'SKIP VIEW', tone: 'warning' },
         ]
       : ctx.profile.leaderEquivocates
         ? [
-            { text: ctx.detectedFault, tone: 'danger' },
+            { text: 'DOUBLE-SIGN', tone: 'danger' },
             { text: `BAN ${BYZANTINE_PEER_BLOCK_HOURS}h`, tone: 'danger' },
             { text: '3/4 HONEST', tone: 'positive' },
           ]
         : [
             {
-              text: `${formatGasMillions(ctx.gasAllocation.paymentLaneGasReserved)} TIP-20`,
+              text: `${formatGasMillions(ctx.gasAllocation.paymentLaneGasReserved)} PAYMENTS`,
               tone: 'positive',
             },
             {
               text: `${formatGasMillions(ctx.gasAllocation.generalGasUsed)}/${TEMPO_T1_GENERAL_GAS_LIMIT / 1_000_000}M GEN`,
               tone: ctx.gasAllocation.generalCapReached ? 'warning' : 'accent',
             },
-            { text: FEE_TOKEN_SYMBOL, tone: 'neutral' },
+            { text: 'STABLECOIN', tone: 'neutral' },
           ];
 
     const sealLabel = ctx.profile.leaderOffline
@@ -1456,38 +1453,38 @@ export class TempoSimulation implements ProtocolEngine {
 
     const inspect: ProtocolInspectable = {
       id: 'tempo-tier1',
-      eyebrow: 'TIER 1 · HOP 1 PROPOSAL & TIP-20 PAYMENT LANES',
+      eyebrow: 'STEP 1 · PROPOSAL & STABLECOIN PAYMENT LANES',
       title: cardHeadline,
       badge: sealLabel,
       badgeTone: sealTone,
       explainer: ctx.profile.leaderOffline
-        ? `VRF leader ${leader.name} produced no proposal within leader_timeout (${LEADER_TIMEOUT_MS}ms). Silent time (${ctx.profile.leaderSilentMs}ms) triggers inactive leader skip (${SKIP_TIMEOUT_MS}ms).`
+        ? `Round leader ${leader.name} sent no proposal within the ${LEADER_TIMEOUT_MS}ms wait window. Staying silent (${ctx.profile.leaderSilentMs}ms) triggers the ${SKIP_TIMEOUT_MS}ms inactivity skip.`
         : ctx.profile.leaderEquivocates
-          ? `${leader.name} signed two conflicting Notarize messages in view #${ctx.view}. Honest peers emit ConflictingNotarize and ban the peer for ${BYZANTINE_PEER_BLOCK_HOURS} hours.`
-          : `TEMPO_T1_GENERAL_GAS_LIMIT caps general EVM gas at ${TEMPO_T1_GENERAL_GAS_LIMIT.toLocaleString()}, reserving ${ctx.gasAllocation.paymentLaneGasReserved.toLocaleString()} gas for TIP-20 stablecoin payments priced in ${FEE_TOKEN_SYMBOL} attodollars. Subblocks (0x5b) remain disabled since T4 (shared_gas_limit = ${SUBBLOCKS_SHARED_GAS_LIMIT}).`,
+          ? `${leader.name} signed two conflicting proposals in Round #${ctx.view}. Honest peers create cryptographic fault proof and ban it for ${BYZANTINE_PEER_BLOCK_HOURS} hours.`
+          : `General smart-contract gas is capped at ${TEMPO_T1_GENERAL_GAS_LIMIT.toLocaleString()}, keeping ${ctx.gasAllocation.paymentLaneGasReserved.toLocaleString()} gas reserved for the stablecoin payment lane so everyday payments never get crowded out.`,
       rows: [
-        { label: 'VRF Leader', value: `${leader.name} (${ctx.vrfSeedHex})` },
+        { label: 'Round Leader', value: `${leader.name} (${ctx.vrfSeedHex})` },
         {
           label: 'General Gas Used / Cap',
           value: `${formatGasMillions(ctx.gasAllocation.generalGasUsed)} / ${formatGasMillions(ctx.gasAllocation.generalGasCap)}`,
           tone: ctx.gasAllocation.generalCapReached ? 'warning' : 'neutral',
         },
         {
-          label: 'TIP-20 Payment Lane Reserved',
+          label: 'Stablecoin Payment Lane',
           value: `${formatGasMillions(ctx.gasAllocation.paymentLaneGasReserved)} (${ctx.gasAllocation.paymentLanePct}%)`,
           tone: 'positive',
         },
         {
           label: 'Payment / General Tx',
-          value: `${ctx.profile.paymentTxCount.toLocaleString()} TIP-20 · ${ctx.profile.generalTxCount.toLocaleString()} EVM`,
+          value: `${ctx.profile.paymentTxCount.toLocaleString()} payments · ${ctx.profile.generalTxCount.toLocaleString()} EVM`,
         },
         {
-          label: 'Subblocks (0x5b)',
-          value: `Disabled in T4 (shared_gas_limit = ${SUBBLOCKS_SHARED_GAS_LIMIT})`,
+          label: 'Subblocks',
+          value: 'Disabled on mainnet (payment lanes used instead)',
         },
       ],
       meter: {
-        label: 'TIP-20 Payment Lane Reservation',
+        label: 'Stablecoin Payment Lane Space',
         valueText: `${formatGasMillions(ctx.gasAllocation.paymentLaneGasReserved)} of ${formatGasMillions(ctx.gasAllocation.blockGasLimit)}`,
         pct: ctx.gasAllocation.paymentLanePct,
         tone: 'positive',
@@ -1500,18 +1497,18 @@ export class TempoSimulation implements ProtocolEngine {
     };
 
     return {
-      title: '1 · VRF Proposal & TIP-20 Payment Lanes',
+      title: '1 · Proposal & Stablecoin Payment Lanes',
       timing: `0–${Math.round(ctx.profile.realDurationMs * 0.25)}ms`,
-      subtitle: `${leader.name} · ${FEE_TOKEN_SYMBOL} attodollar fees · 30M general cap`,
+      subtitle: `${leader.name} · 30M general gas cap · stablecoin payment lane`,
       active: activePhaseIndex === 0,
-      chartTitle: 'Payment Lane vs 30M Cap',
+      chartTitle: 'Payment Lane vs 30M General Cap',
       chartRightLabel: `Chain ${TEMPO_MAINNET_CHAIN_ID} (${TEMPO_MAINNET_NAME})`,
       stepBars,
       cardHeadline,
       cardTags,
       cardFooter: ctx.gasAllocation.generalCapReached
-        ? `General demand ${formatGasMillions(ctx.profile.requestedGeneralGas)} clamped at 30.0M -> ${formatGasMillions(ctx.gasAllocation.paymentLaneGasReserved)} TIP-20 lane protected`
-        : `target=${DEFAULT_TARGET_BLOCK_TIME_MS}ms (${NETWORK_BUDGET_MIN_MS}–${NETWORK_BUDGET_MAX_MS}ms budget) · T14 VerificationMode::Deferred`,
+        ? `General demand ${formatGasMillions(ctx.profile.requestedGeneralGas)} capped at 30.0M -> ${formatGasMillions(ctx.gasAllocation.paymentLaneGasReserved)} payment lane protected`
+        : `${DEFAULT_TARGET_BLOCK_TIME_MS}ms target (${NETWORK_BUDGET_MIN_MS}–${NETWORK_BUDGET_MAX_MS}ms budget) · validators verify transactions before finalizing`,
       sealLabel,
       sealTone,
       sealStamped: sealed || ctx.profile.leaderOffline || ctx.profile.leaderEquivocates,
@@ -1544,11 +1541,11 @@ export class TempoSimulation implements ProtocolEngine {
     const bottomReached = isNullifyPath ? nullificationFormed : finalizationFormed;
 
     const topMeter: ProtocolMeter = {
-      label: `Hop 2 · Notarize Votes (>= ${ctx.quorumRequired}/${COMMITTEE_SIZE})`,
-      valueText: `${currentNotarizeVotes}/${COMMITTEE_SIZE} (${notarizationFormed ? 'Notarization + T14 certify(c)' : `need ${ctx.quorumRequired}`})`,
+      label: `Step 2 · Proposal Approvals (needs ${ctx.quorumRequired} of ${COMMITTEE_SIZE})`,
+      valueText: `${currentNotarizeVotes}/${COMMITTEE_SIZE} (${notarizationFormed ? 'Accepted & verified' : `need ${ctx.quorumRequired}`})`,
       fillPct: notarizePct,
       thresholdPct: quorumPct,
-      thresholdLabel: `N3f1 (${ctx.quorumRequired}/${COMMITTEE_SIZE})`,
+      thresholdLabel: `3 of 4`,
       tone: notarizationFormed
         ? 'positive'
         : ctx.detectedFault !== 'NONE'
@@ -1558,14 +1555,14 @@ export class TempoSimulation implements ProtocolEngine {
 
     const bottomMeter: ProtocolMeter = {
       label: isNullifyPath
-        ? `Hop 3 · Nullify(v) Votes (>= ${ctx.quorumRequired}/${COMMITTEE_SIZE})`
-        : `Hop 3 · Finalize(c, v) Votes (>= ${ctx.quorumRequired}/${COMMITTEE_SIZE})`,
+        ? `Step 3 · Skip-View Votes (needs ${ctx.quorumRequired} of ${COMMITTEE_SIZE})`
+        : `Step 3 · Finalize Votes (needs ${ctx.quorumRequired} of ${COMMITTEE_SIZE})`,
       valueText: isNullifyPath
-        ? `${bottomVotes}/${COMMITTEE_SIZE} (${nullificationFormed ? 'Nullification cert' : `need ${ctx.quorumRequired}`})`
-        : `${bottomVotes}/${COMMITTEE_SIZE} (${finalizationFormed ? 'Finalization cert' : `need ${ctx.quorumRequired}`})`,
+        ? `${bottomVotes}/${COMMITTEE_SIZE} (${nullificationFormed ? 'Skipped view (timeout)' : `need ${ctx.quorumRequired}`})`
+        : `${bottomVotes}/${COMMITTEE_SIZE} (${finalizationFormed ? 'Finalized permanently' : `need ${ctx.quorumRequired}`})`,
       fillPct: bottomPct,
       thresholdPct: quorumPct,
-      thresholdLabel: `2f+1 (${ctx.quorumRequired}/${COMMITTEE_SIZE})`,
+      thresholdLabel: `3 of 4`,
       tone: bottomReached
         ? isNullifyPath
           ? 'warning'
@@ -1585,16 +1582,16 @@ export class TempoSimulation implements ProtocolEngine {
 
     const inspect: ProtocolInspectable = {
       id: 'tempo-tier2',
-      eyebrow: 'TIER 2 · NOTARIZATION, T14 CERTIFY & SAFETY INVARIANT',
+      eyebrow: 'STEP 2 · APPROVAL, VERIFICATION & SAFETY GUARD',
       title: isNullifyPath
-        ? `Nullification Path & Safety Guard (v#${ctx.view})`
-        : `Notarize -> T14 certify(c) -> Finalize (v#${ctx.view})`,
+        ? `Skipped View (Timeout) & Safety Guard (Round #${ctx.view})`
+        : `Proposal Accepted -> Verified -> Finalized (Round #${ctx.view})`,
       badge: finalizationFormed
         ? 'FINALIZED'
         : nullificationFormed
-          ? 'NULLIFIED'
+          ? 'SKIPPED'
           : notarizationFormed
-            ? 'CERTIFIED'
+            ? 'VERIFIED'
             : 'VOTING',
       badgeTone: finalizationFormed
         ? 'positive'
@@ -1604,30 +1601,30 @@ export class TempoSimulation implements ProtocolEngine {
             ? 'warning'
             : 'accent',
       explainer:
-        'Once Notarize reaches N3f1 quorum (3/4), validators run T14 VerificationMode::Deferred certify(c) and advance to view v+1. canCastFinalize permits Finalize(c, v) strictly when notarized && certifiedOk && !alreadyNullified && !sawEquivocation.',
+        'Once 3 of 4 validators accept a proposal, validators verify transactions before finalizing and move to the next round. Finalizing is allowed only if the validator did not already skip the round and saw no double-signing.',
       rows: [
         {
-          label: 'Notarization Cert',
-          value: notarizationFormed ? `Sealed (${currentNotarizeVotes}/${COMMITTEE_SIZE})` : 'Pending / Absent',
+          label: 'Proposal Acceptance',
+          value: notarizationFormed ? `Accepted (${currentNotarizeVotes}/${COMMITTEE_SIZE})` : 'Waiting for votes',
           tone: notarizationFormed ? 'positive' : 'neutral',
         },
         {
-          label: 'T14 Deferred certify(c)',
-          value: ctx.profile.certifiedOk && notarizationFormed ? 'Verified on certification' : 'Skipped / Blocked',
+          label: 'Transaction Verification',
+          value: ctx.profile.certifiedOk && notarizationFormed ? 'Verified before finalizing' : 'Skipped / Blocked',
           tone: ctx.profile.certifiedOk && notarizationFormed ? 'positive' : 'warning',
         },
         {
-          label: 'canCastFinalize(...)',
-          value: ctx.finalizePermitted ? 'TRUE (honest Finalize allowed)' : 'FALSE (blocked by Nullify or Fault)',
+          label: 'Safe to Finalize?',
+          value: ctx.finalizePermitted ? 'YES (no skip or fault seen)' : 'NO (blocked by skip or fault)',
           tone: ctx.finalizePermitted ? 'positive' : 'danger',
         },
         {
-          label: 'Simplex Timers',
-          value: `leader=${LEADER_TIMEOUT_MS}ms · cert=${CERTIFICATION_TIMEOUT_MS}ms · retry=${TIMEOUT_RETRY_MS}ms · skip=${SKIP_TIMEOUT_MS}ms`,
+          label: 'Timeout Timers',
+          value: `leader ${LEADER_TIMEOUT_MS}ms · verify ${CERTIFICATION_TIMEOUT_MS}ms · retry ${TIMEOUT_RETRY_MS}ms · skip ${SKIP_TIMEOUT_MS}ms`,
         },
       ],
       meter: {
-        label: isNullifyPath ? 'Nullification Progress' : 'Finalization Progress',
+        label: isNullifyPath ? 'Skip-View Progress' : 'Finalization Progress',
         valueText: `${bottomVotes} / ${ctx.quorumRequired} votes`,
         pct: bottomPct,
         tone: bottomReached ? (isNullifyPath ? 'warning' : 'positive') : 'accent',
@@ -1642,26 +1639,26 @@ export class TempoSimulation implements ProtocolEngine {
 
     const topBadge = notarizationFormed
       ? {
-          text: 'T14 CERT OK',
+          text: 'VERIFIED',
           tone: 'positive' as FrameTone,
         }
       : undefined;
 
     const bottomBadge = bottomReached
       ? {
-          text: isNullifyPath ? 'NULLIFY CERT' : 'FINAL CERT',
+          text: isNullifyPath ? 'SKIPPED VIEW' : 'FINAL CERT',
           tone: (isNullifyPath ? 'warning' : 'positive') as FrameTone,
         }
       : undefined;
 
     return {
-      title: '2 · Notarize / Finalize & Nullify Quorum',
+      title: '2 · Proposal Approval & Finalize / Skip Votes',
       timing: `${Math.round(ctx.profile.realDurationMs * 0.25)}–${Math.round(ctx.profile.realDurationMs * 0.75)}ms`,
       subtitle: isNullifyPath
         ? ctx.mode === 'late-notarize-race'
-          ? 'Nullify(v) cast -> canCastFinalize = false'
-          : `N3f1 ${ctx.quorumRequired}/${COMMITTEE_SIZE} Nullification advances view`
-        : `N3f1 ${ctx.quorumRequired}/${COMMITTEE_SIZE} Notarization -> T14 certify(c) -> Finalize`,
+          ? 'Already skipped -> finalization blocked for safety'
+          : `Needs ${ctx.quorumRequired} of ${COMMITTEE_SIZE} validators to seal skipped view (timeout)`
+        : `Needs ${ctx.quorumRequired} of ${COMMITTEE_SIZE} to agree · validators verify transactions before finalizing`,
       active: activePhaseIndex === 1 || activePhaseIndex === 2,
       topMeter,
       ...(topBadge !== undefined ? { topBadge } : {}),
@@ -1690,12 +1687,12 @@ export class TempoSimulation implements ProtocolEngine {
 
     const meters: readonly ProtocolMeter[] = [
       {
-        label: 'Simplex Safety Invariant (!Nullify && !Equivocation)',
+        label: 'Safety Rule (Never both skip and finalize the same round)',
         valueText: ctx.finalizePermitted
-          ? 'PASS · Finalize(c, v) safe'
+          ? 'PASS · Safe to finalize'
           : ctx.detectedFault !== 'NONE'
-            ? `BLOCKED · ${ctx.detectedFault}`
-            : 'GUARDED · Nullify(v) already cast',
+            ? 'BLOCKED · Double-sign caught'
+            : 'GUARDED · Already voted to skip',
         fillPct: ctx.finalizePermitted ? 100 : 35,
         thresholdPct: 100,
         thresholdLabel: 'safety',
@@ -1706,15 +1703,15 @@ export class TempoSimulation implements ProtocolEngine {
             : 'warning',
       },
       {
-        label: '3-Hop Finality & Recursive Ancestor Commit',
+        label: '3-Step Finality & Earlier-Block Catch-Up',
         valueText:
           ctx.willFinalize && commitStageActive
             ? ctx.unfinalizedAncestorViews.length > 0
-              ? `Finalized v#${ctx.view} + ancestor v#${ctx.unfinalizedAncestorViews.join(', #')}`
-              : `Single-slot Finalization in ${ctx.profile.realDurationMs}ms`
+              ? `Finalized Round #${ctx.view} + earlier #${ctx.unfinalizedAncestorViews.join(', #')}`
+              : `Finalized permanently in ${ctx.profile.realDurationMs}ms`
             : ctx.mode === 'late-notarize-race'
-              ? 'Notarized only · awaits v+1 recursive finality'
-              : `Nullification skip -> view #${ctx.view + 1}`,
+              ? 'Accepted only · next round will finalize it'
+              : `Skipped view (timeout) -> Round #${ctx.view + 1}`,
         fillPct: finalityPct,
         tone:
           ctx.willFinalize && finalizationFormed
@@ -1763,30 +1760,30 @@ export class TempoSimulation implements ProtocolEngine {
 
     const inspect: ProtocolInspectable = {
       id: 'tempo-tier3',
-      eyebrow: 'TIER 3 · 3-HOP FINALITY & VIEW GRAPH',
-      title: `Simplex View DAG & Safety Proof (v#${ctx.view})`,
+      eyebrow: 'STEP 3 · FINALITY & ROUND GRAPH',
+      title: `Round-by-Round Finality & Safety Proof (Round #${ctx.view})`,
       badge: sealLabel,
       badgeTone: sealTone,
       explainer:
         ctx.mode === 'late-notarize-race'
-          ? `Even though late Notarization(v#${ctx.view}) formed, validators had already cast Nullify(v#${ctx.view}). Refusing Finalize(c, v) prevents conflicting certificates; the next view's Finalization recursively finalizes v#${ctx.view}.`
+          ? `Even though the late proposal for Round #${ctx.view} was accepted, validators had already voted to skip it. Blocking finalization ensures they never both skip and finalize the same round; the next round will lock it automatically.`
           : ctx.detectedFault !== 'NONE'
-            ? `detectSimplexFault caught ${ctx.detectedFault}. The conflicting proposal branch is orphaned and the offending peer is blocked for ${BYZANTINE_PEER_BLOCK_HOURS} hours while 3/4 honest peers Nullify.`
-            : `Reaching >= 2f+1 Finalize votes seals single-slot Finalization in ${ctx.profile.realDurationMs}ms and recursively finalizes any notarized-but-unfinalized ancestors.`,
+            ? `Honest validators caught double-signing. The conflicting branch is dropped and the offending peer is banned for ${BYZANTINE_PEER_BLOCK_HOURS} hours while 3 of 4 honest peers skip the round.`
+            : `Once 3 of 4 finalize votes arrive, the block is finalized permanently in ${ctx.profile.realDurationMs}ms and automatically finalizes any earlier accepted blocks behind it.`,
       rows: [
-        { label: 'Active View', value: `v#${ctx.view} (retention ${VIEW_RETENTION})` },
+        { label: 'Active Round', value: `Round #${ctx.view} (${VIEW_RETENTION} kept in memory)` },
         {
-          label: 'Startup Timer Invariants',
+          label: 'Timer Ordering Check',
           value: ctx.timeoutsValid
-            ? `PASS (0 < ${LEADER_TIMEOUT_MS} < ${CERTIFICATION_TIMEOUT_MS} < ${SKIP_TIMEOUT_MS})`
+            ? `OK (${LEADER_TIMEOUT_MS}ms < ${CERTIFICATION_TIMEOUT_MS}ms < ${SKIP_TIMEOUT_MS}ms)`
             : 'INVALID',
           tone: ctx.timeoutsValid ? 'positive' : 'danger',
         },
         {
-          label: 'Recursive Ancestors',
+          label: 'Earlier Unfinalized Blocks',
           value:
             ctx.unfinalizedAncestorViews.length > 0
-              ? `v#${ctx.unfinalizedAncestorViews.join(', #')} -> finalized`
+              ? `Round #${ctx.unfinalizedAncestorViews.join(', #')} -> finalized too`
               : 'Chain already finalized up to parent',
         },
         {
@@ -1805,13 +1802,13 @@ export class TempoSimulation implements ProtocolEngine {
     };
 
     return {
-      title: '3 · Simplex View DAG & 3-Hop Finality',
+      title: '3 · Round-by-Round Finality & Safety',
       timing: `${Math.round(ctx.profile.realDurationMs * 0.75)}–${ctx.profile.realDurationMs}ms`,
       subtitle: ctx.willFinalize
-        ? 'Notarization -> Finalization + recursive ancestor finality'
+        ? 'Proposal accepted -> Finalized permanently'
         : ctx.detectedFault !== 'NONE'
-          ? `${ctx.detectedFault} proof -> ${BYZANTINE_PEER_BLOCK_HOURS}h peer ban`
-          : 'Nullification advances view safely without safety violation',
+          ? `Double-signing caught -> ${BYZANTINE_PEER_BLOCK_HOURS}h peer ban`
+          : 'Skipped view (timeout) advances safely with zero forks',
       active: activePhaseIndex === 3,
       meters,
       sealLabel,
@@ -1822,7 +1819,7 @@ export class TempoSimulation implements ProtocolEngine {
           : finalizationFormed || notarizationFormed
             ? 'full'
             : 'none',
-      graphTitle: 'Simplex View-by-View Graph',
+      graphTitle: 'Round-by-Round Chain Graph',
       graphBadge: { text: sealLabel, tone: sealTone },
       graphNodes,
       inspect,
@@ -1876,12 +1873,12 @@ export class TempoSimulation implements ProtocolEngine {
           badge,
           badgeTone: tone,
           explainer: recursivelyFinalizedNow
-            ? `View #${rec.view} was previously notarized-only after a Nullify race and is now recursively finalized by View #${ctx.view}'s Finalization certificate.`
+            ? `Round #${rec.view} was previously accepted-only after a timeout race and is now finalized permanently by Round #${ctx.view}.`
             : isSkippedOrFault
-              ? `View #${rec.view} produced no canonical block; 3/4 Nullify sealed a Nullification cert advancing to view #${rec.view + 1}.`
+              ? `Round #${rec.view} produced no block; 3 of 4 validators sealed a skipped view (timeout) and moved to Round #${rec.view + 1}.`
               : effectiveStatus === 'FINALIZED'
-                ? `View #${rec.view} completed 3-hop Finalization and permanently committed Block #${rec.blockHeight}.`
-                : `View #${rec.view} achieved 3/4 Notarization (T14 certified) and awaits a descendant Finalization certificate for recursive finality.`,
+                ? `Round #${rec.view} finished all 3 steps and permanently finalized Block #${rec.blockHeight}.`
+                : `Round #${rec.view} was accepted and verified by 3 of 4 validators and waits for the next round to finalize it permanently.`,
           rows: [
             { label: 'View', value: `v#${rec.view}` },
             { label: 'Block Height', value: `#${rec.blockHeight}` },
@@ -1920,11 +1917,11 @@ export class TempoSimulation implements ProtocolEngine {
           title: `Conflicting Payload B (v#${ctx.view})`,
           badge: ctx.detectedFault,
           badgeTone: 'danger',
-          explainer: `Leader equivocated by signing two conflicting Notarize proposals in view #${ctx.view}. ConflictingNotarize proof isolates this branch and blocks the peer for ${BYZANTINE_PEER_BLOCK_HOURS} hours.`,
+          explainer: `The leader signed two conflicting proposals in Round #${ctx.view}. Fault proof drops this branch and bans the peer for ${BYZANTINE_PEER_BLOCK_HOURS} hours.`,
           rows: [
-            { label: 'Fault Proof', value: ctx.detectedFault, tone: 'danger' },
-            { label: 'Peer Penalty', value: `${BYZANTINE_PEER_BLOCK_HOURS}h blocklist` },
-            { label: 'Safety Action', value: 'canCastFinalize = false -> Honest Nullify' },
+            { label: 'Fault Type', value: 'Conflicting proposals', tone: 'danger' },
+            { label: 'Peer Penalty', value: `${BYZANTINE_PEER_BLOCK_HOURS}h ban` },
+            { label: 'Safety Action', value: 'Finalization blocked -> Honest skip' },
           ],
           references: [TEMPO_REFS.simplexFaultProofs, TEMPO_REFS.voterRoundSafety],
         },
@@ -1977,12 +1974,12 @@ export class TempoSimulation implements ProtocolEngine {
         badgeTone: currentTone,
         explainer: ctx.profile.note,
         rows: [
-          { label: 'View', value: `v#${ctx.view}` },
+          { label: 'Round', value: `#${ctx.view}` },
           { label: 'Block Height', value: `#${ctx.blockHeight}` },
-          { label: 'VRF Seed', value: ctx.vrfSeedHex },
+          { label: 'Random Seed', value: ctx.vrfSeedHex },
           {
-            label: 'canCastFinalize',
-            value: ctx.finalizePermitted ? 'true' : 'false',
+            label: 'Finalization Allowed',
+            value: ctx.finalizePermitted ? 'Yes' : 'Blocked for safety',
             tone: ctx.finalizePermitted ? 'positive' : 'warning',
           },
         ],
@@ -2032,8 +2029,8 @@ export class TempoSimulation implements ProtocolEngine {
           badgeTone: tone,
           explainer:
             effectiveStatus === 'NULLIFIED' || effectiveStatus === 'FAULT_BLOCKED'
-              ? `View #${rec.view} ended in Nullification without extending block height.`
-              : `View #${rec.view} produced Block #${rec.blockHeight} with ${rec.paymentTxCount.toLocaleString()} TIP-20 stablecoin payments (${formatGasMillions(rec.paymentLaneGasReserved)} payment lane gas).`,
+              ? `Round #${rec.view} ended as a skipped view (timeout) without advancing block height.`
+              : `Round #${rec.view} produced Block #${rec.blockHeight} with ${rec.paymentTxCount.toLocaleString()} stablecoin payments (${formatGasMillions(rec.paymentLaneGasReserved)} payment lane gas).`,
           rows: [
             { label: 'VRF Leader', value: leader.name },
             { label: 'Block Height', value: `#${rec.blockHeight}` },
@@ -2126,54 +2123,54 @@ export class TempoSimulation implements ProtocolEngine {
           badge: ctx.dkgPhase,
           badgeTone: ctx.dkgPhase === 'BOUNDARY_OUTCOME' ? 'positive' : 'accent',
           explainer:
-            'During EpochPhase::Early, dealers embed Feldman-Desmedt BLS12-381 DKG transcripts in block extra_data. At the 21,600-block (~3.3h) boundary, the chain commits OnchainDkgOutcome deterministically.',
+            'Early in each 21,600-block (~3.3h) epoch, validators embed threshold key-generation messages inside block headers so the next committee refreshes its signing keys cleanly at the boundary.',
           rows: [
             { label: 'Epoch Length', value: `${TEMPO_EPOCH_LENGTH.toLocaleString()} blocks (~3.3h)` },
             { label: 'Current Position', value: `${ctx.blockInEpoch.toLocaleString()} / ${TEMPO_EPOCH_LENGTH.toLocaleString()}` },
-            { label: 'DKG Phase', value: ctx.dkgPhase },
-            { label: 'Consensus Namespace', value: `b"${TEMPO_CONSENSUS_NAMESPACE}"` },
+            { label: 'Key Rotation Stage', value: ctx.dkgPhase },
+            { label: 'Network Domain', value: 'Tempo mainnet' },
           ],
           references: [TEMPO_REFS.onchainDkg, TEMPO_REFS.tempoMainnetSpec],
         },
       },
       {
         id: `tempo-footer-vrf-v${ctx.view}`,
-        label: 'BLS12-381 VRF',
+        label: 'Random Leader',
         badge: ctx.vrfSeedHex.slice(0, 6),
         tone: 'accent',
         pips: [true, notarizationFormed || nullificationFormed, finalizationFormed],
-        meta: `MinSig · ${getValidator(ctx.leaderIndex).name}`,
+        meta: `Leader · ${getValidator(ctx.leaderIndex).name}`,
         inspect: {
           id: `inspect-tempo-footer-vrf-v${ctx.view}`,
-          eyebrow: 'THRESHOLD VRF LEADER ELECTION',
-          title: `elector::Random<Sha256> · v#${ctx.view}`,
-          badge: 'MinSig',
+          eyebrow: 'RANDOM LEADER ELECTION',
+          title: `Verifiable Random Leader · Round #${ctx.view}`,
+          badge: 'RANDOM',
           badgeTone: 'accent',
           explainer:
-            'Each view leader is elected by elector::Random<Sha256> seeded from the prior view certificate threshold BLS12-381 VRF signature (MinSig variant).',
+            'Each round leader is picked unpredictably using a verifiable random draw seeded by the previous round threshold signature.',
           rows: [
-            { label: 'Prior View VRF Seed', value: ctx.vrfSeedHex },
+            { label: 'Prior Round Seed', value: ctx.vrfSeedHex },
             { label: 'Elected Leader', value: getValidator(ctx.leaderIndex).name },
-            { label: 'Scheme', value: 'bls12381_threshold::vrf::Scheme (MinSig)' },
-            { label: 'Commonware Version', value: `commonware-consensus ${COMMONWARE_CONSENSUS_VERSION}` },
+            { label: 'Key Scheme', value: 'Threshold BLS12-381 random draw' },
+            { label: 'Consensus Engine', value: `Commonware Simplex ${COMMONWARE_CONSENSUS_VERSION}` },
           ],
           references: [TEMPO_REFS.vrfElector, TEMPO_REFS.blsThresholdVrf],
         },
       },
       {
         id: `tempo-footer-tip20-v${ctx.view}`,
-        label: 'TIP-20 Lanes',
+        label: 'Payment Lanes',
         badge: `${ctx.gasAllocation.paymentLanePct}% RSV`,
         tone: 'positive',
         pips: [true, true, ctx.gasAllocation.generalCapReached],
-        meta: `30M gen cap · ${FEE_TOKEN_SYMBOL}`,
+        meta: '30M general cap · stablecoin lane',
         inspect: {
           id: `inspect-tempo-footer-tip20-v${ctx.view}`,
           eyebrow: 'STABLECOIN PAYMENT LANES',
-          title: `TIP-20 Gas Partition (${FEE_TOKEN_SYMBOL})`,
+          title: 'Stablecoin Payment Lane Capacity',
           badge: ctx.gasAllocation.generalCapReached ? 'CAP ACTIVE' : 'OPEN',
           badgeTone: ctx.gasAllocation.generalCapReached ? 'warning' : 'positive',
-          explainer: `TEMPO_T1_GENERAL_GAS_LIMIT (${TEMPO_T1_GENERAL_GAS_LIMIT.toLocaleString()}) caps general EVM gas so stablecoin payments priced in ${FEE_TOKEN_SYMBOL} attodollars always keep dedicated lane capacity. Subblocks (0x5b) were disabled in T4.`,
+          explainer: `General smart-contract gas is capped at ${TEMPO_T1_GENERAL_GAS_LIMIT.toLocaleString()} so stablecoin payments always keep dedicated room in every block.`,
           rows: [
             { label: 'Block Gas Limit', value: formatGasMillions(ctx.gasAllocation.blockGasLimit) },
             { label: 'General Gas Cap', value: formatGasMillions(ctx.gasAllocation.generalGasCap) },
@@ -2185,25 +2182,25 @@ export class TempoSimulation implements ProtocolEngine {
       },
       {
         id: `tempo-footer-timers-v${ctx.view}`,
-        label: 'Simplex Timers',
+        label: 'Safety Timers',
         badge: `${VIEW_RETENTION} VIEWS`,
         tone: ctx.leaderSkipped ? 'warning' : 'neutral',
         pips: [true, ctx.timeoutsValid, !ctx.leaderSkipped],
         meta: `1.2s / 2.0s / 11.2s`,
         inspect: {
           id: `inspect-tempo-footer-timers-v${ctx.view}`,
-          eyebrow: 'SIMPLEX TIMEOUT & RETENTION POLICY',
-          title: 'Presto Mainnet Timeout Bounds',
-          badge: ctx.timeoutsValid ? 'INVARIANTS OK' : 'INVALID',
+          eyebrow: 'TIMEOUT & RETENTION POLICY',
+          title: 'Mainnet Safety Timer Bounds',
+          badge: ctx.timeoutsValid ? 'TIMERS OK' : 'INVALID',
           badgeTone: ctx.timeoutsValid ? 'positive' : 'danger',
           explainer:
-            'Startup enforces 0 < leader_timeout (1200ms) < certification_timeout (2000ms) < skip.timeout (11,200ms) and 0 < timeout_retry (10,000ms) < skip.timeout, retaining 256 views in memory.',
+            'Nodes enforce ordered timeout thresholds (1.2s proposal wait < 2.0s verification cutoff < 11.2s inactive-leader skip) and keep the last 256 rounds in memory.',
           rows: [
-            { label: 'leader_timeout', value: `${LEADER_TIMEOUT_MS}ms (--consensus.wait-for-proposal)` },
-            { label: 'certification_timeout', value: `${CERTIFICATION_TIMEOUT_MS}ms (--consensus.wait-for-notarizations)` },
-            { label: 'timeout_retry', value: `${TIMEOUT_RETRY_MS}ms (--consensus.wait-to-rebroadcast-nullify)` },
-            { label: 'skip.timeout', value: `${SKIP_TIMEOUT_MS}ms (--consensus.inactive-time-before-leader-skip)` },
-            { label: 'view_retention', value: `${VIEW_RETENTION} views · ${TEMPO_MAX_PEERS} max peers` },
+            { label: 'Proposal Wait', value: `${LEADER_TIMEOUT_MS}ms` },
+            { label: 'Verification Cutoff', value: `${CERTIFICATION_TIMEOUT_MS}ms` },
+            { label: 'Skip Retry', value: `${TIMEOUT_RETRY_MS}ms` },
+            { label: 'Inactive Leader Skip', value: `${SKIP_TIMEOUT_MS}ms` },
+            { label: 'Memory Window', value: `${VIEW_RETENTION} rounds · ${TEMPO_MAX_PEERS} max peers` },
           ],
           references: [TEMPO_REFS.tempoConsensusConfig, TEMPO_REFS.tempoMainnetSpec],
         },
@@ -2211,8 +2208,8 @@ export class TempoSimulation implements ProtocolEngine {
     ];
 
     return {
-      title: `4 · Chain Ribbon, DKG Epoch (${TEMPO_EPOCH_LENGTH.toLocaleString()}) & VRF`,
-      subtitle: `Presto Chain ${TEMPO_MAINNET_CHAIN_ID} · BLS12-381 VRF ${ctx.vrfSeedHex} · ${formatGasMillions(ctx.gasAllocation.paymentLaneGasReserved)} TIP-20 lane reserved`,
+      title: `4 · Chain Ribbon, Key Rotation (${TEMPO_EPOCH_LENGTH.toLocaleString()} Blocks) & Lanes`,
+      subtitle: `Tempo Mainnet · 30M general gas cap · ${formatGasMillions(ctx.gasAllocation.paymentLaneGasReserved)} stablecoin payment lane reserved`,
       active: activePhaseIndex === 3,
       ribbon,
       footerCells,

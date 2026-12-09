@@ -214,7 +214,7 @@ function buildPhases(profile: SeiModeProfile): readonly ProtocolPhase[] {
         endMs: QUARTER_DURATION_MS * 3,
         realTimeRange: `${q2End}–${q3End}ms`,
         plainEnglish:
-          'Cut Leader commits the 3 certified LaneQC tips into RoadBlockHeader without waiting for the straggler.',
+          'The cut leader orders the 3 available lanes without waiting for the slow lane.',
       },
       {
         id: 'SEI_Q4_EXEC_APPQC',
@@ -258,7 +258,7 @@ function buildPhases(profile: SeiModeProfile): readonly ProtocolPhase[] {
         endMs: QUARTER_DURATION_MS * 3,
         realTimeRange: `${q2End}–${q3End}ms`,
         plainEnglish:
-          'One RoadBlockHeader commits 40 lane blocks across all 4 lanes at >= 2f+1 PrepareQC -> CommitQC.',
+          'One global cut orders 40 lane blocks across all 4 lanes with 2/3+ validator votes.',
       },
       {
         id: 'SEI_Q4_TIP_DEDUP',
@@ -283,7 +283,7 @@ function buildPhases(profile: SeiModeProfile): readonly ProtocolPhase[] {
         endMs: QUARTER_DURATION_MS,
         realTimeRange: `0–${q1End}ms`,
         plainEnglish:
-          'Parallel validators emit 150ms batches independently; RoadBlockHeader packs only compact LaneQC tips.',
+          'Validators stream 150ms data batches in parallel while each global cut orders only compact lane tips.',
       },
       {
         id: 'SEI_Q2_PREPARE',
@@ -346,7 +346,7 @@ function buildPhases(profile: SeiModeProfile): readonly ProtocolPhase[] {
       endMs: QUARTER_DURATION_MS * 3,
       realTimeRange: `${q2End}–${q3End}ms`,
       plainEnglish:
-        'RoadBlockHeader clears sei-chain 2f+1 (67/100) CommitQC and reaches 100/100 (SOSP Autobahn 3f+1 FastCommit).',
+        'Global checkpoint passes 2/3+ validator approval (67/100) and reaches 100% unanimous fast-track agreement.',
     },
     {
       id: 'SEI_Q4_MERGE',
@@ -1536,7 +1536,7 @@ export class SeiSimulation implements ProtocolEngine {
     return {
       title: `1 · Parallel Data Lanes (${LANE_BLOCK_INTERVAL_MS}ms)`,
       timing: `0–${Math.round(ctx.profile.realDurationMs * 0.25)}ms`,
-      subtitle: `${ctx.certifiedLaneCount}/4 certified LaneQCs · f+1 = ${poaThreshold}/${TOTAL_COMMITTEE_WEIGHT}`,
+      subtitle: `${ctx.certifiedLaneCount}/4 lanes confirmed available (needs ${poaThreshold}/${TOTAL_COMMITTEE_WEIGHT})`,
       active: activePhaseIndex === 0,
       chartTitle: 'Parallel Lane PoA & Depth',
       chartRightLabel: `Max ${MAX_LANE_RANGE_IN_PROPOSAL}/lane`,
@@ -1728,18 +1728,18 @@ export class SeiSimulation implements ProtocolEngine {
     const meters: readonly ProtocolMeter[] = [
       {
         label: isStalled
-          ? `TimeoutQC Rotation (${VIEW_TIMEOUT_MS}ms)`
+          ? `Leader Timeout Rotation (${VIEW_TIMEOUT_MS}ms)`
           : ctx.fastCommitPaperReached
-            ? 'Cut Commit (2f+1 sei-chain / 3f+1 Paper)'
-            : '2-Phase PrepareQC -> CommitQC (2f+1)',
+            ? 'Global Cut Votes (2/3+ · 100% Fast-Track)'
+            : '2-Step Global Cut Votes (needs 2/3+)',
         valueText: isStalled
-          ? `TimeoutQC(V#${ctx.view}) · +${ctx.totalBacklogRemaining} lane blks`
+          ? `Timeout V#${ctx.view} · +${ctx.totalBacklogRemaining} lane blks waiting`
           : fastCommitLive
-            ? `Cut #${ctx.cutHeight} · 100% FastCommit`
+            ? `Cut #${ctx.cutHeight} · 100% unanimous`
             : `Cut #${ctx.cutHeight} · ${ctx.totalCommittedBlocks} blks (${ctx.certifiedLaneCount}/4 lanes)`,
         fillPct: clamp(cutFillPct, 0, 100),
         thresholdPct: cutThreshold,
-        thresholdLabel: `2f+1 (${cutThreshold})`,
+        thresholdLabel: `2/3+ (${cutThreshold})`,
         tone: isStalled
           ? 'warning'
           : cutQuorumCleared
@@ -1747,13 +1747,13 @@ export class SeiSimulation implements ProtocolEngine {
             : 'accent',
       },
       {
-        label: `Async EVM & AppQC (2f+1 · ${TARGET_GIGAGAS_PER_SEC} Gigagas)`,
+        label: `Parallel Execution Proof (${TARGET_GIGAGAS_PER_SEC} Ggas/s target)`,
         valueText: isStalled
           ? 'Paused until next cut (lanes keep streaming)'
           : `${currentAppQcWeight}/${TOTAL_COMMITTEE_WEIGHT} · ${ctx.profile.gigagasRate.toFixed(1)} Ggas/s · -${ctx.mergeResult.droppedDuplicateHashes.length} dupes`,
         fillPct: isStalled ? 10 : clamp(currentAppQcWeight, 0, 100),
         thresholdPct: cutThreshold,
-        thresholdLabel: `AppQC (${cutThreshold})`,
+        thresholdLabel: `2/3+ (${cutThreshold})`,
         tone: isStalled
           ? 'neutral'
           : appQcCleared

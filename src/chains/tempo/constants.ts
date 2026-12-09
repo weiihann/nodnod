@@ -180,73 +180,73 @@ export const TEMPO_REFS = {
 } as const;
 
 export const TEMPO_GUIDE: ProtocolGuideData = {
-  title: 'Tempo Simplex BFT in 550ms Views',
+  title: 'Tempo Simplex BFT in 550ms Rounds',
   subtitle:
-    '3-hop single-slot finality with BLS12-381 threshold VRF, deferred certification, and TIP-20 payment lanes',
+    '3-step single-slot finality with random leader election, deferred transaction verification, and dedicated stablecoin payment lanes',
   mascotNote:
-    'Tempo has no official mascot, so nodnod uses a custom pastel coral songbird/finch avatar to chirp through 550ms Simplex views in 8-second slow motion.',
-  whyHeading: 'Why Simplex achieves 3-hop single-slot finality safely',
+    'Tempo has no official mascot, so nodnod uses a custom pastel coral songbird/finch avatar to chirp through 550ms Simplex rounds in 8-second slow motion.',
+  whyHeading: 'Why Tempo finalizes in 3 fast steps without forks',
   whyBody:
-    'Every view elects a fresh leader via BLS12-381 threshold VRF (elector::Random<Sha256>). Hop 1 proposes a block, Hop 2 gathers >= 2f+1 Notarize votes into a Notarization certificate and runs T14 deferred certify(c), and Hop 3 gathers >= 2f+1 Finalize votes for irreversible finality that also recursively finalizes any unfinalized ancestors. An honest validator never casts both Nullify(v) and Finalize(c, v), guaranteeing safety across timeout races.',
+    'Every round picks a fresh random leader. Step 1 proposes a block, Step 2 collects 3-of-4 validator approvals so validators verify transactions before finalizing, and Step 3 collects 3-of-4 finalization votes to lock the block permanently (along with any earlier unfinalized blocks). An honest validator never both skips and finalizes the same round, which keeps the chain safe even during tight timeouts.',
   clockItems: [
     {
-      label: 'Hop 1 · VRF Propose & Lanes',
+      label: 'Step 1 · Leader Proposes & Payment Lanes',
       timing: '0ms–140ms',
       detail:
-        'BLS12-381 threshold VRF selects the view leader. The leader packs TIP-20 stablecoin payments alongside general EVM tx capped at 30M gas and broadcasts Notarize(Proposal).',
+        'A verifiable random draw picks the round leader. The leader packs stablecoin payments alongside general smart-contract traffic capped at 30M gas and broadcasts the proposal.',
     },
     {
-      label: 'Hop 2 · Notarize & T14 Certify',
+      label: 'Step 2 · Accept & Verify Transactions',
       timing: '140ms–275ms',
       detail:
-        'Validators verify parent certificates and cast Notarize(c, v). Reaching N3f1 quorum (n - floor((n-1)/3), 3 of 4) forms a Notarization cert and triggers T14 VerificationMode::Deferred certify(c).',
+        'Validators check the previous certificate and approve the proposal. Once 3 of 4 validators agree, the proposal is accepted and validators verify transactions before finalizing.',
     },
     {
-      label: 'Hop 3 · Finalize or Nullify',
+      label: 'Step 3 · Finalize or Skip (Timeout)',
       timing: '275ms–415ms',
       detail:
-        'Honest validators advance to view v+1 and cast Finalize(c, v) only if they have not cast Nullify(v) and observed zero equivocation. Stalled views time out at 1200ms (leader) or 2000ms (cert) to cast Nullify(v).',
+        'Honest validators move to the next round and cast a Finalize vote only if they have not skipped the round and saw no double-signing. If a leader stalls past 1,200ms (or certification passes 2,000ms), validators vote to skip.',
     },
     {
-      label: 'Commit · Single-Slot Finality',
+      label: 'Step 4 · Permanent Single-Slot Finality',
       timing: '415ms–550ms',
       detail:
-        'Reaching quorum Finalize votes seals a Finalization certificate in 550ms (50–300ms network budget) and recursively finalizes any notarized ancestor chain.',
+        'Once 3 of 4 finalize votes arrive, the block locks permanently in 550ms (50–300ms network budget) and automatically finalizes any earlier accepted blocks behind it.',
     },
   ],
   castItems: [
     {
       name: 'PrestoFinch & Committee',
-      badge: 'BLS12-381 VRF',
+      badge: 'RANDOM LEADER',
       detail:
-        'Custom nodnod coral finch validators hold MinSig BLS12-381 threshold shares under namespace b"TEMPO" (up to 128 peers) refreshed every 21,600-block epoch via on-chain Feldman-Desmedt DKG.',
+        'Custom nodnod coral finch validators share threshold signing keys (up to 128 peers) that rotate automatically every 21,600-block epoch (~3.3 hours) via on-chain key generation.',
       tone: 'accent',
     },
     {
-      name: 'N3f1 Quorum Gate',
-      badge: 'n - floor((n-1)/3)',
+      name: 'Supermajority Gate',
+      badge: '3 of 4 needed',
       detail:
-        'Simplex requires >= 2f+1 signatures (3 of 4, 5 of 7, 7 of 10) for Notarization, Finalization, and Nullification certificates.',
+        'Needs 3 of 4 validators to agree (or 5 of 7, 7 of 10 in larger sets) before accepting a proposal, locking finality, or skipping a stalled round.',
       tone: 'positive',
     },
     {
-      name: 'Safety Invariant Guard',
-      badge: 'NO NULLIFY+FINALIZE',
+      name: 'Safety Rule Guard',
+      badge: 'NO SKIP + FINALIZE',
       detail:
-        'Honest validators refuse Finalize(c, v) after casting Nullify(v) or spotting equivocation. Byzantine proofs (ConflictingNotarize, ConflictingFinalize, NullifyFinalize) block peers for 4 hours.',
+        'Honest validators never both skip and finalize the same round, and refuse to finalize if they spot double-signing. Proven double-signers are banned for 4 hours.',
       tone: 'warning',
     },
     {
-      name: 'TIP-20 Payment Lanes',
+      name: 'Stablecoin Payment Lanes',
       badge: '30M GENERAL CAP',
       detail:
-        'TEMPO_T1_GENERAL_GAS_LIMIT caps general EVM gas at 30M so remaining block gas stays reserved for TIP-20 stablecoin payments priced in PATH_USD attodollars.',
+        'General smart-contract gas is capped at 30M so the rest of every block stays reserved for stablecoin payments priced in tiny dollar fractions.',
       tone: 'positive',
     },
   ],
-  deepDiveHeading: 'On-Chain Feldman-Desmedt DKG & T14 Deferred Verification',
+  deepDiveHeading: 'On-Chain Key Rotation & Deferred Transaction Checks',
   deepDiveBody:
-    'During EpochPhase::Early, dealers embed Feldman-Desmedt BLS12-381 DKG logs in block extra_data so the next committee derives an OnchainDkgOutcome deterministically at the 21,600-block (~3.3h) boundary. Meanwhile, T14 VerificationMode::Deferred validates payload execution during certify(c) on notarization, keeping the 550ms critical path lean.',
+    'Early in each 21,600-block (~3.3h) epoch, validators embed threshold key-generation messages right inside block headers so the next committee refreshes its signing keys cleanly at the epoch boundary. Meanwhile, validators verify transactions right after a proposal is accepted rather than holding up Step 1 gossip, keeping the 550ms critical path fast.',
   sourceLabel: `tempoxyz/tempo @ ${TEMPO_COMMIT.slice(0, 8)} · commonware @ ${COMMONWARE_COMMIT.slice(0, 8)}`,
   references: [
     TEMPO_REFS.simplexProtocol,

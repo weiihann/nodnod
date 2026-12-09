@@ -167,37 +167,37 @@ export const SEI_REFS = {
 } as const;
 
 export const SEI_GUIDE: ProtocolGuideData = {
-  title: 'Sei Giga Autobahn BFT in ~250ms Cuts',
-  subtitle: 'Parallel f+1 data lanes decoupled from 2f+1 consensus cuts and async EVM execution',
+  title: 'Sei Giga Autobahn BFT in ~250ms Checkpoints',
+  subtitle: 'Parallel > 1/3 data lanes decoupled from 2/3+ global ordering cuts and async EVM execution',
   mascotNote:
-    'SeiyanPanda ties on the speed headband and runs parallel 150ms data lanes in 8-second slow motion so you can watch f+1 PoA certificates, RoadBlock cuts, non-blocking timeouts, and tip-priority merges.',
-  whyHeading: 'Why Autobahn eliminates post-timeout throughput hangovers',
+    'SeiyanPanda ties on the speed headband and runs parallel 150ms data lanes in 8-second slow motion so you can watch data-availability receipts, global checkpoints, non-blocking timeouts, and tip-priority merges.',
+  whyHeading: 'Why Sei Giga never loses throughput after a leader timeout',
   whyBody:
-    'In classic leader-bound BFT, a stalled proposer halts transaction dissemination until view change completes. Sei Giga separates data dissemination into independent per-validator lanes certified by f+1 Proof-of-Availability (LaneQC) every 150ms. Even when a Cut Leader stalls for 1500ms, lanes keep streaming blocks so the next cut commits the accumulated LaneRange [first, next) in one shot.',
+    'In classic leader-bound chains, a stalled leader freezes transaction flow until a new leader takes over. Sei Giga separates data sharing into independent parallel lanes that stream every 150ms and earn a data availability receipt once > 1/3 stake confirms the data is stored. Even if a checkpoint leader stalls for 1,500ms, every lane keeps running so the next global checkpoint orders all new blocks from each lane in one sweep.',
   clockItems: [
     {
-      label: 'Q1 · Parallel Data Lanes',
+      label: 'Step 1 · Parallel Data Lanes',
       timing: 'Every 150ms',
       detail:
-        'Every validator independently proposes lane batches every 150ms in parallel rather than waiting on a single consensus proposer.',
+        'Each validator streams its own parallel lane batches every 150ms instead of waiting on a single global leader.',
     },
     {
-      label: 'Q2 · f+1 LaneQC PoA',
-      timing: '34 / 100 stake',
+      label: 'Step 2 · Data Availability Receipt',
+      timing: '> 1/3 stake (34/100)',
       detail:
-        'Each lane batch needs only f+1 (> 1/3) votes for a LaneQC Proof of Availability, guaranteeing at least one honest replica stores the batch and its prefix.',
+        'Each lane batch needs just > 1/3 stake (34 of 100) to confirm the lane data is stored — enough to guarantee at least one honest validator holds the batch and its history.',
     },
     {
-      label: 'Q3 · 2f+1 RoadBlock Cut',
-      timing: '>= 200ms (~250ms)',
+      label: 'Step 3 · Global Ordering Checkpoint',
+      timing: 'Every ~250ms (>= 200ms)',
       detail:
-        'The Cut Leader packs certified lane tips into a compact RoadBlockHeader. sei-chain runs 2-phase PrepareQC -> CommitQC (>= 2f+1); SOSP Autobahn also defines a 1-round 3f+1 (100%) FastCommit.',
+        'The checkpoint leader packs the latest certified lane tips into a compact global cut approved by 2/3+ votes (67 of 100), with a 100% unanimous fast-track option.',
     },
     {
-      label: 'Q4 · Tip Merge & AppQC',
-      timing: 'Async 5 Gigagas',
+      label: 'Step 4 · Tip Merge & Execution Proof',
+      timing: 'Async 5 Gigagas/s',
       detail:
-        'Executors fetch any missing lane payloads off-path, sort committed lanes by descending max tx tip (tie-break replica index), drop duplicate hashes, execute parallel EVM, and seal AppQC (>= 2f+1).',
+        'Executors fetch any missing lane batches off the critical path, sort lanes by highest transaction tip (tie-broken by lane index), drop duplicates, run parallel EVM, and seal a 2/3+ execution proof.',
     },
   ],
   castItems: [
@@ -205,34 +205,34 @@ export const SEI_GUIDE: ProtocolGuideData = {
       name: 'SeiyanPanda & Lane Proposers',
       badge: '150ms LANES',
       detail:
-        'Up to 100 validators run asynchronous parallel data lanes. Each LaneQC chains its own prefix without global BFT coordination.',
+        'Up to 100 validators run independent parallel data lanes, chaining their own batches without waiting for global consensus.',
       tone: 'accent',
     },
     {
-      name: 'LaneQC Proof-of-Availability',
-      badge: 'f+1 (34/100)',
+      name: 'Data Availability Receipt',
+      badge: '> 1/3 (34/100)',
       detail:
-        'Committee.LaneQuorum() = faulty + 1. Lowering PoA to f+1 avoids waiting for 2f+1 during data dissemination while preserving guaranteed honest retrieval.',
+        'Needs only > 1/3 stake (f+1) to confirm lane data is stored, keeping data sharing lightweight while guaranteeing honest retrieval.',
       tone: 'positive',
     },
     {
-      name: 'RoadBlockHeader Cut & TimeoutQC',
-      badge: '2f+1 (67/100)',
+      name: 'Global Checkpoint & Timeout',
+      badge: '2/3+ (67/100)',
       detail:
-        'PrepareQC, CommitQC, and FullTimeoutVote -> TimeoutQC (1500ms) all require total - faulty (>= 2f+1). Each cut commits up to 10 blocks per lane.',
+        'Global ordering checkpoints and 1,500ms leader timeouts require 2/3+ votes (67 of 100). Each checkpoint commits up to 10 new blocks per lane.',
       tone: 'warning',
     },
     {
-      name: 'Async Block-STM & AppQC',
+      name: 'Async Parallel EVM & Execution Proof',
       badge: 'TIP MERGE',
       detail:
-        'Deterministic tip-priority lane ordering with cross-lane duplicate tx pruning feeds parallel EVM execution targeting 5 gigagas/sec before 2f+1 AppQC.',
+        'Deterministic tip-priority ordering with duplicate removal feeds parallel EVM execution targeting 5 gigagas/sec before 2/3+ agree on final state.',
       tone: 'positive',
     },
   ],
-  deepDiveHeading: 'Deterministic Tip-Priority Merge & Async AppQC (arXiv:2505.14914 §4.1)',
+  deepDiveHeading: 'Deterministic Tip-Priority Merge & Async Execution Proof',
   deepDiveBody:
-    'After CommitQC fixes global cut order, execution runs completely off the consensus critical path. Replicas pull any missing lane bodies referenced by LaneQC pointers, sort newly committed lanes by highest transaction tip descending (breaking ties by ascending replica index), preserve intra-lane ordering, skip duplicate transaction hashes already executed in higher-priority lanes, execute in parallel, and certify the state root via >= 2f+1 AppQC.',
+    'Once a 2/3+ global checkpoint fixes the order of all lanes, execution runs completely off the consensus critical path. Validators pull any missing lane batches referenced by the receipt pointers, sort the newly ordered lanes by highest transaction tip (breaking ties by lane index), keep each lane’s internal order intact, skip duplicate transactions already run in an earlier lane, execute in parallel, and seal the final state with 2/3+ agreement.',
   sourceLabel: `${SEI_REPO} @ ${SEI_COMMIT.slice(0, 8)}`,
   references: [
     SEI_REFS.laneQuorum,

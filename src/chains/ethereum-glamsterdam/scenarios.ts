@@ -14,13 +14,13 @@ export const GLAMSTERDAM_SCENARIOS: readonly ScenarioDefinition[] = [
     shortName: 'Live',
     outcomeBadge: 'LIVE',
     summary:
-      'Continuous deterministic mainnet-cadence stream cycling through ePBS slots, occasional payload or DA hiccups, missed blocks, and Casper FFG epoch boundaries.',
+      'A steady 12-second stream of Ethereum slots cycling through healthy blocks, occasional late reveals or missing blob data, missed slots, and epoch finality.',
     learningGoal:
-      'Observe how steady 12-second Gloas quarters compose into fork-choice head transitions and epoch finality.',
+      'Watch how four 3-second slot quarters drive fork choice and epoch finality.',
     highlights: [
-      'Deterministic seeded slot stream across epochs',
+      'Repeatable seeded slot stream across epochs',
       'Realistic mix of FULL, EMPTY, and MISSED slots',
-      'Live builder balance and Casper FFG checkpoint progression',
+      'Live builder balances and checkpoint finality',
     ],
     references: [
       LIGHTHOUSE_REFS.forkGloas,
@@ -34,13 +34,13 @@ export const GLAMSTERDAM_SCENARIOS: readonly ScenarioDefinition[] = [
     shortName: 'Happy FULL',
     outcomeBadge: 'FULL',
     summary:
-      'Builders bid before slot 0, the proposer commits timely with 40% boost, the winning builder reveals payload + 128 PeerDAS columns at 6s, and the 512-validator PTC approves (> 256).',
+      'Builders bid before 0s, the proposer lands a timely header with a 40% boost, the winning builder reveals the transactions and 128 blob slices before 6s, and over 256 of 512 timeliness inspectors approve.',
     learningGoal:
-      'Trace the full 4-quarter ePBS lifecycle from bid gossip to (B, FULL) fork-choice head.',
+      'Follow a complete 4-quarter slot from pre-slot bidding to a FULL block.',
     highlights: [
-      'Timely BeaconBlockGloas (< 3000ms) receives 40% proposer boost',
-      'Same-slot attestations lock data.index = 0 on (B, PENDING)',
-      'PTC votes > 256 on both payload timeliness and PeerDAS DA',
+      'A timely beacon block (under 3s) earns a 40% proposer boost',
+      'Validators cast header votes at 3s and lock in the builder payment',
+      'Over 256 of 512 timeliness inspectors approve both transactions and blobs',
     ],
     references: [
       LIGHTHOUSE_REFS.signedExecutionPayloadBid,
@@ -55,13 +55,13 @@ export const GLAMSTERDAM_SCENARIOS: readonly ScenarioDefinition[] = [
     shortName: 'Late EMPTY',
     outcomeBadge: 'EMPTY',
     summary:
-      'The beacon block lands on time and earns >= 60% attestations, but the builder withholds the execution payload past the 9s PTC deadline. The chain moves to (B, EMPTY) while the builder is still charged.',
+      'The beacon block arrives on time and passes 60% validator support, but the builder withholds the transactions past 9s. The chain moves forward on an EMPTY block while the builder still pays.',
     learningGoal:
-      'See why ePBS decouples consensus liveness from builder execution delivery and still enforces unconditional payment above 60% quorum.',
+      'See how splitting header and transactions keeps the chain moving even when a builder disappears.',
     highlights: [
-      'PTC untimely votes exceed 256, forcing shouldBuildOnFull = false',
-      'Next proposer extends (B, EMPTY) instead of stalling the chain',
-      'Unpaid builder bid is still charged at epoch boundary (>= 60% weight)',
+      'Over 256 inspectors mark the transactions missing, forcing an EMPTY block',
+      'The next proposer builds on EMPTY instead of stalling the chain',
+      'The builder still pays its bid at epoch close because support reached 60%',
     ],
     references: [
       LIGHTHOUSE_REFS.ptcTimeliness,
@@ -71,17 +71,17 @@ export const GLAMSTERDAM_SCENARIOS: readonly ScenarioDefinition[] = [
   },
   {
     id: 'da-failure-empty',
-    name: 'PeerDAS Failure (EMPTY)',
+    name: 'Missing Blob Data (EMPTY)',
     shortName: 'DA Failure',
     outcomeBadge: 'EMPTY',
     summary:
-      'The execution payload envelope arrives on time, yet fewer than half of the 128 PeerDAS blob columns propagate. PTC approves timeliness (> 256) but rejects data availability, routing fork choice to (B, EMPTY).',
+      'The transaction block arrives on time, but too few of the 128 blob data slices reach validators. The 512 inspectors approve the transactions (> 256) yet reject blob availability, forcing an EMPTY block.',
     learningGoal:
-      'Understand that both payload timeliness AND PeerDAS blob availability (> 256 PTC votes each) are independently required for (B, FULL).',
+      'See that both transactions and blob data slices must independently pass > 256 votes for a FULL block.',
     highlights: [
-      'Payload present votes pass (> 256) while blob DA votes fail',
-      'Only 42 / 128 PeerDAS columns reach validators by 9000ms',
-      'payloadDataAvailability(false) forces shouldBuildOnFull = false',
+      'Transaction delivery passes (> 256 votes) while blob availability fails',
+      'Only 42 of 128 blob data slices (PeerDAS) arrive by 9s',
+      'Failed blob checks force the next proposer onto an EMPTY block',
     ],
     references: [
       LIGHTHOUSE_REFS.peerDasColumns,
@@ -92,17 +92,17 @@ export const GLAMSTERDAM_SCENARIOS: readonly ScenarioDefinition[] = [
   },
   {
     id: 'missed-block',
-    name: 'Missed Block (data.index = 1)',
+    name: 'Missed Block (Fallback Vote)',
     shortName: 'Missed Slot',
     outcomeBadge: 'MISSED',
     summary:
-      'The slot proposer is offline and emits no BeaconBlockGloas. At 3s, attesters cast non-same-slot votes targeting the ancestor block with overloaded data.index = 1 for (ancestor, FULL).',
+      'The proposer is offline and publishes no beacon block. At 3s, validators switch to voting on the previous block to confirm whether its transactions landed as FULL or EMPTY.',
     learningGoal:
-      'Learn how Gloas overloads attestation data.index = 1/0 on non-same-slot votes to weigh (ancestor, FULL) vs (ancestor, EMPTY) directly.',
+      'See how validators use missed slots to reinforce whether the previous block was FULL or EMPTY.',
     highlights: [
-      'Same-slot votes require data.index = 0 on (B, PENDING)',
-      'Missed-slot votes set data.index = 1 to support (ancestor, FULL)',
-      'No payload envelope or PTC vote occurs for the empty slot',
+      'Normal slots carry a header vote on the current pending block',
+      'When a slot is missed, validators cast a fallback vote on the previous block',
+      'No transaction reveal or timeliness check runs for a missed slot',
     ],
     references: [
       LIGHTHOUSE_REFS.attestationDataIndex,
@@ -112,17 +112,17 @@ export const GLAMSTERDAM_SCENARIOS: readonly ScenarioDefinition[] = [
   },
   {
     id: 'proposer-reorg',
-    name: 'Proposer Reorg (< 2000ms)',
+    name: 'Proposer Reorg (< 2s)',
     shortName: 'Proposer Reorg',
     outcomeBadge: 'REORGED',
     summary:
-      'Slot s-1 arrived late (>= 3000ms) with weak attestation support (< 20%) on top of a strong ancestor (> 160%). Slot s proposes early (< 2000ms), orphaning the late block.',
+      'The previous block arrived late (3.42s) with weak support (14%, under 20%) on top of a strong grandparent (178%, over 160%). The new proposer publishes early at 0.72s (under 2s) and replaces the late block.',
     learningGoal:
-      'Inspect all 7 Lighthouse proposer reorg preconditions including the 2000ms cutoff, 20% head ceiling, and 160% parent weight floor.',
+      'Check all 7 safety rules for replacing a late block, including the 2s cutoff, 20% weak-head cap, and 160% strong-parent floor.',
     highlights: [
-      'Late previous head (3420ms, 14% weight) fails timely threshold',
-      'Current proposer publishes at 720ms (< 2000ms reorg cutoff)',
-      'Weak late branch is orphaned in the virtual fork-choice tree',
+      'Late previous block (3420ms, 14% support) missed the 3s timeliness cutoff',
+      'Current proposer publishes at 720ms (well under the 2s cutoff)',
+      'The weak late branch is orphaned in the 3-state fork-choice tree',
     ],
     references: [
       LIGHTHOUSE_REFS.proposerReorg,
@@ -136,13 +136,13 @@ export const GLAMSTERDAM_SCENARIOS: readonly ScenarioDefinition[] = [
     shortName: 'Epoch Finality',
     outcomeBadge: 'FINALIZED',
     summary:
-      'Slot 31 closes the epoch: Casper FFG checks 2/3 supermajority across two consecutive epochs to finalize, and process_builder_pending_payments settles unpaid bids with >= 60% weight.',
+      'Slot 31 closes the epoch. Two consecutive epochs with 2/3 validator support finalize a checkpoint, and unpaid builder bids with at least 60% block support are charged automatically.',
     learningGoal:
-      'Connect per-slot ePBS auctions to epoch-level builder accounting and Casper FFG checkpoint finalization.',
+      'Connect per-slot builder auctions to epoch-end payment settlement and irreversible finality.',
     highlights: [
-      'Casper FFG shifts justificationBits and finalizes after 2 consecutive epochs',
-      'Deferred parent payload settles on delivery; withheld EMPTY slots charge at >= 60%',
-      'Builder balances update deterministically across the epoch boundary',
+      'Two consecutive justified epochs (2/3+ votes each) finalize permanently',
+      'Delivered blocks settle on time; withheld empty slots charge at 60%+ support',
+      'Builder balances update cleanly at the epoch boundary',
     ],
     references: [
       LIGHTHOUSE_REFS.casperFfg,
@@ -327,7 +327,7 @@ export function createScenarioBlueprint(input: {
         ptcPayloadPresentVotes: 486,
         ptcBlobDataAvailableVotes: 481,
         scenarioNote:
-          'Timely block, full 128 PeerDAS columns, and > 256 PTC votes confirm (B, FULL).',
+          'Timely block, all 128 blob slices (PeerDAS), and > 256 timeliness votes confirm a FULL block.',
       };
     }
 
@@ -358,7 +358,7 @@ export function createScenarioBlueprint(input: {
         ptcPayloadPresentVotes: 112,
         ptcBlobDataAvailableVotes: 94,
         scenarioNote:
-          'Builder withheld payload past 9s; PTC votes untimely (> 256), forcing (B, EMPTY) while charging the bid at epoch boundary.',
+          'The builder withheld transactions past 9s. Over 256 inspectors mark it late, moving to EMPTY while still charging the bid at epoch close.',
       };
     }
 
@@ -389,7 +389,7 @@ export function createScenarioBlueprint(input: {
         ptcPayloadPresentVotes: 468,
         ptcBlobDataAvailableVotes: 164,
         scenarioNote:
-          'Payload arrived timely (468 > 256), but only 42 / 128 PeerDAS columns propagated; PTC DA rejection forces (B, EMPTY).',
+          'Transactions arrived on time (468 > 256), but only 42 of 128 blob slices reached validators. Failed blob checks force an EMPTY block.',
       };
     }
 
@@ -418,7 +418,7 @@ export function createScenarioBlueprint(input: {
         ptcPayloadPresentVotes: 0,
         ptcBlobDataAvailableVotes: 0,
         scenarioNote:
-          'Proposer offline: attesters cast non-same-slot votes targeting the ancestor with data.index = 1 for (ancestor, FULL).',
+          'Proposer offline. Validators switch to a fallback vote confirming the previous block as FULL.',
       };
     }
 
@@ -458,7 +458,7 @@ export function createScenarioBlueprint(input: {
         ptcPayloadPresentVotes: 479,
         ptcBlobDataAvailableVotes: 474,
         scenarioNote:
-          'Early proposal (720ms < 2000ms) reorgs weak late head from slot s-1 (3420ms, 14% weight < 20%) onto strong ancestor (178% > 160%).',
+          'Early block at 720ms (under 2s) replaces the weak late block from the previous slot (3420ms, 14% support) on a strong grandparent (178%).',
       };
     }
 
@@ -489,7 +489,7 @@ export function createScenarioBlueprint(input: {
         ptcPayloadPresentVotes: 491,
         ptcBlobDataAvailableVotes: 488,
         scenarioNote:
-          'Epoch boundary slot: Casper FFG finalizes 2 consecutive justified epochs and settles unpaid builder pending payments above 60% weight.',
+          'Epoch boundary slot. Two consecutive justified epochs finalize, and unpaid builder bids above 60% support settle automatically.',
       };
     }
 

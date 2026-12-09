@@ -1,8 +1,6 @@
 import type { ProtocolScenario } from '../../core/protocol.ts';
 import {
-  DELTA_MS,
   EXECUTION_DELAY,
-  LOCAL_PROCESSING_MS,
   ROUND_TIMEOUT_MS,
   VOTE_PACE_MS,
 } from './constants.ts';
@@ -50,62 +48,62 @@ export const MONAD_SCENARIOS: readonly ProtocolScenario[] = [
     badge: 'LIVE',
     badgeTone: 'accent',
     summary:
-      'Continuous 300ms MonadBFT rounds in slow motion, weaving happy 2-chain commits with occasional Pacemaker timeouts, Tip re-proposals, NEC recovery, and commit pauses.',
+      'Steady 300ms rounds played in slow motion, mixing smooth 2-round commits with occasional 700ms timeouts, tip re-proposals, missing-tip recovery, and commit pauses.',
     watchFor:
-      'Watch RaptorCast chunks fan out, > 1/3 and > 2/3 stake meters cross thresholds, and execution trail consensus by 3 blocks.',
+      'Watch 2-hop chunks fan out, > 1/3 and > 2/3 stake meters cross their lines, and transaction execution trail consensus by 3 blocks.',
   },
   {
     id: 'happy-2chain',
     shortLabel: '2-Chain Happy',
-    name: 'Happy 2-Chain Finality',
+    name: 'Happy 2-Round Finality',
     badge: '600ms FINAL',
     badgeTone: 'positive',
-    summary: `Leader broadcasts via 2.5x RaptorCast in ${VOTE_PACE_MS}ms. Consecutive QCs (qc.round == parent_qc.round + 1) finalize B(r-1) in ~600ms while execution settles seq_num - ${EXECUTION_DELAY}.`,
+    summary: `The leader broadcasts chunks in a ${VOTE_PACE_MS}ms round. Two consecutive approvals finalize the previous block in ~600ms while transactions finish executing ${EXECUTION_DELAY} blocks behind consensus.`,
     watchFor:
-      'Notice the consecutive QC check turning green as both > 1/3 and > 2/3 stake lock in and B(r-1) moves from Voted to Finalized.',
+      'Watch the consecutive-round check turn green as stake crosses > 1/3 and > 2/3 and the previous block locks in as Finalized.',
   },
   {
     id: 'timeout-tc',
     shortLabel: 'Timeout TC',
-    name: 'Pacemaker Timeout & TC',
+    name: 'Leader Stall & Timeout Proof',
     badge: '700ms TC',
     badgeTone: 'warning',
-    summary: `When a leader stalls, remote timeouts crossing > 1/3 trigger Pacemaker amplification until > 2/3 forms a Timeout Certificate (TC) at 3*${DELTA_MS} + ${VOTE_PACE_MS} + ${LOCAL_PROCESSING_MS} = ${ROUND_TIMEOUT_MS}ms.`,
+    summary: `When a leader goes silent, over 1/3 timeouts speed up recovery until over 2/3 stake signs a Timeout proof at ${ROUND_TIMEOUT_MS}ms and advances to the next round.`,
     watchFor:
-      'Watch the > 1/3 honest amplification line trigger first, then the > 2/3 TC seal capture the highest HighExtend across validators.',
+      'Watch the > 1/3 trigger fire first, then the > 2/3 timeout proof lock in the highest seen block across validators.',
   },
   {
     id: 'tail-fork-repropose',
     shortLabel: 'Tail-Fork Guard',
-    name: 'Tail-Fork Tip Re-Proposal',
+    name: 'Surviving Tip Re-Proposal',
     badge: 'RE-PROPOSE',
     badgeTone: 'accent',
     summary:
-      'TC.high_extend points to a surviving Tip(B). Because the next leader holds coherent B, MonadBFT forces re-proposal with proposal_round = r, block_round = r-1 and skips vote_pace.',
+      'A timeout proof points to an unconfirmed block tip from the previous round. Because the next leader has that block, it must re-propose it right away and validators skip the 300ms pacing wait.',
     watchFor:
-      'See the surviving Tip carried forward instead of forked away, preserving liveness without dropping committed user transactions.',
+      'See the surviving tip carried forward instead of dropped, protecting user transactions from being orphaned.',
   },
   {
     id: 'nec-recovery',
     shortLabel: 'NEC Recovery',
-    name: 'RoundRecovery & NEC',
+    name: 'Missing Tip & No-Endorsement Proof',
     badge: 'NEC > 2/3',
     badgeTone: 'danger',
     summary:
-      'TC.high_extend references an unavailable Tip. The leader broadcasts RoundRecoveryMessage, validators lock Safety::no_endorse, and > 2/3 NoEndorsementMessages forge an NEC for a fresh block.',
+      'A timeout points to a block tip nobody received. The leader asks validators to confirm the tip is missing, and once over 2/3 stake signs a No-Endorsement proof, a fresh block is cleared.',
     watchFor:
-      'Track Safety::no_endorse locking on validators before > 2/3 NEC unlocks a clean proposal extending TC.high_extend.qc().',
+      'Watch over 2/3 stake agree the missing tip cannot be certified before the leader builds a clean fresh block.',
   },
   {
     id: 'non-consecutive-pause',
     shortLabel: '2-Chain Pause',
-    name: 'Non-Consecutive Commit Pause',
+    name: 'Skipped-Round Finality Pause',
     badge: 'PAUSED',
     badgeTone: 'warning',
     summary:
-      'A QC forms after a skipped round, so qc.round != parent_qc.round + 1. Voting succeeds, yet QuorumCertificate::get_committable_id pauses finality until two consecutive QCs appear.',
+      'Over 2/3 stake approves a block right after a skipped round. Block production continues, but finality pauses until two consecutive rounds both earn approvals.',
     watchFor:
-      'Observe > 2/3 QC succeeding while the 2-chain commit rule stays paused until the next consecutive round restores finality.',
+      'Watch the > 2/3 approval succeed while 2-round finality waits for the next consecutive round.',
   },
 ];
 
@@ -125,8 +123,8 @@ export const MONAD_MODE_PROFILES: Readonly<Record<MonadRoundMode, MonadModeProfi
     txCount: 3_420,
     gasMillions: 138,
     payloadMb: 1.36,
-    note: 'Consecutive QC(r) + QC(r-1) commits B(r-1) in 2 rounds (~600ms) while EVM executes seq_num - 3.',
-    keeperCallout: 'Two consecutive QCs! B(r-1) is finalized and seq_num - 3 settled.',
+    note: 'Two consecutive majority approvals finalize the previous block in ~600ms while execution settles 3 blocks behind.',
+    keeperCallout: 'Two approvals in a row! Previous block finalized and execution caught up 3 blocks behind.',
   },
   'timeout-tc': {
     mode: 'timeout-tc',
@@ -143,8 +141,8 @@ export const MONAD_MODE_PROFILES: Readonly<Record<MonadRoundMode, MonadModeProfi
     txCount: 0,
     gasMillions: 0,
     payloadMb: 0,
-    note: `Leader stalled; > 1/3 remote timeouts amplify PhaseHonest::Zero -> One and > 2/3 seals TC at ${ROUND_TIMEOUT_MS}ms.`,
-    keeperCallout: 'Pacemaker hit 700ms! > 1/3 amplified timeouts into a > 2/3 TC.',
+    note: `Leader stalled. Over 1/3 timeouts sped up recovery and over 2/3 stake sealed a Timeout proof at ${ROUND_TIMEOUT_MS}ms.`,
+    keeperCallout: '700ms timeout hit! Over 2/3 stake signed a timeout proof to move on.',
   },
   'tail-fork-repropose': {
     mode: 'tail-fork-repropose',
@@ -161,8 +159,8 @@ export const MONAD_MODE_PROFILES: Readonly<Record<MonadRoundMode, MonadModeProfi
     txCount: 3_180,
     gasMillions: 124,
     payloadMb: 1.22,
-    note: 'TC.high_extend = Tip(B) is coherent: leader re-proposes B with last_round_tc and fast post-timeout voting skips vote_pace.',
-    keeperCallout: 'Tail-fork blocked! Surviving Tip re-proposed with last_round_tc.',
+    note: 'The leader holds the surviving tip from the timeout proof, re-proposes it immediately, and validators skip the 300ms wait.',
+    keeperCallout: 'Tail-fork blocked! The surviving tip was re-proposed instead of dropped.',
   },
   'nec-recovery': {
     mode: 'nec-recovery',
@@ -179,8 +177,8 @@ export const MONAD_MODE_PROFILES: Readonly<Record<MonadRoundMode, MonadModeProfi
     txCount: 2_890,
     gasMillions: 112,
     payloadMb: 1.08,
-    note: 'Tip unavailable: RoundRecoveryMessage locks Safety::no_endorse and > 2/3 NEC unlocks a fresh proposal on TC.high_extend.qc().',
-    keeperCallout: 'Safety::no_endorse locked! > 2/3 NEC cleared a fresh proposal.',
+    note: 'The previous tip is missing. Over 2/3 stake signed a No-Endorsement proof, clearing a fresh block on the last confirmed block.',
+    keeperCallout: 'Over 2/3 agreed the missing tip is gone and cleared a fresh block!',
   },
   'non-consecutive-pause': {
     mode: 'non-consecutive-pause',
@@ -197,8 +195,8 @@ export const MONAD_MODE_PROFILES: Readonly<Record<MonadRoundMode, MonadModeProfi
     txCount: 3_510,
     gasMillions: 141,
     payloadMb: 1.4,
-    note: 'QC(r) formed on parent_qc(r-2): non-consecutive rounds pause 2-chain finality until QC(r+1) lands consecutively.',
-    keeperCallout: 'QC formed, but qc.round != parent_qc.round + 1. Finality paused!',
+    note: 'Approval landed after a skipped round. Block production continues, while 2-round finality waits for the next consecutive round.',
+    keeperCallout: 'Block approved after a gap! Finality pauses for one more consecutive round.',
   },
 };
 

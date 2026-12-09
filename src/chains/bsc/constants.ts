@@ -159,17 +159,17 @@ export const BSC_PHASES: readonly ProtocolPhase[] = [
     endMs: 1800,
     realTimeRange: '0ms -> 150ms',
     plainEnglish:
-      'The scheduled Cabinet validator seals a Fermi block with DIFF_INTURN = 2, or a backup waits out Lorentz wiggle backoff for DIFF_NOTURN = 1.',
+      'The scheduled Cabinet validator seals a block right away with in-turn priority (+2 weight), or a backup waits out a 2-second safety pause to seal with +1 weight.',
   },
   {
     id: 'bls-vote-pool',
     stepLabel: 'Step 2',
-    shortLabel: 'BLS VotePool',
+    shortLabel: 'Fast Votes',
     startMs: 1800,
     endMs: 4200,
     realTimeRange: '150ms -> 310ms',
     plainEnglish:
-      '21 active Cabinet validators broadcast BLS fast-finality votes into the VotePool until at least 14 of 21 sign the target block.',
+      'The 21 active Cabinet validators broadcast fast-finality votes until a 2/3+ majority (14 of 21) signs the block.',
   },
   {
     id: 'attestation-justify',
@@ -179,7 +179,7 @@ export const BSC_PHASES: readonly ProtocolPhase[] = [
     endMs: 6400,
     realTimeRange: '310ms -> 410ms',
     plainEnglish:
-      'The next header embeds the VoteAttestation within BEP-590 depth <= 3, justifying target T and letting ReorgNeededWithFastFinality prefer higher justified height over raw TD.',
+      'A follow-up block bundles the validator vote certificate (allowed up to 3 blocks later), marking the target justified so fast finality outranks raw block weight.',
   },
   {
     id: 'finalize-commit',
@@ -189,6 +189,6 @@ export const BSC_PHASES: readonly ProtocolPhase[] = [
     endMs: 8000,
     realTimeRange: '410ms -> 450ms',
     plainEnglish:
-      'Two consecutive justified blocks (source + 1 === target) finalize source in ~900ms, pruning Recents up to latestFinalizedBlockNumber and advancing the 16-block turn.',
+      'Two back-to-back justified blocks permanently finalize the earlier block in ~900ms, trim the recent-signer cooldown list, and advance the 16-block turn streak.',
   },
 ];

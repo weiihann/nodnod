@@ -1,5 +1,4 @@
 import {
-  ATTESTATION_DUE_BPS_GLOAS,
   BUILDER_PAYMENT_THRESHOLD_DENOMINATOR,
   BUILDER_PAYMENT_THRESHOLD_NUMERATOR,
   EXCLUDED_FUTURE_EIPS,
@@ -8,8 +7,6 @@ import {
   LIGHTHOUSE_COMMIT,
   LIGHTHOUSE_REPO,
   NUMBER_OF_COLUMNS,
-  PAYLOAD_ATTESTATION_DUE_BPS,
-  PAYLOAD_DUE_BPS,
   PAYLOAD_TIMELY_THRESHOLD,
   PROPOSER_REORG_CUTOFF_MS,
   PROPOSER_SCORE_BOOST,
@@ -66,13 +63,13 @@ interface BayerMeter {
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const REORG_CONDITION_LABELS: Readonly<Record<ReorgConditionKey, string>> = {
-  isPreviousSlotHead: 'head.slot + 1 == current_slot',
-  withinReorgCutoff: `proposal_ms < ${PROPOSER_REORG_CUTOFF_MS}ms`,
-  headWasLate: 'head_arrived_ms >= 3000ms',
-  headIsWeak: `head_weight < ${REORG_HEAD_WEIGHT_THRESHOLD}%`,
-  parentIsStrong: `parent_pending_weight > ${REORG_PARENT_WEIGHT_THRESHOLD}%`,
-  finalityRecent: `epochs_since_finalized <= ${REORG_MAX_EPOCHS_SINCE_FINALIZATION}`,
-  checkpointsMatch: 'justified & finalized match',
+  isPreviousSlotHead: 'Head is from the previous slot',
+  withinReorgCutoff: `New block arrived early (under ${PROPOSER_REORG_CUTOFF_MS}ms)`,
+  headWasLate: 'Previous block arrived late (3s or later)',
+  headIsWeak: `Previous block has weak support (under ${REORG_HEAD_WEIGHT_THRESHOLD}%)`,
+  parentIsStrong: `Grandparent block is strong (over ${REORG_PARENT_WEIGHT_THRESHOLD}%)`,
+  finalityRecent: `Finality is recent (within ${REORG_MAX_EPOCHS_SINCE_FINALIZATION} epochs)`,
+  checkpointsMatch: 'Justified and finalized checkpoints match',
 };
 
 const REORG_CONDITION_ORDER: readonly ReorgConditionKey[] = [
@@ -92,32 +89,32 @@ interface EntityExplainerCopy {
 
 const ENTITY_EXPLAINERS: Readonly<Record<InspectableEntity['kind'], EntityExplainerCopy>> = {
   builder: {
-    title: 'An enshrined builder competing in the pre-slot auction',
-    body: 'Builders stake ETH inside Ethereum consensus so proposers no longer need external MEV-Boost relays. Whoever wins the auction before 0s must reveal the full execution payload and 128 PeerDAS blob columns by 6s, or still pay their bid once the block reaches 60% attestation weight.',
+    title: 'An in-protocol builder competing in the pre-slot auction',
+    body: 'Builders stake ETH directly inside Ethereum so proposers no longer need external relays. Whoever wins the auction before 0s must reveal the full transaction block and 128 blob data slices (PeerDAS) before 6s, or still pay their bid once the block reaches 60% validator support.',
   },
   proposer: {
     title: 'The validator chosen to seal this slot header',
-    body: 'At 0s, the proposer picks the highest builder bid and publishes a lightweight BeaconBlockGloas without waiting for execution transactions. Shipping the block on time (under 3s) grants a 40% fork-choice proposer boost so the chain stays snappy.',
+    body: 'At 0s, the proposer picks the highest builder bid and publishes a lightweight beacon block without waiting for transactions. Publishing on time (under 3s) earns a 40% fork-choice boost so the chain stays responsive.',
   },
   block: {
-    title: 'A lightweight Gloas beacon block header',
-    body: 'In Glamsterdam, the beacon block commits only to the winning builder bid and finishes settling the previous slot payload. Heavy transactions and blobs arrive separately later in the slot so consensus never stalls.',
+    title: 'A lightweight beacon block header',
+    body: 'In Glamsterdam, the beacon block commits only to the winning builder bid and finishes settling the previous slot. Heavy transactions and blob data arrive separately later in the slot so consensus never stalls.',
   },
   'fork-node': {
-    title: 'One of three virtual fork-choice outcomes for a block',
-    body: 'Lighthouse splits every beacon block into PENDING, EMPTY, and FULL virtual nodes inside ProtoNode::V29. Even if a builder fails to deliver transactions, validators simply extend (B, EMPTY) and keep Ethereum liveness intact.',
+    title: 'One of three fork-choice states for a block',
+    body: 'Each beacon block moves through three fork-choice states: PENDING (header landed), FULL (transactions and blobs arrived on time), or EMPTY (missing transactions or blobs). If a builder fails to deliver, validators build on EMPTY and keep Ethereum moving.',
   },
   ptc: {
-    title: '512 inspector bears judging execution delivery at 9s',
-    body: 'The Payload Timeliness Committee checks two things independently: did the execution payload arrive on time, and did enough PeerDAS blob columns propagate? Only when both pass strict majority (> 256 votes) does fork choice route to (B, FULL).',
+    title: '512 timeliness inspectors judging delivery at 9s',
+    body: 'The 512-validator timeliness committee checks two things separately: did the transaction block arrive on time, and did enough blob data slices spread across the network? Only when both pass a strict majority (> 256 votes) does fork choice pick FULL.',
   },
   attesters: {
-    title: 'Validators voting on the beacon chain head at 3s',
-    body: 'At 3s, slot attesters vote on (B, PENDING) using data.index = 0, or overload data.index = 1/0 on missed slots to weigh the ancestor payload. Crossing 60% committee weight guarantees the winning builder owes its bid unconditionally.',
+    title: 'Validators voting on the chain head at 3s',
+    body: 'At 3s, slot validators cast a header vote on the new block. If a slot is missed, they switch to voting on whether the previous block was FULL or EMPTY. Reaching 60% committee support locks in the winning builder payment.',
   },
   epoch: {
-    title: 'A 32-slot Casper FFG checkpoint and settlement window',
-    body: 'Every 32 slots, Ethereum tallies supermajority (>= 2/3) target votes to justify a checkpoint and finalizes it after two consecutive justified epochs. Unpaid builder bids with >= 60% block support are also settled automatically at the epoch boundary.',
+    title: 'A 32-slot checkpoint and builder settlement window',
+    body: 'Every 32 slots, Ethereum checks whether at least 2/3 of stake supported a checkpoint to justify it, then finalizes it after two consecutive justified epochs. Unpaid builder bids with 60%+ support settle automatically at epoch close.',
   },
 };
 
@@ -131,27 +128,27 @@ interface GuideQuarterItem {
 const GUIDE_QUARTERS: readonly GuideQuarterItem[] = [
   {
     window: '0s–3s',
-    bps: `0 → ${ATTESTATION_DUE_BPS_GLOAS} bps`,
+    bps: 'Quarter 1',
     title: 'Proposal',
-    desc: `Proposer commits the top builder bid into BeaconBlockGloas and earns +${PROPOSER_SCORE_BOOST}% boost if timely.`,
+    desc: `The proposer locks the top builder bid into a lightweight beacon block and earns a +${PROPOSER_SCORE_BOOST}% boost if it arrives under 3s.`,
   },
   {
     window: '3s–6s',
-    bps: `${ATTESTATION_DUE_BPS_GLOAS} bps`,
-    title: 'Attestation',
-    desc: 'Attesters vote on (B, PENDING) with data.index = 0. Hitting 60% weight locks in builder payment.',
+    bps: 'Quarter 2',
+    title: 'Validator Votes',
+    desc: 'Validators cast header votes on the pending block. Crossing 60% committee support locks in the builder payment.',
   },
   {
     window: '6s–9s',
-    bps: `${PAYLOAD_DUE_BPS} bps`,
-    title: 'Payload Reveal',
-    desc: `Winning builder reveals ExecutionPayloadEnvelope by 6s and gossips ${NUMBER_OF_COLUMNS} PeerDAS blob columns.`,
+    bps: 'Quarter 3',
+    title: 'Transaction Reveal',
+    desc: `The winning builder reveals the full transaction block before 6s and sends ${NUMBER_OF_COLUMNS} blob data slices (PeerDAS).`,
   },
   {
     window: '9s–12s',
-    bps: `${PAYLOAD_ATTESTATION_DUE_BPS} bps`,
-    title: 'PTC Verdict',
-    desc: `${PTC_SIZE} PTC bears vote on timeliness and blob DA (> ${PAYLOAD_TIMELY_THRESHOLD} each) to pick FULL or EMPTY.`,
+    bps: 'Quarter 4',
+    title: 'Timeliness Check',
+    desc: `${PTC_SIZE} timeliness inspectors vote on transactions and blobs (> ${PAYLOAD_TIMELY_THRESHOLD} each) to choose FULL or EMPTY.`,
   },
 ];
 
@@ -164,34 +161,34 @@ interface GuideCastItem {
 
 const GUIDE_CAST: readonly GuideCastItem[] = [
   {
-    name: 'Enshrined Builders',
+    name: 'Protocol Builders',
     rolePill: 'BID & REVEAL',
     tone: 'danger',
-    desc: `Stake ETH in-protocol, bid before 0s, and reveal the full ExecutionPayloadEnvelope plus ${NUMBER_OF_COLUMNS} PeerDAS blob columns before 6s.`,
+    desc: `Stake ETH directly in Ethereum, bid before 0s, and reveal the full transaction block plus ${NUMBER_OF_COLUMNS} blob data slices (PeerDAS) before 6s.`,
   },
   {
     name: 'Beacon Proposer',
     rolePill: '0s HEADER',
     tone: 'accent',
-    desc: `Picks the top bid at 0s, seals a lightweight BeaconBlockGloas header only, and earns ${PROPOSER_SCORE_BOOST}% proposer boost if timely (< 3s).`,
+    desc: `Picks the top bid at 0s, seals a lightweight beacon block header only, and earns a ${PROPOSER_SCORE_BOOST}% proposer boost if on time (under 3s).`,
   },
   {
-    name: 'Beacon Attesters',
+    name: 'Beacon Validators',
     rolePill: '3s VOTE · 60%',
     tone: 'warning',
-    desc: 'Vote on the beacon header at 3s (data.index = 0). Reaching 60% committee weight locks in the builder payment even if the builder ghosts later.',
+    desc: 'Cast header votes at 3s. Reaching 60% committee support locks in the builder payment even if the builder later disappears.',
   },
   {
-    name: `PTC (${PTC_SIZE} Inspector Bears)`,
+    name: `Timeliness Committee (${PTC_SIZE} Bears)`,
     rolePill: `9s · > ${PAYLOAD_TIMELY_THRESHOLD}`,
     tone: 'positive',
-    desc: `At 9s, vote on payload_present and blob_data_available. Strict majority (> ${PAYLOAD_TIMELY_THRESHOLD}) routes fork choice to (B, FULL) or (B, EMPTY).`,
+    desc: `At 9s, 512 inspectors check whether both transactions and blob slices arrived on time. Strict majority (> ${PAYLOAD_TIMELY_THRESHOLD} each) picks FULL; otherwise EMPTY.`,
   },
   {
-    name: 'Casper FFG Epochs',
+    name: 'Finality Checkpoints',
     rolePill: `${SLOTS_PER_EPOCH} SLOTS`,
     tone: 'plum',
-    desc: `Every ${SLOTS_PER_EPOCH} slots, >= 2/3 target votes justify a checkpoint; 2 consecutive justified epochs finalize it permanently.`,
+    desc: `Every ${SLOTS_PER_EPOCH} slots, 2/3+ validator votes justify a checkpoint. Two consecutive justified epochs finalize it permanently.`,
   },
 ];
 
@@ -207,37 +204,37 @@ const GUIDE_EXPERIMENTS: readonly GuideExperimentItem[] = [
     id: 'happy-full',
     title: 'Happy Path FULL',
     badge: 'FULL',
-    desc: 'Watch a healthy 4-quarter slot go from bid gossip to 128 PeerDAS columns and a (B, FULL) head.',
+    desc: 'Watch a healthy 4-quarter slot go from pre-slot bids to 128 blob slices and a FULL block.',
   },
   {
     id: 'late-payload-empty',
     title: 'Builder Ghosts & Still Pays (EMPTY)',
     badge: 'EMPTY',
-    desc: 'The builder withholds the payload past 9s. Fork choice stays live on (B, EMPTY) while charging the bid.',
+    desc: 'The builder withholds transactions past 9s. The chain stays live on an EMPTY block while still charging the bid.',
   },
   {
     id: 'da-failure-empty',
-    title: 'PeerDAS Blob DA Failure',
+    title: 'Missing Blob Data (EMPTY)',
     badge: 'DA MISS',
-    desc: 'The payload arrives on time, yet fewer than half of the 128 blob columns propagate, forcing (B, EMPTY).',
+    desc: 'Transactions arrive on time, yet too few of the 128 blob slices spread to validators, forcing an EMPTY block.',
   },
   {
     id: 'missed-block',
-    title: 'Missed Block + data.index Overloading',
+    title: 'Missed Block & Fallback Vote',
     badge: 'MISSED',
-    desc: 'With an offline proposer, attesters vote for the ancestor using data.index = 1 to support (ancestor, FULL).',
+    desc: 'With an offline proposer, validators switch to voting on whether the previous block was FULL or EMPTY.',
   },
   {
     id: 'proposer-reorg',
     title: '40% Proposer Boost Reorg',
     badge: 'REORG',
-    desc: 'A timely early proposal (< 2s) orphans a weak late block from the previous slot when all 7 checks pass.',
+    desc: 'An early block (under 2s) replaces a weak late block from the previous slot when all 7 safety checks pass.',
   },
   {
     id: 'epoch-finality',
-    title: 'Epoch Boundary & Casper FFG Finality',
+    title: 'Epoch Boundary & Finality',
     badge: 'FINALIZED',
-    desc: 'Slot 31 closes the epoch, shifts justification bits to finalize, and settles unpaid builder escrow.',
+    desc: 'Slot 31 closes the epoch, finalizes after two justified epochs, and settles unpaid builder bids.',
   },
 ];
 
@@ -528,14 +525,18 @@ function buildBlockTicket(
 
   const boostText = snapshot.block.proposerBoostApplied
     ? `+${snapshot.block.proposerBoostPct}% APPLIED`
-    : (snapshot.block.proposerBoostSuppressedReason ?? 'INACTIVE');
+    : snapshot.block.proposerBoostSuppressedReason === 'LATE_BLOCK'
+      ? 'Skipped (arrived late)'
+      : snapshot.block.proposerBoostSuppressedReason === 'EQUIVOCATING_PARENT'
+        ? 'Skipped (conflicting parent)'
+        : 'Inactive';
 
-  const telemetry = createSection('BeaconBlockGloas Telemetry', `EP ${entity.epoch}`);
+  const telemetry = createSection('Beacon Block Details', `EP ${entity.epoch}`);
   telemetry.appendChild(
     createTelemetryGrid([
-      { label: 'BeaconBlockGloas Root', value: entity.root, wide: true },
+      { label: 'Block Root', value: entity.root, wide: true },
       { label: 'Slot / Epoch', value: `${entity.slot} / Ep ${entity.epoch}` },
-      { label: 'EIP-7843 slot_number', value: String(entity.slotNumber) },
+      { label: 'Header Slot Number', value: String(entity.slotNumber) },
       { label: 'Proposer', value: `Validator #${entity.proposerIndex}` },
       {
         label: 'Proposer Boost',
@@ -544,39 +545,39 @@ function buildBlockTicket(
       },
       { label: 'Parent Root', value: entity.parentRoot, wide: true },
       {
-        label: 'Parent Payload Status',
+        label: 'Parent Block Status',
         value: entity.parentPayloadStatus,
         tone: entity.parentPayloadStatus === 'FULL' ? 'positive' : 'warning',
       },
       {
         label: 'Arrival Time',
-        value: entity.arrivedMs === null ? 'NOT PROPOSED' : `${entity.arrivedMs}ms`,
+        value: entity.arrivedMs === null ? 'Not proposed' : `${entity.arrivedMs}ms`,
       },
       {
         label: 'Committed Bid',
         value: `${entity.bidValueEth.toFixed(3)} ETH (${snapshot.winningBid.builderName})`,
       },
       {
-        label: 'parent_execution_requests',
+        label: 'Settled Parent Requests',
         value: `${entity.parentExecutionRequestsCount} settled`,
       },
       {
-        label: 'EIP-7928 block_access_list',
+        label: 'Block Access List',
         value: `${snapshot.payload.blockAccessListEntries} entries`,
       },
       {
-        label: 'Envelope State Mutation',
-        value: '0 (deferred to next block)',
+        label: 'State Update',
+        value: 'Deferred to next block',
         tone: 'accent',
       },
     ]),
   );
 
-  const daSection = createSection('PeerDAS & Execution Envelope');
+  const daSection = createSection('Blob Data & Transaction Reveal');
   const colPct = (snapshot.payload.columnsAvailable / snapshot.payload.totalColumns) * 100;
   daSection.appendChild(
     createBayerMeter({
-      label: 'PeerDAS Data Columns',
+      label: 'Blob Data Slices (PeerDAS)',
       valueText: `${snapshot.payload.columnsAvailable} / ${snapshot.payload.totalColumns}`,
       pct: colPct,
       thresholdPct: 50,
@@ -585,7 +586,7 @@ function buildBlockTicket(
   );
   daSection.appendChild(
     createNote(
-      'In Gloas ePBS, BeaconBlockGloas commits only to SignedExecutionPayloadBidGloas and settles the parent payload. Envelope verification mutates zero beacon state.',
+      'In Glamsterdam, the beacon block commits only to the winning builder bid and finishes settling the previous slot. Checking the transaction reveal defers state updates until the next block.',
     ),
   );
 
@@ -620,10 +621,10 @@ function buildPtcTicket(entity: InspectablePtc, snapshot: GlamsterdamSnapshot): 
           ? 'warning'
           : 'accent';
 
-  const meters = createSection('512-Validator PTC Thresholds', `REQ > ${entity.threshold}`);
+  const meters = createSection('512-Validator Timeliness Thresholds', `REQ > ${entity.threshold}`);
   meters.appendChild(
     createBayerMeter({
-      label: 'payload_present Votes',
+      label: 'Transactions On-Time Votes',
       valueText: `${entity.payloadPresentVotes} / ${entity.size}`,
       pct: (entity.payloadPresentVotes / entity.size) * 100,
       thresholdPct: (entity.threshold / entity.size) * 100,
@@ -632,7 +633,7 @@ function buildPtcTicket(entity: InspectablePtc, snapshot: GlamsterdamSnapshot): 
   );
   meters.appendChild(
     createBayerMeter({
-      label: 'blob_data_available Votes',
+      label: 'Blob Data On-Time Votes',
       valueText: `${entity.blobDataAvailableVotes} / ${entity.size}`,
       pct: (entity.blobDataAvailableVotes / entity.size) * 100,
       thresholdPct: (entity.threshold / entity.size) * 100,
@@ -640,31 +641,31 @@ function buildPtcTicket(entity: InspectablePtc, snapshot: GlamsterdamSnapshot): 
     }),
   );
 
-  const telemetry = createSection('ProtoArray PTC Decision');
+  const telemetry = createSection('Timeliness Decision');
   telemetry.appendChild(
     createTelemetryGrid([
       { label: 'Committee Size', value: `${entity.size} validators` },
-      { label: 'Strict Threshold', value: `> ${entity.threshold} votes` },
+      { label: 'Strict Majority', value: `> ${entity.threshold} votes` },
       { label: 'Participation', value: `${entity.participation} / ${entity.size}` },
-      { label: 'PTC Verdict', value: verdict, tone: badgeTone },
+      { label: 'Verdict', value: verdict, tone: badgeTone },
       {
-        label: 'payload_present',
-        value: entity.payloadTimely ? 'TIMELY (> 256)' : entity.payloadUntimely ? 'UNTIMELY' : 'PENDING',
+        label: 'Transactions On Time',
+        value: entity.payloadTimely ? 'On time (> 256)' : entity.payloadUntimely ? 'Late / missing' : 'Pending',
         tone: entity.payloadTimely ? 'positive' : entity.payloadUntimely ? 'danger' : 'neutral',
       },
       {
-        label: 'blob_data_available',
-        value: entity.daTimely ? 'TIMELY (> 256)' : entity.daUntimely ? 'UNTIMELY' : 'PENDING',
+        label: 'Blob Data Available',
+        value: entity.daTimely ? 'Available (> 256)' : entity.daUntimely ? 'Missing slices' : 'Pending',
         tone: entity.daTimely ? 'positive' : entity.daUntimely ? 'danger' : 'neutral',
       },
       {
-        label: 'should_build_on_full',
-        value: entity.shouldBuildOnFull ? 'true -> (B, FULL)' : 'false -> (B, EMPTY)',
+        label: 'Next Block Builds On',
+        value: entity.shouldBuildOnFull ? 'FULL block' : 'EMPTY block',
         tone: entity.shouldBuildOnFull ? 'positive' : 'danger',
       },
       {
-        label: 'should_extend_payload',
-        value: entity.shouldExtendPayload ? 'true (tiebreaker 2)' : 'false (tiebreaker 0)',
+        label: 'Tiebreaker Preference',
+        value: entity.shouldExtendPayload ? 'Prefer FULL (score 2)' : 'Prefer EMPTY (score 1)',
         tone: entity.shouldExtendPayload ? 'positive' : 'warning',
       },
     ]),
@@ -673,16 +674,16 @@ function buildPtcTicket(entity: InspectablePtc, snapshot: GlamsterdamSnapshot): 
   const noteSection = createSection('Fork-Choice Rule');
   noteSection.appendChild(
     createNote(
-      'Both payload_present > 256 AND blob_data_available > 256 must pass independently. Missing PeerDAS columns alone forces should_build_on_full = false and routes the next proposer to (B, EMPTY).',
+      'Both transaction delivery and blob data availability must pass > 256 of 512 votes separately. Missing blob slices alone forces the next proposer to build on an EMPTY block.',
     ),
   );
 
   return {
-    eyebrow: 'PAYLOAD TIMELINESS COMMITTEE',
-    title: `PTC · Slot ${entity.slot}`,
+    eyebrow: 'TIMELINESS COMMITTEE (512)',
+    title: `Timeliness Check · Slot ${entity.slot}`,
     badge: verdict,
     badgeTone,
-    subtitle: '512-validator committee evaluating execution payload timeliness and PeerDAS availability at 9.0s.',
+    subtitle: '512 validators checking transaction delivery and blob data availability at 9s.',
     barcodeSeed: `ptc:${entity.slot}:${entity.payloadPresentVotes}:${entity.blobDataAvailableVotes}`,
     serialLeft: `PTC-512 · SLOT ${entity.slot}`,
     serialRight: `FULL=${snapshot.ptc.tiebreakerFull} EMPTY=${snapshot.ptc.tiebreakerEmpty}`,
@@ -701,10 +702,10 @@ function buildAttestersTicket(
   snapshot: GlamsterdamSnapshot,
 ): TicketViewModel {
   const quorumPct = (BUILDER_PAYMENT_THRESHOLD_NUMERATOR / BUILDER_PAYMENT_THRESHOLD_DENOMINATOR) * 100;
-  const meterSection = createSection('Committee Weight & Builder Payment Quorum', `REQ >= ${quorumPct}%`);
+  const meterSection = createSection('Committee Support & Builder Payment Lock', `REQ >= ${quorumPct}%`);
   meterSection.appendChild(
     createBayerMeter({
-      label: 'Slot Attestation Participation',
+      label: 'Slot Validator Participation',
       valueText: `${entity.participationPct.toFixed(1)}%`,
       pct: entity.participationPct,
       thresholdPct: quorumPct,
@@ -721,45 +722,49 @@ function buildAttestersTicket(
   );
 
   const indexMeaning = entity.isSameSlot
-    ? '0 -> Same-slot vote on (B, PENDING)'
+    ? 'Header vote on this slot’s pending block'
     : entity.dataIndex === 1
-      ? '1 -> Ancestor payload FULL'
-      : '0 -> Ancestor payload EMPTY';
+      ? 'Fallback vote: previous block was FULL'
+      : 'Fallback vote: previous block was EMPTY';
 
-  const telemetry = createSection('Attestation Telemetry');
+  const telemetry = createSection('Validator Vote Details');
   telemetry.appendChild(
     createTelemetryGrid([
-      { label: 'Slot -> Target Slot', value: `${entity.slot} -> ${entity.targetSlot}` },
-      { label: 'Vote Mode', value: entity.isSameSlot ? 'Same-Slot' : 'Non-Same-Slot' },
-      { label: 'data.index Overloading', value: indexMeaning, wide: true, tone: 'accent' },
+      { label: 'Slot to Target Slot', value: `${entity.slot} to ${entity.targetSlot}` },
+      { label: 'Vote Mode', value: entity.isSameSlot ? 'Header vote' : 'Missed-slot fallback' },
+      { label: 'Vote Signal', value: indexMeaning, wide: true, tone: 'accent' },
       {
-        label: 'Builder Payment Quorum',
-        value: entity.builderPaymentQuorumReached ? 'REACHED (>= 60%)' : 'BELOW 60%',
+        label: '60% Payment Lock',
+        value: entity.builderPaymentQuorumReached ? 'Locked (60%+)' : 'Below 60%',
         tone: entity.builderPaymentQuorumReached ? 'positive' : 'warning',
       },
       {
-        label: 'Target Fork Status',
-        value: `(B, ${snapshot.attestation.targetStatus})`,
+        label: 'Target Block State',
+        value: snapshot.attestation.targetStatus,
       },
     ]),
   );
 
-  const noteSection = createSection('Gloas data.index Semantics');
+  const noteSection = createSection('How Missed-Slot Fallback Works');
   noteSection.appendChild(
     createNote(
-      'Same-slot attestations must set data.index = 0 on (B, PENDING). On missed slots, attesters vote for the ancestor and overload data.index = 1 for FULL or 0 for EMPTY. Once committee support reaches 60%, the winning builder owes its bid unconditionally.',
+      'In a normal slot, validators cast a header vote on the current pending block. When a slot is missed, they switch to voting on whether the previous block was FULL or EMPTY. Once committee support hits 60%, the winning builder owes its bid even if it fails to deliver.',
     ),
   );
 
   return {
-    eyebrow: 'CONSENSUS ATTESTERS',
+    eyebrow: 'VALIDATOR VOTES',
     title: `Committee · Slot ${entity.slot}`,
-    badge: `data.index = ${entity.dataIndex}`,
+    badge: entity.isSameSlot
+      ? 'Header vote'
+      : entity.dataIndex === 1
+        ? 'Fallback: FULL'
+        : 'Fallback: EMPTY',
     badgeTone: entity.isSameSlot ? 'accent' : 'warning',
-    subtitle: 'Due at 3.0s (2500 bps) to lock the beacon block header and enforce builder payment quorum.',
+    subtitle: 'Due at 3s to lock in the beacon block header and enforce the 60% builder payment rule.',
     barcodeSeed: `attesters:${entity.slot}:${entity.targetSlot}:${entity.dataIndex}`,
     serialLeft: `ATTEST · SLOT ${entity.slot}`,
-    serialRight: `IDX=${entity.dataIndex}`,
+    serialRight: entity.isSameSlot ? 'HEADER' : `FALLBACK-${snapshot.attestation.targetStatus}`,
     sections: [
       createEntityExplainer('attesters'),
       meterSection,
@@ -786,11 +791,11 @@ function buildForkNodeTicket(
           ? 'warning'
           : 'accent';
 
-  const telemetry = createSection('ProtoNode::V29 Virtual State');
+  const telemetry = createSection('Block Fork-Choice State');
   telemetry.appendChild(
     createTelemetryGrid([
-      { label: 'Virtual Tuple', value: `(B, ${entity.status})`, tone: badgeTone },
-      { label: 'PayloadStatus Code', value: `${statusCode} (${entity.status})` },
+      { label: 'Block State', value: entity.status, tone: badgeTone },
+      { label: 'State Code', value: `${statusCode} (${entity.status})` },
       { label: 'Block Root', value: entity.root, wide: true },
       { label: 'Node ID', value: entity.nodeId, wide: true },
       { label: 'Slot', value: String(entity.slot) },
@@ -804,21 +809,21 @@ function buildForkNodeTicket(
     ]),
   );
 
-  const noteSection = createSection('Zeroed Tip & Tiebreaker Rule');
+  const noteSection = createSection('Tiebreaker Rule');
   noteSection.appendChild(
     createNote(
-      `At slot ${snapshot.slot}, Lighthouse zeroes virtual weight on (slot - 1, EMPTY) and (slot - 1, FULL) tips so get_payload_status_tiebreaker resolves ties deterministically: FULL = 2 when should_extend_payload passes (else 0), EMPTY = 1, PENDING = 0.`,
+      `At slot ${snapshot.slot}, fork choice zeroes tip weights on the previous slot's FULL and EMPTY branches so the timeliness check breaks ties cleanly: FULL scores 2 when transactions and blobs pass (0 if not), EMPTY scores 1, and PENDING scores 0.`,
     ),
   );
 
   return {
-    eyebrow: 'PROTO_ARRAY · V29 VIRTUAL NODE',
-    title: `(B, ${entity.status}) · Slot ${entity.slot}`,
+    eyebrow: '3-STATE FORK CHOICE',
+    title: `Slot ${entity.slot} · ${entity.status}`,
     badge,
     badgeTone,
-    subtitle: 'Every Gloas beacon block expands into PENDING, EMPTY, and FULL virtual fork-choice nodes.',
+    subtitle: 'Every beacon block tracks PENDING, EMPTY, and FULL states so missing transactions never halt the chain.',
     barcodeSeed: `fork:${entity.nodeId}:${entity.root}`,
-    serialLeft: `V29-CODE-${statusCode}`,
+    serialLeft: `STATE-${statusCode}`,
     serialRight: `TB=${entity.tiebreakerScore} · SLOT ${entity.slot}`,
     sections: [
       createEntityExplainer('fork-node'),
@@ -880,7 +885,7 @@ function buildEpochTicket(entity: InspectableEpoch, snapshot: GlamsterdamSnapsho
   );
 
   const matchingEpoch = snapshot.epochs.find((entry) => entry.epoch === entity.epoch);
-  const paymentsSection = createSection('builder_pending_payments Ledger');
+  const paymentsSection = createSection('Pending Builder Payments');
   const ul = document.createElement('ul');
   ul.className = 'ticket-list';
 
@@ -971,8 +976,8 @@ function buildBuilderTicket(
     createTelemetryGrid([
       { label: 'Builder Label', value: entity.label },
       {
-        label: 'Enshrined Index',
-        value: entity.builderIndex === 'self-build' ? 'SELF_BUILD' : `#${entity.builderIndex}`,
+        label: 'Protocol Index',
+        value: entity.builderIndex === 'self-build' ? 'Self-Build' : `#${entity.builderIndex}`,
       },
       { label: 'Enshrined Balance', value: `${entity.balanceEth.toFixed(4)} ETH`, tone: 'positive' },
       {
@@ -989,10 +994,10 @@ function buildBuilderTicket(
     ]),
   );
 
-  const noteSection = createSection('ePBS Auction & Escrow');
+  const noteSection = createSection('Block Auction & Escrow');
   noteSection.appendChild(
     createNote(
-      'Enshrined builders stake ETH inside the beacon state and gossip SignedExecutionPayloadBidGloas from -3.0s to 0.0s. Winning bids settle on delivery or are charged unconditionally at epoch close if block weight reaches 60%.',
+      'Builders stake ETH directly inside Ethereum and submit bids from -3s to 0s. Winning bids settle on delivery, or get charged automatically at epoch close if validator support reached 60%.',
     ),
   );
 
@@ -1037,7 +1042,12 @@ function buildProposerTicket(
       },
       {
         label: 'Suppression Reason',
-        value: entity.boostSuppressedReason ?? 'NONE (TIMELY < 3000ms)',
+        value:
+          entity.boostSuppressedReason === 'LATE_BLOCK'
+            ? 'Arrived late (3s or later)'
+            : entity.boostSuppressedReason === 'EQUIVOCATING_PARENT'
+              ? 'Conflicting parent block'
+              : 'None (on time, under 3s)',
       },
       {
         label: 'Selected Builder',
@@ -1062,7 +1072,7 @@ function buildProposerTicket(
     title: `Validator #${entity.validatorIndex}`,
     badge,
     badgeTone,
-    subtitle: 'Seals the winning builder bid header into BeaconBlockGloas without waiting for execution.',
+    subtitle: 'Seals the winning builder bid header into a lightweight beacon block without waiting for transactions.',
     barcodeSeed: `proposer:${entity.slot}:${entity.validatorIndex}`,
     serialLeft: `VAL-${entity.validatorIndex}`,
     serialRight: `SLOT ${entity.slot}`,
@@ -1164,7 +1174,7 @@ function buildGuideTicket(
 
   hero.append(heroTag, heroTitle, heroBody);
 
-  const clockSection = createSection('The 4-Quarter Slot Clock (12s)', '2500 / 5000 / 7500 BPS');
+  const clockSection = createSection('The 4-Quarter Slot Clock (12s)', 'FOUR 3s QUARTERS');
   const quarterGrid = document.createElement('div');
   quarterGrid.className = 'guide-quarter-grid';
 
@@ -1238,14 +1248,14 @@ function buildGuideTicket(
   }
   castSection.appendChild(castList);
 
-  const forkSection = createSection('Why 3 Fork-Choice States?', 'ProtoNode::V29');
+  const forkSection = createSection('Why 3 Fork-Choice States?', '3 STATES');
   const callout = document.createElement('div');
   callout.className = 'guide-callout';
 
   const calloutText = document.createElement('p');
   calloutText.className = 'guide-callout-text';
   calloutText.textContent =
-    'In Lighthouse ProtoNode::V29, each beacon block expands into three virtual nodes so execution problems never halt beacon consensus. If a builder withholds transactions or blobs, the next proposer safely builds on (B, EMPTY) and the chain keeps moving.';
+    'Each beacon block tracks three fork-choice states so missing transactions never stall consensus. If a builder fails to deliver transactions or blobs, the next proposer simply builds on EMPTY and Ethereum keeps moving.';
 
   const chips = document.createElement('div');
   chips.className = 'guide-state-chips';
@@ -1256,18 +1266,18 @@ function buildGuideTicket(
     readonly tone: 'accent' | 'positive' | 'warning';
   }[] = [
     {
-      name: '(B, PENDING)',
-      desc: 'Header landed at 0s; attesters lock it at 3s before execution arrives.',
+      name: 'PENDING',
+      desc: 'Header landed at 0s; validators lock it in at 3s before transactions arrive.',
       tone: 'accent',
     },
     {
-      name: '(B, FULL)',
-      desc: 'Payload + 128 blobs passed PTC (> 256 each); execution extends normally.',
+      name: 'FULL',
+      desc: 'Transactions and 128 blob slices passed timeliness (> 256 votes each).',
       tone: 'positive',
     },
     {
-      name: '(B, EMPTY)',
-      desc: 'Payload late or DA missed; consensus stays live without stalling.',
+      name: 'EMPTY',
+      desc: 'Transactions arrived late or blobs were missing; consensus keeps moving.',
       tone: 'warning',
     },
   ];

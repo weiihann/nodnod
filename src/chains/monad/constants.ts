@@ -27,7 +27,7 @@ function createMonadRef(
 
 export const MONAD_CHAIN_ID = 'monad-bft' as const;
 export const MONAD_MAINNET_CHAIN_ID = 143;
-export const MONAD_FORK_NAME = 'MonadBFT · V_0_12_0' as const;
+export const MONAD_FORK_NAME = 'MonadBFT' as const;
 
 export const EPOCH_LENGTH = 50_000;
 export const EPOCH_START_DELAY = 5_000;
@@ -161,71 +161,71 @@ export const MONAD_REFS = {
 
 export const MONAD_GUIDE: ProtocolGuideData = {
   title: 'MonadBFT in 300ms Rounds',
-  subtitle: 'Tail-fork-resistant 2-chain BFT with RaptorCast and deferred execution',
+  subtitle: 'Fast 2-round finality that prevents leaders from dropping recent blocks',
   mascotNote:
-    'Molandak rolls through 300ms consensus rounds in 8-second slow motion so you can watch RaptorCast chunks, quorum certificates, and 2-chain finality unfold.',
-  whyHeading: 'Why MonadBFT prevents tail-forking',
+    'Molandak rolls through 300ms rounds in 8-second slow motion so you can follow 2-hop chunk delivery, majority approvals, and 2-round finality.',
+  whyHeading: 'Why MonadBFT prevents dropped recent blocks',
   whyBody:
-    'Classic pipelined HotStuff lets a faulty next leader drop a valid uncommitted block by triggering a timeout. MonadBFT embeds each validator highest seen tip inside timeout messages. The Timeout Certificate (TC) ranks HighExtend entries and forces the next leader to re-propose a surviving Tip unless > 2/3 of stake signs a NoEndorsementCertificate (NEC).',
+    'In older pipelined BFT designs, a faulty next leader could drop a valid block that had not finalized yet by forcing a timeout. MonadBFT prevents this by attaching each validator’s latest seen block tip to every timeout message. A timeout proof (2/3+ stake) forces the next leader to re-propose that surviving tip unless over 2/3 of stake agrees the tip is missing.',
   clockItems: [
     {
-      label: 'Q1 · Propose & RaptorCast',
+      label: 'Q1 · Propose & 2-Hop Relay',
       timing: '0ms–75ms',
       detail:
-        'The WeightedRoundRobin leader erasure-codes up to 3,750 tx (150M gas, 1.5MB) at 2.5x Raptor10 redundancy and blasts 2-hop stake-partitioned chunks.',
+        'The stake-weighted leader splits up to 3,750 transactions (150M gas, 1.5MB) into 2.5x erasure-coded chunks and blasts them over a 2-hop relay.',
     },
     {
-      label: 'Q2 · Vote / Timeout Watch',
+      label: 'Q2 · Vote or Timeout Watch',
       timing: '75ms–150ms',
       detail:
-        'Validators verify the parent QC and vote toward the next leader. If the leader stalls, > 1/3 remote timeouts trigger Pacemaker amplification.',
+        'Validators check the previous approval and vote toward the next leader. If a leader stalls, over 1/3 timeouts speed up round recovery.',
     },
     {
-      label: 'Q3 · QC / TC / NEC Seal',
+      label: 'Q3 · Majority Proof Seal',
       timing: '150ms–225ms',
       detail:
-        'Crossing > 2/3 stake (> 66%) seals a Quorum Certificate (QC), a Timeout Certificate (TC at 700ms), or a NoEndorsementCertificate (NEC).',
+        'Crossing over 2/3 stake (67 of 100) seals either a Majority Approval, a Timeout proof (at 700ms), or a No-Endorsement proof.',
     },
     {
-      label: 'Q4 · 2-Chain Commit & Exec',
+      label: 'Q4 · 2-Round Finality & Exec',
       timing: '225ms–300ms',
       detail:
-        'Two consecutive QCs (qc.round == parent_qc.round + 1) finalize B(r-1) in ~600ms while execution commits delayed state roots for seq_num - 3.',
+        'Two consecutive approvals finalize the previous block in ~600ms while transactions finish executing 3 blocks behind consensus.',
     },
   ],
   castItems: [
     {
       name: 'Molandak & Validators',
-      badge: 'WEIGHTED RR',
+      badge: 'STAKE ROTATION',
       detail:
-        'ChaCha20Rng seeded by round rotates block proposers across up to 300 stake-weighted validators.',
+        'Up to 300 validators take turns proposing blocks through stake-weighted leader rotation.',
       tone: 'accent',
     },
     {
-      name: 'RaptorCast Relay',
-      badge: '2.5x RAPTOR10',
+      name: '2-Hop Chunk Relay (RaptorCast)',
+      badge: '2.5x CHUNKS',
       detail:
-        'Two-hop StakePartition broadcast delivers erasure-coded chunks proportional to stake so any single bottleneck never stalls a 300ms round.',
+        'Erased-coded chunks fan out in two stake-weighted hops so large blocks reach everyone inside a 300ms round.',
       tone: 'positive',
     },
     {
-      name: 'Pacemaker & HighExtend',
-      badge: '700ms TIMER',
+      name: 'Pacemaker & Tie-Break',
+      badge: '700ms TIMEOUT',
       detail:
-        'Round timer equals 3*delta + vote_pace + local_processing (700ms). Remote > 1/3 timeouts amplify into a > 2/3 TC carrying the highest HighExtend.',
+        'If a leader goes silent, a 700ms timer fires. Over 1/3 timeouts amplify until over 2/3 stake forms a timeout proof carrying the highest block tip.',
       tone: 'warning',
     },
     {
-      name: 'NoEndorsement Safety',
-      badge: '> 2/3 NEC',
+      name: 'Missing-Tip Recovery',
+      badge: '> 2/3 PROOF',
       detail:
-        'When a TC points to an unavailable Tip, validators lock Safety::no_endorse and sign NEC so the next leader can safely propose fresh.',
+        'When a timeout points to a block nobody received, over 2/3 stake signs a No-Endorsement proof so the next leader can safely propose a fresh block.',
       tone: 'danger',
     },
   ],
-  deepDiveHeading: 'Asynchronous Execution (EXECUTION_DELAY = 3)',
+  deepDiveHeading: 'Deferred Execution (3 Blocks Behind)',
   deepDiveBody:
-    'Consensus orders transactions without waiting for EVM execution. Each block carries delayed_execution_results committing the state root from seq_num - 3, giving nodes the full pipelined budget to execute blocks asynchronously.',
+    'Consensus orders transactions first without waiting to run every smart contract. Transactions finish executing 3 blocks behind consensus, giving nodes a steady multi-block budget to execute in parallel.',
   sourceLabel: `category-labs/monad-bft @ ${MONAD_COMMIT.slice(0, 8)}`,
   references: [
     MONAD_REFS.committableId,

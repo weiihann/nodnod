@@ -145,33 +145,33 @@ function buildPhases(
     return [
       {
         id: 'HL_Q1_STALL',
-        stepLabel: '1 · Propose Miss',
+        stepLabel: '1 · Missed Block',
         shortLabel: 'Missed',
         startMs: 0,
         endMs: QUARTER_DURATION_MS,
         realTimeRange: `0–${q1End}ms`,
         plainEnglish:
-          'Stake-weighted proposer fails to emit BlockPropose and drops peer HeartbeatAck responses.',
+          'The scheduled stake-weighted leader fails to propose a block and stops answering validator health checks.',
       },
       {
         id: 'HL_Q2_HEARTBEAT',
-        stepLabel: '2 · Heartbeat EMA',
-        shortLabel: 'HB Spike',
+        stepLabel: '2 · Health Check',
+        shortLabel: 'No Reply',
         startMs: QUARTER_DURATION_MS,
         endMs: QUARTER_DURATION_MS * 2,
         realTimeRange: `${q1End}–${q2End}ms`,
         plainEnglish:
-          'Active validators detect validator_latency_ema degradation via missed Heartbeat / HeartbeatAck probes.',
+          'Active validators see missed health-check replies and flag the node as unresponsive.',
       },
       {
         id: 'HL_Q3_TC_JAIL',
-        stepLabel: '3 · >2/3 Tc + Jail',
-        shortLabel: 'Tc + Jail',
+        stepLabel: '3 · >2/3 Timeout & Jail',
+        shortLabel: 'Timeout',
         startMs: QUARTER_DURATION_MS * 2,
         endMs: QUARTER_DURATION_MS * 3,
         realTimeRange: `${q2End}–${q3End}ms`,
         plainEnglish:
-          'Strictly > 2/3 staked HYPE seals Timeout Certificate Tc and votes to jail the unresponsive peer (no auto-slash).',
+          'More than 2/3 of staked HYPE seals a timeout certificate and votes to jail the silent validator (no auto-slashing).',
       },
       {
         id: 'HL_Q4_EMPTY',
@@ -181,7 +181,7 @@ function buildPhases(
         endMs: VISUAL_DURATION_MS,
         realTimeRange: `${q3End}–${roundDurationMs}ms`,
         plainEnglish:
-          'Consensus round increments on Tc while execution height stays flat (txCount = 0) and active set drops to 26/27 until self-unjail.',
+          'The consensus round moves on while execution height stays flat (0 transactions) and the active set drops to 26/27 until the node self-unjails.',
       },
     ];
   }
@@ -190,43 +190,43 @@ function buildPhases(
     return [
       {
         id: 'HL_Q1_CLOB_PROPOSE',
-        stepLabel: '1 · CLOB Propose',
+        stepLabel: '1 · Orderbook Wave',
         shortLabel: 'Propose',
         startMs: 0,
         endMs: QUARTER_DURATION_MS,
         realTimeRange: `0–${q1End}ms`,
         plainEnglish:
-          'Leader batches 200k orders/sec burst into BlockPropose and runs begin_block -> on-chain CLOB matching.',
+          'The leader packs a 200k orders/sec burst into the block and runs on-chain orderbook matching.',
       },
       {
         id: 'HL_Q2_LTHASH_VOTE',
-        stepLabel: '2 · LtHash Vote',
-        shortLabel: 'BlockVote',
+        stepLabel: '2 · Check State Hash',
+        shortLabel: 'Vote',
         startMs: QUARTER_DURATION_MS,
         endMs: QUARTER_DURATION_MS * 2,
         realTimeRange: `${q1End}–${q2End}ms`,
         plainEnglish:
-          'Validators match orderbook fills deterministically and sign BlockVote + VoteAppHashAction over LtHash.',
+          'Validators match every fill identically, check the state hash, and broadcast their approval votes.',
       },
       {
         id: 'HL_Q3_QC',
-        stepLabel: '3 · >2/3 Qc',
-        shortLabel: 'Qc Seal',
+        stepLabel: '3 · >2/3 Approval',
+        shortLabel: 'Approved',
         startMs: QUARTER_DURATION_MS * 2,
         endMs: QUARTER_DURATION_MS * 3,
         realTimeRange: `${q2End}–${q3End}ms`,
         plainEnglish:
-          'Strictly > 2/3 staked HYPE seals Qc immediately with zero fixed-slot delay.',
+          'More than 2/3 of staked HYPE approves the block immediately with zero fixed-slot delay.',
       },
       {
         id: 'HL_Q4_COMMIT',
-        stepLabel: '4 · 2-Chain Final',
-        shortLabel: 'Commit',
+        stepLabel: '4 · 2-Step Lock',
+        shortLabel: 'Locked',
         startMs: QUARTER_DURATION_MS * 3,
         endMs: VISUAL_DURATION_MS,
         realTimeRange: `${q3End}–${roundDurationMs}ms`,
         plainEnglish:
-          'Consecutive ChildQc + GrandchildQc commits CertifiedTwoChainCommit and increments execution height (txCount > 0).',
+          'Two consecutive validator confirmations permanently lock the block and advance execution height.',
       },
     ];
   }
@@ -235,43 +235,43 @@ function buildPhases(
     return [
       {
         id: 'HL_Q1_WAN_PROPOSE',
-        stepLabel: '1 · WAN Propose',
+        stepLabel: '1 · Slower Network',
         shortLabel: 'Propose',
         startMs: 0,
         endMs: QUARTER_DURATION_MS,
         realTimeRange: `0–${q1End}ms`,
         plainEnglish:
-          'Cross-region WAN jitter pushes validator_latency_ema to ~83ms RTT as BlockPropose fans out.',
+          'Cross-region lag lifts average round-trip time to ~83ms as the leader broadcasts the block proposal.',
       },
       {
         id: 'HL_Q2_STRETCH_VOTE',
-        stepLabel: '2 · RTT Stretch',
+        stepLabel: '2 · Pacing Adapts',
         shortLabel: 'Vote RTT',
         startMs: QUARTER_DURATION_MS,
         endMs: QUARTER_DURATION_MS * 2,
         realTimeRange: `${q1End}–${q2End}ms`,
         plainEnglish:
-          'Responsive pacing stretches smoothly with network RTT while HeartbeatAck confirms peers remain live.',
+          'Consensus stretches smoothly to match real network speed while health checks confirm validators are still online.',
       },
       {
         id: 'HL_Q3_RESP_QC',
-        stepLabel: '3 · Responsive Qc',
-        shortLabel: 'Qc ~250ms',
+        stepLabel: '3 · Approved ~250ms',
+        shortLabel: 'Approved',
         startMs: QUARTER_DURATION_MS * 2,
         endMs: QUARTER_DURATION_MS * 3,
         realTimeRange: `${q2End}–${q3End}ms`,
         plainEnglish:
-          'Crossing > 2/3 stake seals Qc in ~250ms—still well below the 350ms illustrative Tc timeout ceiling.',
+          'Crossing > 2/3 staked HYPE seals approval in ~250ms — still well under the 350ms timeout ceiling.',
       },
       {
         id: 'HL_Q4_COMMIT',
         stepLabel: '4 · Zero Reorg',
-        shortLabel: 'Commit',
+        shortLabel: 'Locked',
         startMs: QUARTER_DURATION_MS * 3,
         endMs: VISUAL_DURATION_MS,
         realTimeRange: `${q3End}–${roundDurationMs}ms`,
         plainEnglish:
-          'Consecutive ChildQc + GrandchildQc seals CertifiedTwoChainCommit without tripping a view-change timeout.',
+          'Two consecutive validator confirmations permanently lock the block without tripping a timeout.',
       },
     ];
   }
@@ -280,13 +280,13 @@ function buildPhases(
     return [
       {
         id: 'HL_Q1_UNIFIED',
-        stepLabel: '1 · Core + revm',
+        stepLabel: '1 · Core + EVM',
         shortLabel: 'Propose',
         startMs: 0,
         endMs: QUARTER_DURATION_MS,
         realTimeRange: `0–${q1End}ms`,
         plainEnglish:
-          'BlockPropose executes HyperCore CLOB alongside unified revm state as l1_block_time approaches a 60s boundary.',
+          'The leader runs on-chain orderbook matching alongside the unified EVM state as the clock hits a 60-second mark.',
       },
       {
         id: 'HL_Q2_BOUNDARY',
@@ -296,27 +296,27 @@ function buildPhases(
         endMs: QUARTER_DURATION_MS * 2,
         realTimeRange: `${q1End}–${q2End}ms`,
         plainEnglish:
-          'Crossing l1_block_time % 1s and % 60s triggers both Small (3M gas) and Big (30M gas, usingBigBlocks) EVM blocks.',
+          'Crossing the 1s and 60s marks triggers both a Small (3M gas) and an opt-in Big (30M gas) HyperEVM block.',
       },
       {
         id: 'HL_Q3_QC',
-        stepLabel: '3 · >2/3 Qc',
-        shortLabel: 'Qc Seal',
+        stepLabel: '3 · >2/3 Approval',
+        shortLabel: 'Approved',
         startMs: QUARTER_DURATION_MS * 2,
         endMs: QUARTER_DURATION_MS * 3,
         realTimeRange: `${q2End}–${q3End}ms`,
         plainEnglish:
-          'Validators sign BlockVote + VoteAppHashAction over the unified HyperCore + HyperEVM LtHash state.',
+          'Validators check the unified orderbook + HyperEVM state hash and cast approval votes.',
       },
       {
         id: 'HL_Q4_DUAL_FINAL',
-        stepLabel: '4 · Dual Commit',
-        shortLabel: 'Commit',
+        stepLabel: '4 · Dual Lock',
+        shortLabel: 'Locked',
         startMs: QUARTER_DURATION_MS * 3,
         endMs: VISUAL_DURATION_MS,
         realTimeRange: `${q3End}–${roundDurationMs}ms`,
         plainEnglish:
-          'CertifiedTwoChainCommit finalizes HyperCore fills plus both Small and Big HyperEVM blocks in one consensus step.',
+          'Two consecutive validator confirmations permanently lock orderbook fills plus both Small and Big HyperEVM blocks together.',
       },
     ];
   }
@@ -324,43 +324,43 @@ function buildPhases(
   return [
     {
       id: 'HL_Q1_PROPOSE',
-      stepLabel: '1 · BlockPropose',
+      stepLabel: '1 · Propose & Match',
       shortLabel: 'Propose',
       startMs: 0,
       endMs: QUARTER_DURATION_MS,
       realTimeRange: `0–${q1End}ms`,
       plainEnglish:
-        'Stake-weighted leader broadcasts BlockPropose, matches CLOB orders in begin_block, and computes LtHash.',
+        'A stake-weighted leader proposes the block, runs on-chain orderbook matching, and computes the state hash.',
     },
     {
       id: 'HL_Q2_VOTE',
-      stepLabel: '2 · BlockVote',
+      stepLabel: '2 · Vote & Check',
       shortLabel: 'Vote',
       startMs: QUARTER_DURATION_MS,
       endMs: QUARTER_DURATION_MS * 2,
       realTimeRange: `${q1End}–${q2End}ms`,
       plainEnglish:
-        'Active 27 validators verify parent Qc, stream BlockVote + VoteAppHashAction, and ping HeartbeatAck.',
+        'The 27 active validators verify the previous approval, check the state hash, and exchange validator health checks.',
     },
     {
       id: 'HL_Q3_QC',
-      stepLabel: '3 · >2/3 Qc',
-      shortLabel: 'Qc Seal',
+      stepLabel: '3 · >2/3 Approval',
+      shortLabel: 'Approved',
       startMs: QUARTER_DURATION_MS * 2,
       endMs: QUARTER_DURATION_MS * 3,
       realTimeRange: `${q2End}–${q3End}ms`,
       plainEnglish:
-        'Crossing strictly > 2/3 staked HYPE (67+ of 100) seals Qc immediately with no fixed slot timer.',
+        'Crossing strictly > 2/3 staked HYPE (67+ of 100) seals validator approval immediately with no fixed slot timer.',
     },
     {
       id: 'HL_Q4_COMMIT',
-      stepLabel: '4 · 2-Chain Commit',
+      stepLabel: '4 · 2-Step Lock',
       shortLabel: 'Finalize',
       startMs: QUARTER_DURATION_MS * 3,
       endMs: VISUAL_DURATION_MS,
       realTimeRange: `${q3End}–${roundDurationMs}ms`,
       plainEnglish:
-        'Consecutive ChildQcCommitProof(r-1) + GrandchildQcCommitProof(r) locks CertifiedTwoChainCommit on B(r-2) with zero reorg.',
+        'Two consecutive validator confirmations permanently lock the block with zero reorgs.',
     },
   ];
 }
@@ -806,35 +806,35 @@ export class HyperliquidSimulation implements ProtocolEngine {
         out.push({
           id: `hl-r${ctx.round}-stall`,
           kind: 'FAULT',
-          callout: `${proposer.name} missed BlockPropose in R#${ctx.round}; Heartbeat / HeartbeatAck probes spiking validator_latency_ema.`,
+          callout: `${proposer.name} missed its proposal in Round #${ctx.round} and failed validator health checks.`,
           tone: 'danger',
         });
       } else if (ctx.mode === 'clob-burst') {
         out.push({
           id: `hl-r${ctx.round}-clob`,
           kind: 'PROPOSAL',
-          callout: `${proposer.name} broadcast BlockPropose R#${ctx.round}: ${ctx.profile.clobOrdersPerSec.toLocaleString()} orders/sec CLOB wave -> LtHash.`,
+          callout: `${proposer.name} proposed Round #${ctx.round}: ${ctx.profile.clobOrdersPerSec.toLocaleString()} orders/sec matched on-chain and hashed.`,
           tone: 'accent',
         });
       } else if (ctx.mode === 'latency-adapt') {
         out.push({
           id: `hl-r${ctx.round}-wan`,
           kind: 'PROPOSAL',
-          callout: `${proposer.name} emitted BlockPropose R#${ctx.round} under ~${Math.round(ctx.profile.networkRttMs)}ms WAN RTT; responsive pacing stretching to ~${ctx.roundDurationMs}ms.`,
+          callout: `${proposer.name} proposed Round #${ctx.round} under ~${Math.round(ctx.profile.networkRttMs)}ms network lag; round pacing stretched to ~${ctx.roundDurationMs}ms.`,
           tone: 'warning',
         });
       } else if (ctx.mode === 'hyperevm-dual') {
         out.push({
           id: `hl-r${ctx.round}-dual`,
           kind: 'PROPOSAL',
-          callout: `${proposer.name} proposed unified HyperCore + HyperEVM R#${ctx.round} crossing the 60s dual-block boundary.`,
+          callout: `${proposer.name} proposed unified orderbook + HyperEVM Round #${ctx.round} crossing the 60-second dual-block mark.`,
           tone: 'accent',
         });
       } else {
         out.push({
           id: `hl-r${ctx.round}-propose`,
           kind: 'PROPOSAL',
-          callout: `${proposer.name} emitted BlockPropose R#${ctx.round} (${ctx.profile.txCount.toLocaleString()} tx) with zero slot wait.`,
+          callout: `${proposer.name} proposed Round #${ctx.round} (${ctx.profile.txCount.toLocaleString()} tx) with zero slot wait.`,
           tone: 'accent',
         });
       }
@@ -846,21 +846,21 @@ export class HyperliquidSimulation implements ProtocolEngine {
         out.push({
           id: `hl-r${ctx.round}-hb-fail`,
           kind: 'TIMEOUT',
-          callout: `Heartbeat probes timed out on ${proposer.name}; peers opened > 2/3 jail vote (no automatic slashing).`,
+          callout: `Validator health checks timed out on ${proposer.name}; peers started a > 2/3 jail vote (no auto-slashing).`,
           tone: 'warning',
         });
       } else if (ctx.mode === 'hyperevm-dual') {
         out.push({
           id: `hl-r${ctx.round}-evm-tick`,
           kind: 'QUORUM',
-          callout: `revm triggered Small (1s / 3M gas) + Big (60s / 30M gas, usingBigBlocks) HyperEVM blocks on shared LtHash.`,
+          callout: `Both Small (1s / 3M gas) and Big (60s / 30M gas) HyperEVM blocks fired on the shared state hash.`,
           tone: 'accent',
         });
       } else {
         out.push({
           id: `hl-r${ctx.round}-vote`,
           kind: 'QUORUM',
-          callout: `Validators verified parent Qc(${ctx.childQcRound}) and streamed BlockVote + VoteAppHashAction.`,
+          callout: `Validators checked Round #${ctx.childQcRound} approval, ran orderbook matching, and voted on the state hash.`,
           tone: 'accent',
         });
       }
@@ -872,14 +872,14 @@ export class HyperliquidSimulation implements ProtocolEngine {
         out.push({
           id: `hl-r${ctx.round}-tc-jail`,
           kind: 'TIMEOUT',
-          callout: `> 2/3 staked HYPE sealed Tc(${ctx.round}) at ${ctx.roundDurationMs}ms and jailed ${proposer.name} out of the active 27 set.`,
+          callout: `> 2/3 staked HYPE sealed a timeout for Round #${ctx.round} at ${ctx.roundDurationMs}ms and jailed ${proposer.name} out of the active 27 set.`,
           tone: 'danger',
         });
       } else {
         out.push({
           id: `hl-r${ctx.round}-qc`,
           kind: 'QUORUM',
-          callout: `> 2/3 staked HYPE (67+ of 100) sealed Qc(${ctx.round}) in ~${ctx.roundDurationMs}ms with no fixed slot timer.`,
+          callout: `Validator approval (> 2/3 staked HYPE) sealed Round #${ctx.round} in ~${ctx.roundDurationMs}ms with no fixed slot timer.`,
           tone: 'positive',
         });
       }
@@ -891,14 +891,14 @@ export class HyperliquidSimulation implements ProtocolEngine {
         out.push({
           id: `hl-r${ctx.round}-empty-height`,
           kind: 'FAULT',
-          callout: `Empty Tc round advanced R#${ctx.round} -> R#${ctx.round + 1} while execution height stayed at H#${ctx.currentHeight} (txCount = 0).`,
+          callout: `Empty timeout round moved Round #${ctx.round} -> #${ctx.round + 1} while execution height stayed at #${ctx.currentHeight} (0 tx).`,
           tone: 'warning',
         });
       } else if (ctx.committedAtEnd !== null) {
         out.push({
           id: `hl-r${ctx.round}-commit`,
           kind: 'FINALIZED',
-          callout: `CertifiedTwoChainCommit finalized B(${ctx.committedAtEnd}) via ChildQc(${ctx.childQcRound}) + GrandchildQc(${ctx.round}); Height -> #${ctx.nextHeight}.`,
+          callout: `Two consecutive validator confirmations (Rounds #${ctx.childQcRound} and #${ctx.round}) permanently locked Block #${ctx.committedAtEnd}; Height -> #${ctx.nextHeight}.`,
           tone: 'positive',
         });
       } else {
@@ -907,8 +907,8 @@ export class HyperliquidSimulation implements ProtocolEngine {
           kind: 'QUORUM',
           callout:
             ctx.childQcRound === ctx.round - 1
-              ? `Qc(${ctx.round}) certified child of B(${ctx.childQcRound}); next consecutive GrandchildQc(${ctx.round + 1}) will commit B(${ctx.childQcRound}).`
-              : `Qc(${ctx.round}) rebuilt chain continuity after Tc gap; two consecutive QCs will commit B(${ctx.round}).`,
+              ? `Round #${ctx.round} added the first confirmation for Block #${ctx.childQcRound}; one more consecutive round locks it permanently.`
+              : `Round #${ctx.round} restored continuity after the timeout gap; two consecutive confirmations will lock Block #${ctx.round}.`,
           tone: 'warning',
         });
       }
@@ -1040,12 +1040,12 @@ export class HyperliquidSimulation implements ProtocolEngine {
               : 'LIVE',
         badgeTone: isFaulty ? 'danger' : isLeader ? 'accent' : 'positive',
         explainer: isCurrentlyJailed
-          ? `${validator.name} was voted into jail by > 2/3 staked HYPE after Heartbeat / HeartbeatAck timeouts. It is removed from the active 27 validator set until it submits a self-unjail transaction (no automatic slashing).`
+          ? `${validator.name} was voted into jail by > 2/3 staked HYPE after failing validator health checks. It stays out of the active 27 set until it sends a self-unjail transaction (no auto-slashing).`
           : isFaulty
-            ? `${validator.name} was elected proposer for R#${ctx.round} but failed to broadcast BlockPropose and dropped HeartbeatAck probes, pushing validator_latency_ema past threshold.`
+            ? `${validator.name} was picked to propose Round #${ctx.round} but missed its block and stopped answering validator health checks.`
             : isLeader
-              ? `${validator.name} proposes R#${ctx.round} in the 27-validator active set (${SELF_DELEGATION_HYPE.toLocaleString()} HYPE locked ${SELF_DELEGATION_LOCK_DAYS}d), executing begin_block CLOB matching and updating LtHash.`
-              : `${validator.name} holds ${validator.stake}/${TOTAL_VALIDATOR_STAKE} stake weight, monitors peer HeartbeatAck latency (${effectiveLatencyMs}ms EMA), and signs BlockVote + VoteAppHashAction.`,
+              ? `${validator.name} proposes Round #${ctx.round} in the 27-validator active set (${SELF_DELEGATION_HYPE.toLocaleString()} HYPE locked ${SELF_DELEGATION_LOCK_DAYS}d), running on-chain orderbook matching and updating the state hash.`
+              : `${validator.name} holds ${validator.stake}% stake weight, tracks peer health checks (~${effectiveLatencyMs}ms ping), and votes on every block and state hash.`,
         rows: [
           {
             label: 'Staked HYPE Share',
@@ -1056,7 +1056,7 @@ export class HyperliquidSimulation implements ProtocolEngine {
             value: `${SELF_DELEGATION_HYPE.toLocaleString()} HYPE (${SELF_DELEGATION_LOCK_DAYS}d)`,
           },
           {
-            label: 'validator_latency_ema',
+            label: 'Health-Check Latency',
             value: isFaulty
               ? `>${ctx.profile.timeoutMs}ms (unresponsive)`
               : `${effectiveLatencyMs}ms`,
@@ -1071,8 +1071,8 @@ export class HyperliquidSimulation implements ProtocolEngine {
             value: isCurrentlyJailed
               ? 'Jailed (await self-unjail, no auto-slash)'
               : isLeader
-                ? `BlockPropose (R#${ctx.round})`
-                : 'BlockVote + HeartbeatAck',
+                ? `Round Leader (#${ctx.round})`
+                : 'Voter + Health Monitor',
             tone: isFaulty ? 'danger' : 'positive',
           },
         ],
@@ -1148,11 +1148,11 @@ export class HyperliquidSimulation implements ProtocolEngine {
           ? 'positive'
           : 'accent',
       explainer: isTimeout
-        ? `When a proposer stops emitting BlockPropose and HeartbeatAck, active peers form > 2/3 Tc(${ctx.round}) (${quorumThreshold}/${TOTAL_VALIDATOR_STAKE}) and vote to jail the validator out of the active 27 set without automatic slashing.`
-        : `Validators sign BlockVote + VoteAppHashAction as soon as BlockPropose arrives. Crossing strictly > 2/3 staked HYPE (${quorumThreshold}/${TOTAL_VALIDATOR_STAKE}) immediately forms Qc(${ctx.round}) with zero fixed slot timer.`,
+        ? `When a leader misses its block and fails validator health checks, > 2/3 staked HYPE (${quorumThreshold} of ${TOTAL_VALIDATOR_STAKE}) seals a timeout and votes to jail the node out of the active 27 set without slashing.`
+        : `Validators vote on the block and state hash as soon as a proposal arrives. Crossing strictly > 2/3 staked HYPE (${quorumThreshold} of ${TOTAL_VALIDATOR_STAKE}) immediately seals validator approval with zero fixed slot delay.`,
       rows: [
         {
-          label: 'Active Quorum (> 2/3)',
+          label: 'Validator Approval (> 2/3)',
           value: `${currentVoteStake} / ${quorumThreshold} stake (${quorumReached ? 'MET' : 'GATHERING'})`,
           tone: quorumReached ? (isTimeout ? 'warning' : 'positive') : 'accent',
         },
@@ -1174,8 +1174,8 @@ export class HyperliquidSimulation implements ProtocolEngine {
       ],
       meter: {
         label: isTimeout
-          ? 'Tc + Jail Supermajority (> 2/3)'
-          : 'BlockVote Qc Supermajority (> 2/3)',
+          ? 'Timeout & Jail Supermajority (> 2/3)'
+          : 'Validator Approval (> 2/3 staked HYPE)',
         valueText: `${currentVoteStake}% (need ${quorumThreshold}%)`,
         pct: currentVoteStake,
         tone: isTimeout
@@ -1310,44 +1310,44 @@ export class HyperliquidSimulation implements ProtocolEngine {
 
     const cardHeadline =
       ctx.mode === 'timeout-jail'
-        ? `${proposer.name} missed BlockPropose · empty round`
+        ? `${proposer.name} missed proposal · empty round`
         : ctx.mode === 'clob-burst'
-          ? `CLOB Burst · ${ctx.profile.clobOrdersPerSec.toLocaleString()} orders/s`
+          ? `Orderbook Burst · ${ctx.profile.clobOrdersPerSec.toLocaleString()} orders/s`
           : ctx.mode === 'latency-adapt'
-            ? `WAN RTT ~${Math.round(ctx.profile.networkRttMs)}ms -> ~${ctx.roundDurationMs}ms round`
+            ? `Network lag ~${Math.round(ctx.profile.networkRttMs)}ms -> ~${ctx.roundDurationMs}ms round`
             : ctx.mode === 'hyperevm-dual'
-              ? `Unified Core + Small (3M) & Big (30M) EVM`
-              : `BlockPropose R#${ctx.round} -> Height #${ctx.nextHeight}`;
+              ? `Unified Orderbook + Small (3M) & Big (30M) EVM`
+              : `Round #${ctx.round} Proposal -> Height #${ctx.nextHeight}`;
 
     const cardTags: readonly ProtocolTier1Tag[] =
       ctx.mode === 'timeout-jail'
         ? [
-            { text: 'NO PROPOSE', tone: 'danger' },
-            { text: 'TX = 0', tone: 'warning' },
-            { text: `${ctx.roundDurationMs}ms TC`, tone: 'danger' },
+            { text: 'NO PROPOSAL', tone: 'danger' },
+            { text: '0 TX', tone: 'warning' },
+            { text: `${ctx.roundDurationMs}ms TIMEOUT`, tone: 'danger' },
           ]
         : ctx.mode === 'clob-burst'
           ? [
               { text: '200K ORD/S', tone: 'accent' },
-              { text: 'begin_block CLOB', tone: 'positive' },
-              { text: 'LtHash', tone: 'accent' },
+              { text: 'ON-CHAIN CLOB', tone: 'positive' },
+              { text: 'STATE HASH', tone: 'accent' },
             ]
           : ctx.mode === 'latency-adapt'
             ? [
                 { text: 'RTT ~83ms', tone: 'warning' },
-                { text: `~${ctx.roundDurationMs}ms RESP`, tone: 'warning' },
+                { text: `~${ctx.roundDurationMs}ms PACED`, tone: 'warning' },
                 { text: 'NO TIMEOUT', tone: 'positive' },
               ]
             : ctx.mode === 'hyperevm-dual'
               ? [
                   { text: '1s · 3M GAS', tone: 'positive' },
                   { text: '60s · 30M GAS', tone: 'accent' },
-                  { text: 'usingBigBlocks', tone: 'accent' },
+                  { text: 'OPT-IN BIG', tone: 'accent' },
                 ]
               : [
                   { text: `~${ctx.roundDurationMs}ms ROUND`, tone: 'positive' },
                   { text: `${ctx.profile.txCount.toLocaleString()} TX`, tone: 'accent' },
-                  { text: 'VoteAppHash', tone: 'neutral' },
+                  { text: 'STATE HASH', tone: 'neutral' },
                 ];
 
     const sealLabel =
@@ -1370,35 +1370,35 @@ export class HyperliquidSimulation implements ProtocolEngine {
 
     const inspect: ProtocolInspectable = {
       id: 'hl-tier1',
-      eyebrow: 'TIER 1 · BLOCKPROPOSE & ON-CHAIN CLOB / REVM',
+      eyebrow: 'STEP 1 · PROPOSAL & ON-CHAIN ORDERBOOK / EVM',
       title: cardHeadline,
       badge: sealLabel,
       badgeTone: sealTone,
       explainer:
         ctx.mode === 'timeout-jail'
-          ? `${proposer.name} produced no BlockPropose in R#${ctx.round}. With zero transactions committed, execution height remains H#${ctx.currentHeight} while validators advance the round via Tc.`
-          : `${proposer.name} broadcasts BlockPropose for R#${ctx.round}, executing begin_block -> HyperCore CLOB matching (${ctx.profile.clobOrdersPerSec.toLocaleString()} orders/sec) -> LtHash VoteAppHashAction${ctx.evmTriggers.bigBlock ? ' plus Small (1s/3M) and Big (60s/30M) HyperEVM blocks' : ''}.`,
+          ? `${proposer.name} sent no proposal in Round #${ctx.round}. With zero transactions committed, execution height stays at #${ctx.currentHeight} while validators advance via timeout.`
+          : `${proposer.name} proposes Round #${ctx.round}, running on-chain orderbook matching (${ctx.profile.clobOrdersPerSec.toLocaleString()} orders/sec) and checking the state hash${ctx.evmTriggers.bigBlock ? ' along with Small (1s/3M) and Big (60s/30M) HyperEVM blocks' : ''}.`,
       rows: [
-        { label: 'Consensus Round', value: `R#${ctx.round}` },
+        { label: 'Consensus Round', value: `Round #${ctx.round}` },
         {
           label: 'Execution Height',
           value:
             ctx.profile.txCount === 0
-              ? `H#${ctx.currentHeight} (unchanged · txCount = 0)`
-              : `H#${ctx.currentHeight} -> H#${ctx.nextHeight}`,
+              ? `#${ctx.currentHeight} (unchanged · 0 tx)`
+              : `#${ctx.currentHeight} -> #${ctx.nextHeight}`,
           tone: ctx.profile.txCount === 0 ? 'warning' : 'positive',
         },
         {
-          label: 'CLOB Order Flow',
+          label: 'Orderbook Throughput',
           value: `${ctx.profile.clobOrdersPerSec.toLocaleString()} / ${PEAK_ORDERS_PER_SEC.toLocaleString()} orders/sec`,
         },
         {
-          label: 'E2E User Latency',
+          label: 'End-to-End User Latency',
           value: `${MEDIAN_E2E_LATENCY_MS}ms median · ${P99_E2E_LATENCY_MS}ms p99`,
         },
         {
-          label: 'State Commitment',
-          value: 'begin_block -> CLOB -> LtHash VoteAppHashAction',
+          label: 'Execution Pipeline',
+          value: 'Runs on-chain orderbook matching and checks the state hash',
         },
       ],
       references: [
@@ -1409,22 +1409,22 @@ export class HyperliquidSimulation implements ProtocolEngine {
     };
 
     return {
-      title: '1 · BlockPropose & CLOB / LtHash',
+      title: '1 · Block Proposal & On-Chain Orderbook',
       timing: `0–${Math.round(ctx.roundDurationMs * 0.25)}ms`,
-      subtitle: `${proposer.name} · ${ctx.profile.clobOrdersPerSec.toLocaleString()} ord/s · no slot timer`,
+      subtitle: `${proposer.name} · ${ctx.profile.clobOrdersPerSec.toLocaleString()} ord/s · no fixed slot timer`,
       active: activePhaseIndex === 0,
       chartTitle:
         ctx.mode === 'latency-adapt'
-          ? 'Peer Latency EMA'
-          : 'CLOB Throughput & Stake',
+          ? 'Peer Health Latency'
+          : 'Orderbook Flow & Stake',
       chartRightLabel: `~${ctx.roundDurationMs}ms round`,
       stepBars,
       cardHeadline,
       cardTags,
       cardFooter:
         ctx.profile.txCount === 0
-          ? `txCount = 0 -> round increments (R#${ctx.round}) while execution height stays H#${ctx.currentHeight}`
-          : `begin_block -> CLOB (${ctx.profile.txCount.toLocaleString()} tx) -> LtHash VoteAppHashAction`,
+          ? `0 transactions -> round advances (#${ctx.round}) while execution height stays #${ctx.currentHeight}`
+          : `Runs on-chain orderbook matching (${ctx.profile.txCount.toLocaleString()} tx) and checks the LtHash state hash`,
       sealLabel,
       sealTone,
       sealStamped: sealed || ctx.mode === 'timeout-jail',
@@ -1452,8 +1452,8 @@ export class HyperliquidSimulation implements ProtocolEngine {
 
     const topMeter: ProtocolMeter = {
       label: isTimeout
-        ? 'Timeout Certificate Tc (> 2/3 HYPE)'
-        : 'BlockVote Quorum Qc (> 2/3 HYPE)',
+        ? 'Timeout Approval (> 2/3 staked HYPE)'
+        : 'Validator Approval (> 2/3 staked HYPE)',
       valueText: `${currentVoteStake}/${TOTAL_VALIDATOR_STAKE} (need ${quorumThreshold})`,
       fillPct: currentVoteStake,
       thresholdPct: quorumThreshold,
@@ -1467,16 +1467,16 @@ export class HyperliquidSimulation implements ProtocolEngine {
 
     const bottomMeter: ProtocolMeter = isTimeout
       ? {
-          label: 'Heartbeat Jail Vote (> 2/3 · No Auto-Slash)',
-          valueText: `${currentJailStake}/${TOTAL_VALIDATOR_STAKE} (need ${quorumThreshold})`,
+          label: 'Validator Health Check (unresponsive nodes get jailed)',
+          valueText: `${currentJailStake}/${TOTAL_VALIDATOR_STAKE} jail votes (need ${quorumThreshold})`,
           fillPct: currentJailStake,
           thresholdPct: quorumThreshold,
           thresholdLabel: `> 2/3 (${quorumThreshold})`,
           tone: jailReached ? 'danger' : 'warning',
         }
       : {
-          label: 'Heartbeat / HeartbeatAck Liveness EMA',
-          valueText: `${currentHeartbeatStake}% peers · ~${Math.round(ctx.profile.networkRttMs)}ms RTT`,
+          label: 'Validator Health Check (unresponsive nodes get jailed)',
+          valueText: `${currentHeartbeatStake}% healthy · ~${Math.round(ctx.profile.networkRttMs)}ms ping`,
           fillPct: currentHeartbeatStake,
           thresholdPct: quorumThreshold,
           thresholdLabel: 'Live > 2/3',
@@ -1498,16 +1498,16 @@ export class HyperliquidSimulation implements ProtocolEngine {
 
     const inspect: ProtocolInspectable = {
       id: 'hl-tier2',
-      eyebrow: 'TIER 2 · > 2/3 QC & HEARTBEAT LIVENESS',
+      eyebrow: 'STEP 2 · VALIDATOR APPROVAL & HEALTH CHECKS',
       title: isTimeout
-        ? `Tc(${ctx.round}) & Heartbeat Jailing`
-        : `Optimistically Responsive Qc(${ctx.round})`,
+        ? `Timeout & Validator Jailing (Round #${ctx.round})`
+        : `Validator Approval (> 2/3 Staked HYPE · Round #${ctx.round})`,
       badge: isTimeout
         ? jailReached
-          ? 'TC + JAILED'
+          ? 'TIMEOUT + JAILED'
           : 'TIMING OUT'
         : quorumReached
-          ? 'QC SEALED'
+          ? 'APPROVED'
           : 'VOTING',
       badgeTone: isTimeout
         ? 'danger'
@@ -1515,36 +1515,36 @@ export class HyperliquidSimulation implements ProtocolEngine {
           ? 'positive'
           : 'accent',
       explainer: isTimeout
-        ? `Peers detect missed Heartbeat / HeartbeatAck responses in validator_latency_ema. Strictly > 2/3 staked HYPE (${quorumThreshold}/${TOTAL_VALIDATOR_STAKE}) seals Tc (illustrative ${ILLUSTRATIVE_TIMEOUT_MS}ms ceiling) and jails the proposer until self-unjail without automatic slashing.`
-        : `HyperBFT requires strictly > 2/3 staked HYPE (${quorumThreshold}/${TOTAL_VALIDATOR_STAKE}) to seal Qc(${ctx.round}). Because there is no fixed slot timer, consensus advances the instant Qc forms (~${ctx.roundDurationMs}ms at ${Math.round(ctx.profile.networkRttMs)}ms RTT).`,
+        ? `Validators saw missed health-check replies from the leader. Strictly > 2/3 staked HYPE (${quorumThreshold} of ${TOTAL_VALIDATOR_STAKE}) seals a timeout (illustrative ${ILLUSTRATIVE_TIMEOUT_MS}ms ceiling) and jails the node until it self-unjails, without slashing.`
+        : `HyperBFT needs strictly > 2/3 staked HYPE (${quorumThreshold} of ${TOTAL_VALIDATOR_STAKE}) to seal validator approval for Round #${ctx.round}. With no fixed slot timer, the next round starts the instant approval lands (~${ctx.roundDurationMs}ms).`,
       rows: [
         {
-          label: 'hasHyperQuorum (> 2/3)',
-          value: `${currentVoteStake} > ${Math.floor((TOTAL_VALIDATOR_STAKE * 2) / 3)} (${quorumReached ? 'TRUE' : 'FALSE'})`,
+          label: 'Validator Approval (> 2/3)',
+          value: `${currentVoteStake} > ${Math.floor((TOTAL_VALIDATOR_STAKE * 2) / 3)} (${quorumReached ? 'PASSED' : 'GATHERING'})`,
           tone: quorumReached ? 'positive' : 'accent',
         },
         {
-          label: 'Heartbeat / HeartbeatAck',
+          label: 'Validator Health Check',
           value: isTimeout
-            ? `Missed on leader -> jail votes ${currentJailStake}/${quorumThreshold}`
-            : `${currentHeartbeatStake}% healthy · validator_latency_ema ~${Math.round(ctx.profile.networkRttMs)}ms`,
+            ? `Leader silent -> jail votes ${currentJailStake}/${quorumThreshold}`
+            : `${currentHeartbeatStake}% healthy · ~${Math.round(ctx.profile.networkRttMs)}ms ping`,
           tone: isTimeout ? 'danger' : 'positive',
         },
         {
           label: 'Timeout Ceiling Note',
-          value: `${ILLUSTRATIVE_TIMEOUT_MS}ms (illustrative · closed-source hl-node)`,
+          value: `${ILLUSTRATIVE_TIMEOUT_MS}ms (illustrative · closed-source node)`,
         },
         {
-          label: 'AppHash Payload',
+          label: 'State Hash Check',
           value:
             parcelState === 'withheld'
-              ? 'Withheld (proposer silent)'
-              : `LtHash VoteAppHashAction (${parcelState})`,
+              ? 'Withheld (leader silent)'
+              : `State hash verified (${parcelState})`,
           tone: parcelState === 'withheld' ? 'danger' : 'positive',
         },
       ],
       meter: {
-        label: 'Strict > 2/3 HYPE Stake Quorum',
+        label: 'Strict > 2/3 Staked HYPE',
         valueText: `${currentVoteStake} / ${quorumThreshold}`,
         pct: currentVoteStake,
         tone: isTimeout ? 'danger' : quorumReached ? 'positive' : 'accent',
@@ -1559,7 +1559,7 @@ export class HyperliquidSimulation implements ProtocolEngine {
 
     const topBadge = quorumReached
       ? {
-          text: isTimeout ? 'TC SEAL' : 'QC SEAL',
+          text: isTimeout ? 'TIMEOUT' : 'APPROVED',
           tone: (isTimeout ? 'warning' : 'positive') as FrameTone,
         }
       : undefined;
@@ -1570,7 +1570,7 @@ export class HyperliquidSimulation implements ProtocolEngine {
         : undefined
       : currentHeartbeatStake >= quorumThreshold
         ? {
-            text: ctx.mode === 'latency-adapt' ? 'RTT HIGH' : 'EMA LIVE',
+            text: ctx.mode === 'latency-adapt' ? 'HIGH PING' : 'ALL LIVE',
             tone: (ctx.mode === 'latency-adapt'
               ? 'warning'
               : 'positive') as FrameTone,
@@ -1578,11 +1578,11 @@ export class HyperliquidSimulation implements ProtocolEngine {
         : undefined;
 
     return {
-      title: '2 · > 2/3 Qc & Heartbeat Monitor',
+      title: '2 · Validator Approval & Health Check',
       timing: `${Math.round(ctx.roundDurationMs * 0.25)}–${Math.round(ctx.roundDurationMs * 0.75)}ms`,
       subtitle: isTimeout
-        ? `Missed HeartbeatAck -> > 2/3 Tc + Jail`
-        : `Optimistic Qc (> 2/3 HYPE) · ~${Math.round(ctx.profile.networkRttMs)}ms RTT`,
+        ? `Failed health check -> > 2/3 timeout & jail`
+        : `Validator approval (> 2/3 staked HYPE) · ~${Math.round(ctx.profile.networkRttMs)}ms ping`,
       active: activePhaseIndex === 1 || activePhaseIndex === 2,
       topMeter,
       ...(topBadge !== undefined ? { topBadge } : {}),
@@ -1617,15 +1617,15 @@ export class HyperliquidSimulation implements ProtocolEngine {
 
     const meters: readonly ProtocolMeter[] = [
       {
-        label: 'CertifiedTwoChainCommit (ChildQc -> GrandchildQc)',
+        label: 'Two Consecutive Confirmations (Permanent Lock)',
         valueText: ctx.profile.stalled
-          ? `Tc(${ctx.round}) · commit paused`
+          ? `Timeout in #${ctx.round} · lock paused`
           : isConsecutiveCommit
-            ? `ChildQc(${ctx.childQcRound}) -> GrandchildQc(${ctx.round}) commits B(${ctx.committedAtEnd})`
-            : `Gap: ChildQc(${ctx.childQcRound}) -> Qc(${ctx.round})`,
+            ? `Confirm #${ctx.childQcRound} + #${ctx.round} locks Block #${ctx.committedAtEnd}`
+            : `Gap: #${ctx.childQcRound} -> #${ctx.round} (rebuilding)`,
         fillPct: commitPct,
         thresholdPct: 100,
-        thresholdLabel: '2-chain',
+        thresholdLabel: '2-step',
         tone:
           isConsecutiveCommit && commitStageActive
             ? 'positive'
@@ -1634,13 +1634,13 @@ export class HyperliquidSimulation implements ProtocolEngine {
               : 'accent',
       },
       {
-        label: 'Unified HyperCore + HyperEVM Execution Height',
+        label: 'Unified Orderbook + HyperEVM Execution Height',
         valueText:
           ctx.profile.txCount === 0
-            ? `H#${ctx.currentHeight} unchanged (empty round)`
+            ? `#${ctx.currentHeight} unchanged (empty round)`
             : ctx.evmTriggers.bigBlock
-              ? `H#${ctx.nextHeight} · Small 3M + Big 30M EVM`
-              : `H#${ctx.nextHeight} · ${ctx.profile.txCount.toLocaleString()} tx`,
+              ? `#${ctx.nextHeight} · Small 3M + Big 30M EVM`
+              : `#${ctx.nextHeight} · ${ctx.profile.txCount.toLocaleString()} tx`,
         fillPct: clamp(execMeterPct, ctx.profile.stalled ? 0 : 18, 100),
         tone: ctx.profile.stalled
           ? 'warning'
@@ -1680,38 +1680,38 @@ export class HyperliquidSimulation implements ProtocolEngine {
 
     const inspect: ProtocolInspectable = {
       id: 'hl-tier3',
-      eyebrow: 'TIER 3 · CERTIFIEDTWOCHAINCOMMIT (HOTSTUFF-2)',
-      title: `ChildQcCommitProof -> GrandchildQcCommitProof (R#${ctx.round})`,
+      eyebrow: 'STEP 3 · TWO-CONFIRMATION FINALITY',
+      title: `Two Consecutive Validator Confirmations (Round #${ctx.round})`,
       badge: sealLabel,
       badgeTone: sealTone,
       explainer: ctx.profile.stalled
-        ? `Round #${ctx.round} timed out into Tc(${ctx.round}), breaking consecutive QCs. No block commits on Tc and execution height stays at H#${ctx.currentHeight}.`
+        ? `Round #${ctx.round} timed out, breaking the consecutive confirmation streak. No block locks on a timeout, and execution height stays at #${ctx.currentHeight}.`
         : isConsecutiveCommit
-          ? `Consecutive ChildQcCommitProof(${ctx.childQcRound}) and GrandchildQcCommitProof(${ctx.round}) deterministically commit B(${ctx.committedAtEnd}) with zero probabilistic reorgs.`
-          : `Qc(${ctx.round}) follows an earlier Tc gap (ChildQc was R#${ctx.childQcRound}). HotStuff-2 pauses commit until two consecutive QCs land.`,
+          ? `Two consecutive validator confirmations (Rounds #${ctx.childQcRound} and #${ctx.round}) permanently lock Block #${ctx.committedAtEnd} with zero reorgs.`
+          : `Round #${ctx.round} follows an earlier timeout gap (previous confirmation was #${ctx.childQcRound}). Finality resumes as soon as two consecutive confirmations land.`,
       rows: [
         {
-          label: 'ChildQcCommitProof',
-          value: `R#${ctx.childQcRound}`,
+          label: 'First Confirmation',
+          value: `Round #${ctx.childQcRound}`,
         },
         {
-          label: 'GrandchildQcCommitProof',
-          value: ctx.profile.stalled ? 'None (Tc round)' : `R#${ctx.round}`,
+          label: 'Second Confirmation',
+          value: ctx.profile.stalled ? 'None (timeout round)' : `Round #${ctx.round}`,
         },
         {
           label: 'CertifiedTwoChainCommit',
           value:
             ctx.committedAtEnd === null
-              ? 'Paused (requires consecutive r+1, r+2)'
-              : `Deterministic B(${ctx.committedAtEnd}) · 0 reorg`,
+              ? 'Paused (needs two consecutive rounds)'
+              : `Locked Block #${ctx.committedAtEnd} · 0 reorgs`,
           tone: ctx.committedAtEnd === null ? 'warning' : 'positive',
         },
         {
           label: 'Round vs Height Rule',
           value:
             ctx.profile.txCount === 0
-              ? `R#${ctx.round} -> R#${ctx.round + 1}, Height flat at H#${ctx.currentHeight}`
-              : `R#${ctx.round}, Height H#${ctx.currentHeight} -> H#${ctx.nextHeight}`,
+              ? `Round #${ctx.round} -> #${ctx.round + 1}, Height flat at #${ctx.currentHeight}`
+              : `Round #${ctx.round}, Height #${ctx.currentHeight} -> #${ctx.nextHeight}`,
         },
       ],
       references: [
@@ -1722,13 +1722,13 @@ export class HyperliquidSimulation implements ProtocolEngine {
     };
 
     return {
-      title: '3 · CertifiedTwoChainCommit Graph',
+      title: '3 · Two-Confirmation Finality Graph',
       timing: `${Math.round(ctx.roundDurationMs * 0.75)}–${ctx.roundDurationMs}ms`,
       subtitle: isConsecutiveCommit
-        ? `ChildQc(${ctx.childQcRound}) -> GrandchildQc(${ctx.round}) -> B(${ctx.committedAtEnd}) final`
+        ? 'Two consecutive validator confirmations permanently lock the block'
         : ctx.profile.stalled
-          ? `Tc(${ctx.round}) breaks 2-chain · Height flat`
-          : `Rebuilding consecutive QC chain from R#${ctx.round}`,
+          ? `Timeout in #${ctx.round} breaks streak · height flat`
+          : `Rebuilding two-confirmation streak from Round #${ctx.round}`,
       active: activePhaseIndex === 3,
       meters,
       sealLabel,
@@ -1738,7 +1738,7 @@ export class HyperliquidSimulation implements ProtocolEngine {
         : quorumReached
           ? 'full'
           : 'none',
-      graphTitle: 'ChildQc -> GrandchildQc Proof Chain',
+      graphTitle: 'Two-Confirmation Proof Chain',
       graphBadge: { text: sealLabel, tone: sealTone },
       graphNodes,
       inspect,
@@ -1770,12 +1770,12 @@ export class HyperliquidSimulation implements ProtocolEngine {
       const parentId = lastValidNodeId;
 
       const label = isTcNode
-        ? `Tc(${rec.round % 1000})`
+        ? `Skip #${rec.round % 1000}`
         : becomesCommittedNow
-          ? `B(${rec.round % 1000}) COMMIT`
+          ? `#${rec.round % 1000} LOCKED`
           : isChildProof
-            ? `ChildQc(${rec.round % 1000})`
-            : `B(${rec.round % 1000}) ${badge}`;
+            ? `1st OK #${rec.round % 1000}`
+            : `#${rec.round % 1000} ${badge}`;
 
       nodes.push({
         id,
@@ -1789,20 +1789,20 @@ export class HyperliquidSimulation implements ProtocolEngine {
         inspect: {
           id: `inspect-${id}`,
           eyebrow: isChildProof
-            ? 'CHILDQCCOMMITPROOF NODE'
-            : 'HOTSTUFF-2 COMMIT CHAIN NODE',
+            ? 'FIRST CONFIRMATION'
+            : 'FINALITY CHAIN NODE',
           title: isTcNode
-            ? `Timeout Tc(${rec.round}) · Empty Round`
+            ? `Timeout Round #${rec.round} · Empty`
             : `Round #${rec.round} · Execution Height #${rec.executionHeight}`,
-          badge: becomesCommittedNow ? 'COMMITTED' : badge,
+          badge: becomesCommittedNow ? 'LOCKED' : badge,
           badgeTone: becomesCommittedNow ? 'positive' : tone,
           explainer: isTcNode
-            ? `Round #${rec.round} sealed Tc without committing transactions; execution height stayed H#${rec.executionHeight}.`
+            ? `Round #${rec.round} timed out with zero transactions; execution height stayed at #${rec.executionHeight}.`
             : becomesCommittedNow
-              ? `Block B(${rec.round}) just achieved CertifiedTwoChainCommit via ChildQc(${ctx.childQcRound}) and GrandchildQc(${ctx.round}) with zero probabilistic reorgs.`
+              ? `Block #${rec.round} was permanently locked by two consecutive validator confirmations (Rounds #${ctx.childQcRound} and #${ctx.round}) with zero reorgs.`
               : isChildProof
-                ? `Qc(${rec.round}) serves as ChildQcCommitProof for B(${rec.childQcRound}), awaiting consecutive GrandchildQc(${rec.round + 1}).`
-                : `Block B(${rec.round}) certified in ${rec.roundDurationMs}ms at execution height H#${rec.executionHeight}.`,
+                ? `Round #${rec.round} is the first confirmation for Block #${rec.childQcRound}, waiting for one more consecutive confirmation.`
+                : `Block #${rec.round} was approved in ${rec.roundDurationMs}ms at execution height #${rec.executionHeight}.`,
           rows: [
             { label: 'Consensus Round', value: `R#${rec.round}` },
             { label: 'Execution Height', value: `H#${rec.executionHeight}` },
@@ -1845,7 +1845,7 @@ export class HyperliquidSimulation implements ProtocolEngine {
           title: `Validator Jailed: ${proposer.name}`,
           badge: 'JAILED',
           badgeTone: 'danger',
-          explainer: `${proposer.name} failed Heartbeat / HeartbeatAck probes and missed BlockPropose. > 2/3 staked HYPE removes it from the active 27 set until self-unjail (no automatic slashing).`,
+          explainer: `${proposer.name} failed validator health checks and missed its block proposal. More than 2/3 staked HYPE removes it from the active 27 set until self-unjail (no auto-slashing).`,
           rows: [
             { label: 'Jailed Validator', value: proposer.name },
             { label: 'Active Set After', value: '26 / 27 until self-unjail' },
@@ -1861,10 +1861,10 @@ export class HyperliquidSimulation implements ProtocolEngine {
 
     const currentLabel =
       ctx.mode === 'timeout-jail'
-        ? `Tc(${ctx.round % 1000})`
+        ? `Skip #${ctx.round % 1000}`
         : quorumReached
-          ? `GrandQc(${ctx.round % 1000})`
-          : `Prop(${ctx.round % 1000})`;
+          ? `2nd OK #${ctx.round % 1000}`
+          : `Prop #${ctx.round % 1000}`;
 
     const currentTone: FrameTone =
       ctx.mode === 'timeout-jail'
@@ -1886,29 +1886,29 @@ export class HyperliquidSimulation implements ProtocolEngine {
       parentId: lastValidNodeId,
       inspect: {
         id: `inspect-${currentId}`,
-        eyebrow: 'ACTIVE GRANDCHILDQC / TC NODE',
+        eyebrow: 'ACTIVE ROUND CONFIRMATION',
         title: `Round #${ctx.round} · ${currentLabel}`,
-        badge: quorumReached ? 'CERTIFIED' : 'IN FLIGHT',
+        badge: quorumReached ? 'APPROVED' : 'IN FLIGHT',
         badgeTone: currentTone,
         explainer: ctx.profile.note,
         rows: [
-          { label: 'Consensus Round', value: `R#${ctx.round}` },
+          { label: 'Consensus Round', value: `Round #${ctx.round}` },
           {
             label: 'Execution Height',
             value:
               ctx.profile.txCount === 0
-                ? `H#${ctx.currentHeight} (flat)`
-                : `H#${ctx.nextHeight}`,
+                ? `#${ctx.currentHeight} (flat)`
+                : `#${ctx.nextHeight}`,
           },
-          { label: 'ChildQc Round', value: `R#${ctx.childQcRound}` },
+          { label: 'Previous Confirmation', value: `Round #${ctx.childQcRound}` },
           {
-            label: 'Commits Block',
+            label: 'Permanently Locks',
             value:
               ctx.committedAtEnd === null
                 ? 'None'
-                : `B(${ctx.committedAtEnd})`,
+                : `Block #${ctx.committedAtEnd}`,
           },
-          { label: 'Responsive Duration', value: `~${ctx.roundDurationMs}ms` },
+          { label: 'Round Duration', value: `~${ctx.roundDurationMs}ms` },
         ],
         references: [
           HYPERLIQUID_REFS.grandchildQcProof,
@@ -2194,8 +2194,8 @@ export class HyperliquidSimulation implements ProtocolEngine {
       title: '4 · Round vs Height Ribbon & HyperEVM Dual Blocks',
       subtitle:
         ctx.profile.txCount === 0
-          ? `Empty round R#${ctx.round} · Execution Height stays H#${ctx.currentHeight} (txCount = 0)`
-          : `R#${ctx.round} · Height H#${ctx.nextHeight} · Small 1s/3M + Big 60s/30M HyperEVM`,
+          ? `Empty Round #${ctx.round} · Execution height stays #${ctx.currentHeight} (0 tx)`
+          : `Round #${ctx.round} · Height #${ctx.nextHeight} · Small 1s/3M + Big 60s/30M HyperEVM`,
       active: activePhaseIndex === 3,
       ribbon,
       footerCells,

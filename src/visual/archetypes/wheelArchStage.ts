@@ -141,7 +141,12 @@ function parseVoteFraction(frame: ProtocolFrame): {
 
 function deriveBscState(frame: ProtocolFrame): DerivedBscState {
   const { voteCount, cabinetTotal, quorumRequired } = parseVoteFraction(frame);
-  const isInTurn = frame.tier1.sealLabel !== 'DIFF=1';
+  const sealUpper = frame.tier1.sealLabel.toUpperCase();
+  const isInTurn =
+    frame.scenarioId !== 'noturn-wiggle' &&
+    !sealUpper.includes('DIFF=1') &&
+    !sealUpper.includes('BACKUP') &&
+    !sealUpper.includes('NO-TURN');
   const orphanNode =
     frame.tier3.graphNodes.find((node) => node.row > 0 || node.isOrphaned) ?? null;
   const isSlash =
@@ -402,12 +407,12 @@ export class WheelArchStage extends BaseArchetypeStage {
     const bodyTop = drawPanelCard(
       ctx,
       rect,
-      isMobile ? '21-Validator Turn Wheel' : '21-Validator Rotating Cabinet Wheel',
+      '21-Validator Turn Wheel',
       isMobile
         ? ''
         : state.isInTurn
-          ? 'In-turn DIFF=2 · 0ms backoff · 14/21 BLS quorum ring'
-          : `No-turn backup DIFF=1 · Lorentz ${state.backoffLabel} failover`,
+          ? '450ms blocks · 16-block turns · 14/21 validator quorum'
+          : `Backup turn · waited ${state.backoffLabel} · 14/21 validator quorum`,
       state.turnLabel,
       wheelActive,
       palette,
@@ -464,7 +469,7 @@ export class WheelArchStage extends BaseArchetypeStage {
 
     const quorumPillText = state.quorumReached
       ? `${state.voteCount}/${state.cabinetTotal} QUORUM`
-      : `${state.voteCount}/${state.cabinetTotal} BLS (${state.quorumRequired} REQ)`;
+      : `${state.voteCount}/${state.cabinetTotal} VOTES (${state.quorumRequired} NEED)`;
     const quorumPillColor = state.isSlash
       ? palette.vermilion
       : state.quorumReached
@@ -497,8 +502,8 @@ export class WheelArchStage extends BaseArchetypeStage {
     if (!isMobile) {
       const legendY = rect.y + rect.h - 13;
       const legendText = state.isInTurn
-        ? '450ms Fermi · 16-blk turn · 21/45 Cabinet'
-        : '2000ms+ Lorentz wiggle backup · DIFF=1';
+        ? '450ms blocks · 16-block turns · 21 of 45 active'
+        : 'Backup waits 2s+ · lower priority (+1)';
       ctx.font = `600 8.2px ${MONO_FONT}`;
       ctx.fillStyle = palette.inkMuted;
       ctx.textAlign = 'left';
@@ -782,8 +787,8 @@ export class WheelArchStage extends BaseArchetypeStage {
       ctx.stroke();
     }
 
-    const modeTitle = state.isInTurn ? 'IN-TURN' : 'NO-TURN';
-    const diffLine = state.isInTurn ? 'DIFF=2 · 0ms' : 'DIFF=1 · WIGGLE';
+    const modeTitle = state.isInTurn ? 'IN-TURN' : 'BACKUP';
+    const diffLine = state.isInTurn ? 'Priority (+2) · 0ms' : 'Wait 2s+ (+1)';
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -793,9 +798,9 @@ export class WheelArchStage extends BaseArchetypeStage {
       ctx.fillStyle = state.isInTurn ? palette.cobalt : palette.vermilion;
       ctx.fillText(modeTitle, cx, cy - 7);
 
-      ctx.font = `700 7.2px ${MONO_FONT}`;
+      ctx.font = `700 7.2px ${SANS_FONT}`;
       ctx.fillStyle = palette.ink;
-      ctx.fillText(state.isInTurn ? 'DIFF=2' : 'DIFF=1', cx, cy + 3);
+      ctx.fillText(state.isInTurn ? '+2 · 0ms' : 'Wait 2s+', cx, cy + 3);
 
       ctx.font = `600 6.8px ${MONO_FONT}`;
       ctx.fillStyle = palette.inkMuted;
@@ -805,9 +810,9 @@ export class WheelArchStage extends BaseArchetypeStage {
       ctx.fillStyle = state.isInTurn ? palette.cobalt : palette.vermilion;
       ctx.fillText(modeTitle, cx, cy - hubR * 0.34);
 
-      ctx.font = `700 ${clamp(hubR * 0.165, 8, 10.5)}px ${MONO_FONT}`;
+      ctx.font = `700 ${clamp(hubR * 0.16, 7.8, 10)}px ${SANS_FONT}`;
       ctx.fillStyle = palette.ink;
-      ctx.fillText(truncateText(ctx, diffLine, hubR * 1.82), cx, cy + 1);
+      ctx.fillText(truncateText(ctx, diffLine, hubR * 1.84), cx, cy + 1);
 
       ctx.font = `700 ${clamp(hubR * 0.155, 7.6, 9.5)}px ${MONO_FONT}`;
       ctx.fillStyle = palette.inkSoft;
@@ -825,7 +830,7 @@ export class WheelArchStage extends BaseArchetypeStage {
         h: hubR * 2,
       },
       frame.tier1.inspect,
-      state.isInTurn ? 'IN-TURN DIFF=2' : 'NO-TURN DIFF=1',
+      state.isInTurn ? 'IN-TURN · PRIORITY (+2)' : 'BACKUP · WAIT 2S+ (+1)',
     );
   }
 
@@ -1028,10 +1033,10 @@ export class WheelArchStage extends BaseArchetypeStage {
     const bodyTop = drawPanelCard(
       ctx,
       rect,
-      isMobile ? 'BLS Fast-Finality Arches' : 'Live Chain & Overhead BLS Fast-Finality Arches',
+      isMobile ? 'Fast-Finality Arches' : 'Live Chain & Fast-Finality Arches',
       isMobile
         ? ''
-        : 'BEP-126 / BEP-590 VoteAttestation (depth <= 3) · ~900ms 2-block finality',
+        : '14/21 validator votes lock blocks in ~900ms (up to 3 blocks back)',
       frame.tier3.timing,
       archActive,
       palette,
@@ -1138,7 +1143,7 @@ export class WheelArchStage extends BaseArchetypeStage {
           ctx,
           finalizedAnchor.bottomCenter.x,
           finalizedAnchor.bottomCenter.y + 13,
-          '~900ms 2-BLK FINAL',
+          '~900ms · 2-Block Final',
           palette,
           {
             align: 'center',
@@ -1169,7 +1174,7 @@ export class WheelArchStage extends BaseArchetypeStage {
           ctx,
           headAnchor.bottomCenter.x,
           Math.min(body.y + body.h - 10, headAnchor.bottomCenter.y + 12),
-          isMobile ? 'SLASH DETECTED' : 'SLASH DETECTED (DoubleSign / SurroundVote)',
+          isMobile ? 'SLASHED' : 'DOUBLE-VOTE SLASHED',
           palette,
           {
             align: 'center',
@@ -1285,6 +1290,7 @@ export class WheelArchStage extends BaseArchetypeStage {
         : (this.elapsedSeconds * 0.35) % 1;
     const orbBase = (cycleFrac * 2.2 + this.elapsedSeconds * 0.28) % 1;
 
+    const depthTag = state.depthCount === 1 ? '1 blk' : `${state.depthCount} blks`;
     const orbCount = isMobile ? 2 : 3;
     for (let k = 0; k < orbCount; k += 1) {
       const t = (orbBase + k / orbCount) % 1;
@@ -1298,18 +1304,18 @@ export class WheelArchStage extends BaseArchetypeStage {
         t,
         orbColor,
         palette,
-        k === 0 && !isMobile ? `d=${state.depthCount}` : undefined,
+        k === 0 && !isMobile ? depthTag : undefined,
         archHeightForPulse,
       );
     }
 
     const apex = quadBezierPoint(srcAnchor.topCenter, ctrl, dstAnchor.topCenter, 0.5);
     const pillLabel = state.quorumReached
-      ? `BLS ≥14/21 · JUST (d=${state.depthCount}/3)`
-      : `BLS ${state.voteCount}/21 · DEPTH ${state.depthCount}/3`;
+      ? `${state.voteCount}/${state.cabinetTotal} Votes · Confirmed (${depthTag})`
+      : `${state.voteCount}/${state.cabinetTotal} Votes · ${depthTag}`;
     const shortPillLabel = state.quorumReached
-      ? `BLS ≥14/21 · JUST`
-      : `BLS ${state.voteCount}/21`;
+      ? `${state.voteCount}/${state.cabinetTotal} Confirmed`
+      : `${state.voteCount}/${state.cabinetTotal} Votes`;
     const tagY = Math.max(body.y + 9, apex.y - (isMobile ? 2 : 5));
     const tagMetrics = drawStenciledTag(
       ctx,
@@ -1338,7 +1344,7 @@ export class WheelArchStage extends BaseArchetypeStage {
         h: tagMetrics.height + 4,
       },
       frame.tier2.inspect,
-      state.quorumReached ? 'BEP-126 / BEP-590' : 'GATHERING VOTES',
+      state.quorumReached ? 'FAST-FINALITY ARCH' : 'GATHERING VOTES',
     );
 
     ctx.restore();
@@ -1491,9 +1497,9 @@ export class WheelArchStage extends BaseArchetypeStage {
     ctx.globalAlpha = 1;
     const calloutText = state.isSlash
       ? isMobile
-        ? 'SLASH DETECTED'
-        : `SLASH DETECTED (${orphanNode.inspect.badge})`
-      : 'JUSTIFIED > RAW TD';
+        ? 'SLASHED'
+        : 'DOUBLE-VOTE SLASHED'
+      : 'CONFIRMED BEATS WEIGHT';
     const calloutColor = state.isSlash ? palette.vermilion : palette.tangerine;
     const calloutX = Math.max(body.x + 4, forkRect.x - 10);
     const calloutY = forkRect.y + forkRect.h * 0.5;
@@ -1533,7 +1539,7 @@ export class WheelArchStage extends BaseArchetypeStage {
     const bodyTop = drawPanelCard(
       ctx,
       rect,
-      isMobile ? 'VotePool & Epoch' : 'VotePool, BEP-590 Depth & Epoch Telemetry',
+      isMobile ? 'Votes & Epoch' : 'Validator Votes & Epoch Progress',
       '',
       frame.tier2.timing,
       active,
@@ -1770,7 +1776,7 @@ export class WheelArchStage extends BaseArchetypeStage {
       ctx.fillStyle = palette.inkMuted;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      ctx.fillText('PARLIA MEADOW · WASD / CLICK TO HOP', rect.x + 10, rect.y + 7);
+      ctx.fillText('VALIDATOR MEADOW · WASD / CLICK TO HOP', rect.x + 10, rect.y + 7);
     }
 
     this.drawKeeperAndReeds(ctx, rect, frame, palette, boilFrame);
@@ -1805,6 +1811,10 @@ export class WheelArchStage extends BaseArchetypeStage {
           : producerAccent(pkt.colorKey, palette);
       const targetX = pkt.toTier === 2 ? teleLeftX : archLeftX;
       const targetY = pkt.toTier === 2 ? teleMidY : archMidY;
+      const pulseLabel =
+        pkt.kind === 'vote' || pkt.label.toLowerCase().startsWith('attest')
+          ? 'Votes'
+          : pkt.label;
       drawFlyingPulse(
         ctx,
         wheelRightX,
@@ -1814,7 +1824,7 @@ export class WheelArchStage extends BaseArchetypeStage {
         pkt.progress,
         color,
         palette,
-        pkt.label,
+        pulseLabel,
         pkt.toTier === 2 ? 24 : 36,
       );
     }

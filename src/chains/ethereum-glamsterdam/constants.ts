@@ -171,9 +171,9 @@ export const GLAMSTERDAM_PHASES: readonly SlotPhaseDefinition<GlamsterdamQuarter
     shortLabel: 'Proposal',
     startMs: 0,
     endMs: ATTESTATION_DUE_MS,
-    caption: '0s - 3s: Proposer seals the winning builder bid into BeaconBlockGloas.',
+    caption: '0s - 3s: Proposer seals the winning builder bid into a lightweight beacon block.',
     plainEnglish:
-      'Enshrined builders bid from -3s to 0s. The proposer commits to the winning bid header without waiting for execution transactions, settling the previous slot payload in state.',
+      'Builders bid from -3s to 0s. The proposer locks in the winning bid header without waiting for transactions, and finishes settling the previous slot.',
     references: [
       LIGHTHOUSE_REFS.signedExecutionPayloadBid,
       LIGHTHOUSE_REFS.processParentExecutionPayload,
@@ -182,13 +182,13 @@ export const GLAMSTERDAM_PHASES: readonly SlotPhaseDefinition<GlamsterdamQuarter
   },
   {
     id: 'Q2_ATTESTATION',
-    label: 'Q2: Consensus Attestations',
+    label: 'Q2: Validator Votes',
     shortLabel: 'Attest',
     startMs: ATTESTATION_DUE_MS,
     endMs: PAYLOAD_DUE_MS,
-    caption: '3s - 6s: Attesters lock in the beacon block on (B, PENDING) and sync committee votes.',
+    caption: '3s - 6s: Validators vote on the block header and lock in the builder payment.',
     plainEnglish:
-      'At 3s, attesters vote on the consensus block with data.index = 0. If participation reaches 60% of the slot committee, the builder owes the committed bid even if it later withholds the payload.',
+      'At 3s, validators cast header votes on the new block. Once 60% of the slot committee votes, the builder owes its bid even if it never reveals the transactions.',
     references: [
       LIGHTHOUSE_REFS.slotTiming,
       LIGHTHOUSE_REFS.attestationDataIndex,
@@ -197,13 +197,13 @@ export const GLAMSTERDAM_PHASES: readonly SlotPhaseDefinition<GlamsterdamQuarter
   },
   {
     id: 'Q3_PAYLOAD_REVEAL',
-    label: 'Q3: Payload Envelope & PeerDAS',
+    label: 'Q3: Transaction Reveal & Blobs',
     shortLabel: 'Payload',
     startMs: PAYLOAD_DUE_MS,
     endMs: PTC_DUE_MS,
-    caption: '6s - 9s: SignedExecutionPayloadEnvelope due by 6.0s (PAYLOAD_DUE_BPS = 5000); PeerDAS columns propagate ahead of the 9.0s PTC vote.',
+    caption: '6s - 9s: The winning builder reveals the full transaction block before 6s while 128 blob data slices spread across the network.',
     plainEnglish:
-      'The winning builder reveals SignedExecutionPayloadEnvelope by the 6.0s deadline (PAYLOAD_DUE_BPS = 5000), while 128 PeerDAS data columns propagate ahead of the 9.0s PTC vote. Envelope verification touches zero beacon state; state settles in the next block.',
+      'The winning builder reveals the full transaction block before 6s while 128 blob data slices (PeerDAS) spread ahead of the 9s check. Checking the reveal defers state updates until the next block.',
     references: [
       LIGHTHOUSE_REFS.executionPayloadEnvelope,
       LIGHTHOUSE_REFS.verifyExecutionPayloadEnvelope,
@@ -212,13 +212,13 @@ export const GLAMSTERDAM_PHASES: readonly SlotPhaseDefinition<GlamsterdamQuarter
   },
   {
     id: 'Q4_PTC_VERDICT',
-    label: 'Q4: PTC Verdict & Next Auction',
-    shortLabel: 'PTC',
+    label: 'Q4: Timeliness Check & Next Auction',
+    shortLabel: 'Timeliness',
     startMs: PTC_DUE_MS,
     endMs: SLOT_DURATION_MS,
-    caption: '9s - 12s: 512-validator PTC votes on timeliness and DA (> 256) as next-slot bidding opens.',
+    caption: '9s - 12s: A 512-validator timeliness committee checks transactions and blobs (> 256 votes each) as next-slot bidding opens.',
     plainEnglish:
-      'At 9s, the Payload Timeliness Committee checks whether both the execution payload and PeerDAS blobs arrived on time. Fork choice routes the next proposer onto (B, FULL) or (B, EMPTY).',
+      'At 9s, 512 timeliness inspectors check whether both the transactions and blob data slices arrived on time. Fork choice then points the next proposer to build on a FULL or EMPTY block.',
     references: [
       LIGHTHOUSE_REFS.ptcTimeliness,
       LIGHTHOUSE_REFS.ptcDataAvailability,

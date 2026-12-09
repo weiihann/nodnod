@@ -72,49 +72,49 @@ export const HYPERLIQUID_SCENARIOS: readonly ProtocolScenario[] = [
     badge: 'LIVE',
     badgeTone: 'accent',
     summary:
-      'Continuous optimistically responsive HyperBFT rounds cycling through ~54ms HotStuff-2 commits, 200k orders/sec CLOB bursts, WAN latency spikes, Timeout + Heartbeat jailing, and dual HyperEVM block boundaries.',
+      'Continuous network-paced HyperBFT rounds cycling through ~54ms two-confirmation locks, 200k orders/sec orderbook bursts, latency spikes, timeout jailing, and dual HyperEVM block boundaries.',
     watchFor:
-      'Notice consensus rounds advancing immediately on > 2/3 Qc without fixed slot waits, while execution height stays flat on empty Tc rounds.',
+      'Notice rounds advancing immediately once > 2/3 staked HYPE approves without waiting for a fixed timer, while execution height stays flat on empty timeout rounds.',
   },
   {
     id: 'optimistic-fast',
-    shortLabel: '~54ms Fast QC',
-    name: 'Optimistic 2-Chain Commit',
-    badge: '~54ms QC',
+    shortLabel: '~54ms Fast',
+    name: 'Fast 2-Confirmation Finality',
+    badge: '~54ms LOCK',
     badgeTone: 'positive',
-    summary: `No fixed slot timer: stake-weighted leader emits BlockPropose and > 2/3 BlockVote seals Qc in ~${AVG_ROUND_MS}ms. Consecutive ChildQcCommitProof + GrandchildQcCommitProof lock CertifiedTwoChainCommit with zero reorg.`,
+    summary: `No fixed block timer: a stake-weighted leader proposes a block and > 2/3 staked HYPE approves it in ~${AVG_ROUND_MS}ms. Two consecutive validator confirmations permanently lock the block with zero reorgs.`,
     watchFor:
-      'Track B(r-2) committing deterministically the moment ChildQc(r-1) and GrandchildQc(r) form consecutively.',
+      'Track each block locking permanently the instant two back-to-back validator confirmations land.',
   },
   {
     id: 'clob-burst',
-    shortLabel: 'CLOB Burst',
-    name: 'On-Chain CLOB 200k Orders/s',
+    shortLabel: 'Order Burst',
+    name: 'On-Chain Orderbook 200k Orders/s',
     badge: '200K ORD/S',
     badgeTone: 'accent',
-    summary: `Heavy orderbook burst runs begin_block -> price-time CLOB matching (~${PEAK_ORDERS_PER_SEC.toLocaleString()} orders/sec capacity) -> LtHash VoteAppHashAction inside a single responsive HyperBFT round.`,
+    summary: `A heavy orderbook wave runs on-chain orderbook matching (~${PEAK_ORDERS_PER_SEC.toLocaleString()} orders/sec peak) and checks the state hash inside a single fast consensus round.`,
     watchFor:
-      'Watch execution height increment alongside consensus round because txCount > 0, with LtHash state commitment voted in lockstep.',
+      'Watch execution height climb alongside consensus rounds because the block has transactions, with every validator verifying the updated state hash.',
   },
   {
     id: 'timeout-jail',
     shortLabel: 'Timeout & Jail',
-    name: 'Leader Stall, Tc & Heartbeat Jail',
-    badge: 'TC + JAIL',
+    name: 'Silent Leader, Timeout & Jail',
+    badge: 'TIMEOUT + JAIL',
     badgeTone: 'danger',
-    summary: `Proposer misses BlockPropose and Heartbeat / HeartbeatAck probes spike validator_latency_ema. > 2/3 stake seals Tc (illustrative ${TIMEOUT_ROUND_MS}ms ceiling) and votes to jail the peer out of the active 27 set (no auto-slashing).`,
+    summary: `The proposer misses its block and fails validator health checks. More than 2/3 staked HYPE seals a timeout (illustrative ${TIMEOUT_ROUND_MS}ms ceiling) and votes to jail the unresponsive node out of the active 27 set with no auto-slashing.`,
     watchFor:
-      'See consensus round increment on Tc while execution height remains unchanged (txCount === 0) and the stalled validator is jailed until self-unjail.',
+      'See the consensus round advance on timeout while execution height stays flat (0 transactions) and the silent validator is jailed until it self-unjails.',
   },
   {
     id: 'latency-adapt',
     shortLabel: 'Latency Adapt',
-    name: 'WAN Latency Spike (~250ms)',
+    name: 'Network Latency Spike (~250ms)',
     badge: '~250ms RTT',
     badgeTone: 'warning',
-    summary: `Cross-region RTT stretches from ${ILLUSTRATIVE_RTT_MS}ms to ~83ms, expanding round duration linearly from ${OPTIMISTIC_ROUND_MS}ms to ${LATENCY_SPIKE_ROUND_MS}ms without tripping the ${TIMEOUT_ROUND_MS}ms Tc timer.`,
+    summary: `Cross-region network latency stretches from ${ILLUSTRATIVE_RTT_MS}ms to ~83ms, smoothly expanding round time from ${OPTIMISTIC_ROUND_MS}ms to ${LATENCY_SPIKE_ROUND_MS}ms without tripping the ${TIMEOUT_ROUND_MS}ms timeout.`,
     watchFor:
-      'Observe how optimistic responsiveness stretches smoothly to match real network RTT and still commits without a view-change timeout.',
+      'Observe how consensus stretches smoothly to match real network speed and still finalizes without triggering a timeout.',
   },
   {
     id: 'hyperevm-dual',
@@ -122,9 +122,9 @@ export const HYPERLIQUID_SCENARIOS: readonly ProtocolScenario[] = [
     name: 'Dual Small (1s) + Big (60s) EVM',
     badge: '1s + 60s EVM',
     badgeTone: 'accent',
-    summary: `Unified HyperCore + HyperEVM (revm) crosses an l1_block_time boundary triggering both a Small EVM block (${HYPEREVM_SMALL_BLOCK_MS / 1000}s / ${HYPEREVM_SMALL_BLOCK_GAS / 1_000_000}M gas) and a Big EVM block (${HYPEREVM_BIG_BLOCK_MS / 1000}s / ${HYPEREVM_BIG_BLOCK_GAS / 1_000_000}M gas, usingBigBlocks: true).`,
+    summary: `Unified orderbook and EVM execution crosses a 60-second clock boundary, firing both a Small EVM block (${HYPEREVM_SMALL_BLOCK_MS / 1000}s / ${HYPEREVM_SMALL_BLOCK_GAS / 1_000_000}M gas) and a Big EVM block (${HYPEREVM_BIG_BLOCK_MS / 1000}s / ${HYPEREVM_BIG_BLOCK_GAS / 1_000_000}M gas) in one shared state.`,
     watchFor:
-      'Inspect the bottom HyperEVM cells lighting up simultaneously when l1_block_time crosses a 60,000ms multiple.',
+      'Inspect the bottom HyperEVM tiles lighting up together whenever the chain clock crosses a 60-second mark.',
   },
 ];
 
@@ -146,8 +146,8 @@ export const HYPERLIQUID_MODE_PROFILES: Readonly<
     clobOrdersPerSec: 112_000,
     evmSmallGasUsedM: 1.4,
     evmBigGasUsedM: 0,
-    note: `Optimistically responsive ~${OPTIMISTIC_ROUND_MS}ms round: > 2/3 BlockVote seals Qc immediately with no slot timer; consecutive ChildQc + GrandchildQc locks CertifiedTwoChainCommit.`,
-    keeperCallout: `~${OPTIMISTIC_ROUND_MS}ms responsive Qc! Consecutive 2-chain proof committed with zero reorg.`,
+    note: `Fast ~${OPTIMISTIC_ROUND_MS}ms round with no slot wait: > 2/3 staked HYPE approves immediately, and two consecutive validator confirmations permanently lock the block.`,
+    keeperCallout: `~${OPTIMISTIC_ROUND_MS}ms validator approval! Two consecutive confirmations permanently locked the block with zero reorgs.`,
   },
   'clob-burst': {
     mode: 'clob-burst',
@@ -164,9 +164,9 @@ export const HYPERLIQUID_MODE_PROFILES: Readonly<
     clobOrdersPerSec: PEAK_ORDERS_PER_SEC,
     evmSmallGasUsedM: 2.2,
     evmBigGasUsedM: 0,
-    note: `On-chain CLOB surge (~${PEAK_ORDERS_PER_SEC.toLocaleString()} orders/sec peak) executes begin_block -> matching -> LtHash VoteAppHashAction while keeping ~${OPTIMISTIC_ROUND_MS}ms finality.`,
+    note: `On-chain orderbook wave (~${PEAK_ORDERS_PER_SEC.toLocaleString()} orders/sec peak) runs on-chain orderbook matching and checks the state hash while keeping ~${OPTIMISTIC_ROUND_MS}ms finality.`,
     keeperCallout:
-      '200k orders/sec CLOB wave matched on-chain and committed via LtHash!',
+      '200k orders/sec orderbook wave matched on-chain and verified by the state hash!',
   },
   'timeout-jail': {
     mode: 'timeout-jail',
@@ -183,9 +183,9 @@ export const HYPERLIQUID_MODE_PROFILES: Readonly<
     clobOrdersPerSec: 0,
     evmSmallGasUsedM: 0,
     evmBigGasUsedM: 0,
-    note: `Leader missed BlockPropose & HeartbeatAck; > 2/3 stake seals Tc (illustrative ${TIMEOUT_ROUND_MS}ms ceiling) and jails peer until self-unjail (no auto-slashing). Empty round leaves execution height unchanged.`,
+    note: `Leader missed its proposal and failed validator health checks; > 2/3 staked HYPE sealed a timeout (illustrative ${TIMEOUT_ROUND_MS}ms ceiling) and jailed the node until self-unjail. Empty round leaves execution height unchanged.`,
     keeperCallout:
-      'Heartbeat EMA spiked! > 2/3 sealed Tc and jailed the silent validator (no auto-slash).',
+      'Validator health check failed! > 2/3 stake sealed a timeout and jailed the unresponsive node (no auto-slash).',
   },
   'latency-adapt': {
     mode: 'latency-adapt',
@@ -202,8 +202,8 @@ export const HYPERLIQUID_MODE_PROFILES: Readonly<
     clobOrdersPerSec: 68_000,
     evmSmallGasUsedM: 1.8,
     evmBigGasUsedM: 0,
-    note: `WAN jitter raises validator_latency_ema to ~83ms RTT; optimistic responsiveness stretches the round linearly to ~${LATENCY_SPIKE_ROUND_MS}ms without hitting the ${TIMEOUT_ROUND_MS}ms Tc timeout.`,
-    keeperCallout: `Network RTT spiked to ~83ms -> round stretched smoothly to ~${LATENCY_SPIKE_ROUND_MS}ms without timing out!`,
+    note: `Cross-region lag lifts average round-trip time to ~83ms; consensus stretches smoothly to ~${LATENCY_SPIKE_ROUND_MS}ms without hitting the ${TIMEOUT_ROUND_MS}ms timeout.`,
+    keeperCallout: `Network latency jumped to ~83ms -> round stretched smoothly to ~${LATENCY_SPIKE_ROUND_MS}ms without timing out!`,
   },
   'hyperevm-dual': {
     mode: 'hyperevm-dual',
@@ -221,9 +221,9 @@ export const HYPERLIQUID_MODE_PROFILES: Readonly<
     evmSmallGasUsedM: 2.7,
     evmBigGasUsedM: 24.6,
     note:
-      'l1_block_time crosses a 60,000ms boundary: unified HyperBFT + revm commits both a Small EVM block (1s / 3M gas) and a Big EVM block (60s / 30M gas, usingBigBlocks: true).',
+      'Chain clock crosses a 60-second boundary: unified consensus commits both a Small EVM block (1s / 3M gas) and an opt-in Big EVM block (60s / 30M gas) together.',
     keeperCallout:
-      '60s boundary crossed! Both Small (3M gas) and Big (30M gas) HyperEVM blocks triggered in one state.',
+      '60s mark crossed! Both Small (3M gas) and Big (30M gas) HyperEVM blocks ran in one shared state.',
   },
 };
 

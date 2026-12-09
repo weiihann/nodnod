@@ -73,6 +73,7 @@ interface ChainHubProfile {
   readonly broadcastLabel: string;
   readonly voteLabel: string;
   readonly signatureTitle: string;
+  readonly signatureSubtitle?: string;
   readonly bracketLabel: string;
   readonly pipelineTag: string;
   readonly sequentialFooter: boolean;
@@ -89,37 +90,38 @@ function resolveChainHubProfile(chainId: LiveChainId): ChainHubProfile {
   switch (chainId) {
     case 'monad-bft':
       return {
-        broadcastLabel: 'Raptor10',
-        voteLabel: 'QC',
-        signatureTitle: '2-Chain Commit & Tail-Fork Guard',
-        bracketLabel: '2-CHAIN COMMIT',
-        pipelineTag: 'EXEC LAG -3',
+        broadcastLabel: 'Chunks',
+        voteLabel: 'Vote',
+        signatureTitle: '2-Block Finality & Tail-Fork Guard',
+        bracketLabel: '2-BLOCK FINALITY',
+        pipelineTag: 'Runs 3 blocks behind',
         sequentialFooter: true,
       };
     case 'hyperliquid-bft':
       return {
-        broadcastLabel: 'Propose',
+        broadcastLabel: 'Block',
         voteLabel: 'Vote',
-        signatureTitle: 'Optimistic Responsiveness & 2-Chain Proof',
-        bracketLabel: '2-CHAIN PROOF',
-        pipelineTag: 'HYPERCORE + EVM',
+        signatureTitle: 'No Fixed Timer · 2-Step Finality',
+        signatureSubtitle: 'Two back-to-back confirmations lock the block',
+        bracketLabel: '2-STEP FINALITY',
+        pipelineTag: 'Orderbook + EVM',
         sequentialFooter: false,
       };
     case 'tempo-simplex':
       return {
-        broadcastLabel: 'Notarize',
-        voteLabel: 'Fin',
-        signatureTitle: 'Simplex Safety Wall & 3-Hop Finality',
-        bracketLabel: '3-HOP FINALITY',
-        pipelineTag: 'DKG + TIP-20',
+        broadcastLabel: 'Block',
+        voteLabel: 'Vote',
+        signatureTitle: 'Safety Rule & 1-Round Finality',
+        bracketLabel: '1-ROUND FINALITY',
+        pipelineTag: 'Payment Lanes',
         sequentialFooter: false,
       };
     default:
       return {
-        broadcastLabel: 'Propose',
+        broadcastLabel: 'Block',
         voteLabel: 'Vote',
         signatureTitle: 'Consensus Finality & Safety',
-        bracketLabel: 'COMMIT',
+        bracketLabel: 'FINALITY',
         pipelineTag: 'PIPELINE',
         sequentialFooter: false,
       };
@@ -265,20 +267,30 @@ function formatConveyorBlockLabel(
 }
 
 function resolveVoteOrbLabel(frame: ProtocolFrame, defaultLabel: string): string {
-  const seal = frame.tier3.sealLabel;
-  if (seal === 'TC' || seal === 'WAIT') {
+  const seal = frame.tier3.sealLabel.toUpperCase();
+  if (
+    frame.scenarioId === 'timeout-tc' ||
+    seal === 'TC' ||
+    seal === 'WAIT' ||
+    seal === 'TIMEOUT'
+  ) {
     if (frame.tier3.sealTone === 'warning' || frame.tier3.sealTone === 'danger') {
-      return 'TC';
+      return 'Timeout';
     }
   }
-  if (seal === 'NEC') {
-    return 'NEC';
+  if (seal === 'JAIL' || seal === 'JAILED') {
+    return 'Jailed';
   }
-  if (seal === 'JAIL') {
-    return 'Jail';
-  }
-  if (seal === 'NULL' || seal === 'GUARD' || seal === 'FAULT') {
-    return 'Null';
+  if (
+    frame.scenarioId === 'nec-recovery' ||
+    frame.scenarioId === 'offline-nullify' ||
+    seal === 'NEC' ||
+    seal === 'NULL' ||
+    seal === 'SKIP' ||
+    seal === 'GUARD' ||
+    seal === 'FAULT'
+  ) {
+    return 'Skip';
   }
   return defaultLabel;
 }
@@ -1053,7 +1065,7 @@ export class HubConveyorStage extends BaseArchetypeStage {
       ctx,
       rect,
       profile.signatureTitle,
-      frame.tier3.subtitle,
+      profile.signatureSubtitle ?? frame.tier3.subtitle,
       frame.tier3.timing,
       frame.tier3.active,
       palette,
@@ -1129,10 +1141,9 @@ export class HubConveyorStage extends BaseArchetypeStage {
       },
     );
 
-    const recoveryRow = frame.tier3.inspect.rows.find((r) => r.label === 'Recovery Action');
     const guardLabel =
-      recoveryRow !== undefined && recoveryRow.value !== 'FRESH_NO_TIP'
-        ? recoveryRow.value
+      frame.scenarioId === 'tail-fork-repropose'
+        ? 'TAIL-FORK GUARD · RE-PROPOSE'
         : 'TAIL-FORK GUARD';
     ctx.font = `700 8.5px ${MONO_FONT}`;
     ctx.fillStyle = palette.inkSoft;
@@ -1147,15 +1158,14 @@ export class HubConveyorStage extends BaseArchetypeStage {
       drawCompactMeter(ctx, x, meterY, w, Math.min(34, remH), normalizeMeter(m0), palette, 431);
     }
 
-    const highExtendRow = frame.tier3.inspect.rows.find((r) => r.label === 'HighExtend Winner');
-    if (highExtendRow !== undefined && remH >= 46) {
+    if (remH >= 46) {
       const pillY = meterY + 38;
-      ctx.font = `700 8px ${MONO_FONT}`;
+      ctx.font = `600 8.2px ${SANS_FONT}`;
       ctx.fillStyle = palette.inkMuted;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       ctx.fillText(
-        truncateText(ctx, `HighExtend: ${highExtendRow.value} · QC > Tip tie-break`, w),
+        truncateText(ctx, 'Tie-break: Confirmed beats unconfirmed', w),
         x,
         pillY,
       );
@@ -1174,7 +1184,7 @@ export class HubConveyorStage extends BaseArchetypeStage {
     const chipRowH = 20;
     const chipY = y + chipRowH * 0.5;
     const isStall = frame.tier3.sealTone === 'danger';
-    const timerTagText = isStall ? 'TC FALLBACK' : 'NO FIXED SLOT';
+    const timerTagText = isStall ? 'TIMEOUT FALLBACK' : 'NO SLOT TIMER';
     const timerTagTone: FrameTone = isStall ? 'danger' : 'positive';
     const timerTagColor = toneColor(timerTagTone, palette);
 
@@ -1189,12 +1199,12 @@ export class HubConveyorStage extends BaseArchetypeStage {
       borderColor: timerTagColor,
     });
 
-    ctx.font = `700 8.4px ${MONO_FONT}`;
+    ctx.font = `700 8.4px ${SANS_FONT}`;
     ctx.fillStyle = palette.inkSoft;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(
-      truncateText(ctx, 'ChildQc -> GrandchildQc', Math.max(40, w - tagMetrics.width - 10)),
+      truncateText(ctx, 'Step 1 Confirm -> Step 2 Lock', Math.max(40, w - tagMetrics.width - 10)),
       x,
       chipY,
     );
@@ -1227,7 +1237,8 @@ export class HubConveyorStage extends BaseArchetypeStage {
     const finalizeSafe = m0 === undefined || m0.tone === 'positive';
     const isFault = frame.tier3.sealTone === 'danger';
 
-    const wallH = clamp(h * 0.42, 24, 32);
+    const showMicroNote = h >= 58;
+    const wallH = clamp(h * (showMicroNote ? 0.35 : 0.42), 22, showMicroNote ? 28 : 32);
     const halfW = (w - 10) * 0.5;
     const leftBg = !finalizeSafe
       ? hexToRgba(isFault ? palette.vermilion : palette.ochre, palette.isDark ? 0.34 : 0.26)
@@ -1276,14 +1287,14 @@ export class HubConveyorStage extends BaseArchetypeStage {
     ctx.fill();
     ctx.stroke();
 
-    ctx.font = `700 ${w < 210 ? 7.6 : 8.6}px ${MONO_FONT}`;
+    ctx.font = `700 ${w < 210 ? 7.4 : 8.4}px ${MONO_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
     ctx.fillStyle = !finalizeSafe
       ? readableToneColor(isFault ? 'danger' : 'warning', palette)
       : palette.inkMuted;
-    ctx.fillText(truncateText(ctx, 'NULLIFY ✕', halfW - 8), x + halfW * 0.5, y + wallH * 0.5 + 0.5);
+    ctx.fillText(truncateText(ctx, 'SKIP ROUND ✕', halfW - 8), x + halfW * 0.5, y + wallH * 0.5 + 0.5);
 
     ctx.fillStyle = finalizeSafe ? readableToneColor('positive', palette) : palette.inkMuted;
     ctx.fillText(
@@ -1291,12 +1302,26 @@ export class HubConveyorStage extends BaseArchetypeStage {
       rightX + halfW * 0.5,
       y + wallH * 0.5 + 0.5,
     );
+
+    let noteReserve = 0;
+    if (showMicroNote) {
+      noteReserve = 13;
+      ctx.font = `600 8px ${SANS_FONT}`;
+      ctx.fillStyle = palette.inkMuted;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(
+        truncateText(ctx, 'Validators never pick both in one round', w),
+        x + w * 0.5,
+        y + wallH + 7,
+      );
+    }
     ctx.restore();
 
-    const meterY = y + wallH + 7;
-    const remH = Math.max(20, h - wallH - 7);
+    const meterY = y + wallH + noteReserve + 5;
+    const remH = Math.max(18, h - wallH - noteReserve - 5);
     if (m0 !== undefined) {
-      drawCompactMeter(ctx, x, meterY, w, Math.min(34, remH), normalizeMeter(m0), palette, 491);
+      drawCompactMeter(ctx, x, meterY, w, Math.min(32, remH), normalizeMeter(m0), palette, 491);
     }
   }
 

@@ -209,70 +209,70 @@ function buildGuideData(): ProtocolGuideData {
   return {
     title: 'BNB Smart Chain — Parlia PoSA + Fast Finality',
     subtitle:
-      '450ms Fermi blocks, 21 active Cabinet validators, 14/21 BLS fast finality in ~900ms, and justified-first fork choice.',
+      '450ms blocks, 21 active Cabinet validators, 14-of-21 fast finality in ~900ms, and finality-first fork rules.',
     mascotNote:
-      'Golden BNB Bunny sprints through 16-block turns, listening for 14/21 Cabinet nods before stamping finality.',
+      'Golden BNB Bunny sprints through 16-block turns, listening for 14 of 21 Cabinet nods before stamping finality.',
     whyHeading: 'Why Parlia + Fast Finality?',
     whyBody:
-      'Classic Proof-of-Staked-Authority (PoSA) produces fast deterministic turns using DIFF_INTURN = 2 vs DIFF_NOTURN = 1, while BEP-126 and BEP-590 layer BLS vote attestations on top so two consecutive justified blocks finalize in ~900ms and beat longer un-justified forks.',
+      'BNB Smart Chain pairs fast scheduled turns (in-turn priority +2 weight vs backup +1 weight) with validator vote certificates layered on top, so two back-to-back justified blocks finalize in ~900ms and always beat heavier forks that lack finality votes.',
     clockItems: [
       {
-        label: 'Fermi Block Interval',
+        label: 'Fast Block Cadence',
         timing: '450ms',
-        detail: 'In-turn Cabinet validator seals at 0ms backoff with DIFF_INTURN = 2.',
+        detail: 'The scheduled Cabinet validator seals right away (0ms wait) with in-turn priority (+2 weight).',
       },
       {
-        label: 'Lorentz Wiggle Backup',
-        timing: '2000ms + step*1000ms',
+        label: 'Backup Safety Wait',
+        timing: '2,000ms + step*1,000ms',
         detail:
-          'Out-of-turn backup waits lorentzInitialBackOffTime (2000ms) + wiggleTime (1000ms) to seal DIFF_NOTURN = 1.',
+          'If the scheduled validator stalls, a backup waits 2 seconds (plus a staggered 1-second step per peer) and seals a backup block (+1 weight).',
       },
       {
         label: 'Fast Finality (2 Blocks)',
         timing: '~900ms',
         detail:
-          '14/21 BLS votes justify target T within BEP-590 depth <= 3; consecutive source + 1 === target finalizes source.',
+          'A 2/3+ majority (14 of 21) justifies a block via a vote certificate (allowed up to 3 blocks later); two consecutive justified blocks permanently finalize the first.',
       },
       {
         label: 'Turn & Epoch Cadence',
-        timing: '16 blk / 1000 blk',
+        timing: '16 blk / 1,000 blk',
         detail:
-          'One validator leads 16 consecutive blocks per turn; 21 Cabinet rotate from 45 elected every 1000-block Maxwell epoch.',
+          'One validator leads 16 blocks in a row per turn; 21 active Cabinet validators rotate from 45 elected candidates every 1,000-block epoch.',
       },
     ],
     castItems: [
       {
         name: 'In-Turn Cabinet Validator',
-        badge: 'DIFF=2',
+        badge: 'In-turn (+2)',
         detail:
-          'Scheduled via floor((block + 1) / 16) % 21. Seals immediately at 0ms backoff with higher difficulty weight.',
+          'Takes a scheduled 16-block turn among the 21 active validators and seals immediately with zero delay and higher priority weight.',
         tone: 'positive',
       },
       {
         name: 'Out-of-Turn Backup',
-        badge: 'DIFF=1',
+        badge: 'Backup (+1)',
         detail:
-          'Waits Lorentz wiggle delay (2000ms, 3000ms, 4000ms...) and rescues liveness if the in-turn node stalls.',
+          'Waits out the 2-second safety pause (2s, 3s, 4s...) and steps in to keep blocks flowing if the scheduled validator goes silent.',
         tone: 'warning',
       },
       {
-        name: '21 Cabinet BLS Voters',
-        badge: '14/21',
+        name: '21 Cabinet Voters',
+        badge: '14 of 21',
         detail:
-          'Broadcast BLS fast-finality votes into VotePool. ceil(2 * 21 / 3) = 14 signatures form a valid VoteAttestation.',
+          'Broadcast fast-finality votes for each new block. Once a 2/3+ majority (14 of 21) agrees, their signatures combine into a validator vote certificate.',
         tone: 'accent',
       },
       {
-        name: 'VoteManager Watchdog',
+        name: 'Slashing Watchdog',
         badge: 'SLASH',
         detail:
-          'Detects DoubleVote (same targetNumber, distinct hash), SurroundVote, and DoubleSign headers to slash equivocators.',
+          'Catches double-signing or conflicting votes (voting for two different blocks at the same height, or wrapping an older vote inside a newer one) and slashes offenders.',
         tone: 'danger',
       },
     ],
-    deepDiveHeading: 'Fork-Choice & BEP-590 / BEP-524 Rules',
+    deepDiveHeading: 'Finality-First Fork Choice & Late Vote Window',
     deepDiveBody:
-      'ReorgNeededWithFastFinality compares justifiedNumber first and only falls back to TotalDifficulty (then lower block number / earlier timestamp) on a tie. Under BEP-590, VoteAttestations remain valid up to kAncestorGenerationDepth = 3 descendant blocks, while BEP-524 prunes the 175-block Recents window up to latestFinalizedBlockNumber.',
+      'Fast finality outranks raw block weight: when comparing competing forks, nodes always pick the branch with the higher validator-justified checkpoint first, falling back to cumulative block weight (and then lower height or earlier timestamp) only on a tie. Validator vote certificates remain valid even if they arrive up to 3 blocks later, and once a block is finalized, the 175-block recent-signer cooldown list safely trims old entries.',
     sourceLabel: 'bnb-chain/bsc @ 64c544ee',
     references: [
       BSC_REFS.difficultyWeights,
@@ -512,8 +512,8 @@ export class BscSimulation implements ProtocolEngine {
         id: `bsc-${round.blockNumber}-p0`,
         kind: round.blueprint.isInTurn ? 'PROPOSAL' : 'TIMEOUT',
         callout: round.blueprint.isInTurn
-          ? `${sealer.name} sealed #${round.blockNumber} in-turn (DIFF=${round.difficulty}, 0ms backoff).`
-          : `In-turn stalled; ${sealer.name} waited ${round.backoffMs}ms wiggle and sealed #${round.blockNumber} (DIFF=${round.difficulty}).`,
+          ? `${sealer.name} sealed block #${round.blockNumber} on schedule (in-turn +2 weight, 0ms wait).`
+          : `Scheduled validator stalled; backup ${sealer.name} waited ${round.backoffMs}ms and sealed #${round.blockNumber} (+1 weight).`,
         tone: round.blueprint.isInTurn ? 'accent' : 'warning',
       });
     }
@@ -523,7 +523,7 @@ export class BscSimulation implements ProtocolEngine {
       events.push({
         id: `bsc-${round.blockNumber}-p1`,
         kind: 'QUORUM',
-        callout: `BLS VotePool reached ${round.blueprint.blsVotes}/${CABINET_VALIDATOR_COUNT} votes (quorum ${round.quorumRequired}/21).`,
+        callout: `Cabinet validators reached ${round.blueprint.blsVotes} of ${CABINET_VALIDATOR_COUNT} votes (needs ${round.quorumRequired} of 21).`,
         tone: 'positive',
       });
     }
@@ -535,21 +535,21 @@ export class BscSimulation implements ProtocolEngine {
         events.push({
           id: `bsc-${round.blockNumber}-p2-slash`,
           kind: 'FAULT',
-          callout: `VoteManager.UnderRules detected ${round.maliciousVerdict} from ${culprit.name} at #${round.blockNumber}; slash submitted.`,
+          callout: `Vote watchdog caught ${culprit.name} double-voting (${round.maliciousVerdict}) at #${round.blockNumber}; slash submitted.`,
           tone: 'danger',
         });
       } else if (round.reorgTriggered) {
         events.push({
           id: `bsc-${round.blockNumber}-p2-reorg`,
           kind: 'QUORUM',
-          callout: `ReorgNeededWithFastFinality switched to justified #${round.externForkHeader.justifiedNumber} over +${round.blueprint.competingTdDelta} TD rival fork.`,
+          callout: `Fast finality outranked raw block weight — switched to justified #${round.externForkHeader.justifiedNumber} over a +${round.blueprint.competingTdDelta} heavier rival fork.`,
           tone: 'warning',
         });
       } else {
         events.push({
           id: `bsc-${round.blockNumber}-p2-just`,
           kind: 'QUORUM',
-          callout: `VoteAttestation embedded at BEP-590 depth ${round.blueprint.inclusionDepth}/${K_ANCESTOR_GENERATION_DEPTH}, justifying #${round.targetNumber}.`,
+          callout: `Validator vote certificate landed ${round.blueprint.inclusionDepth} of ${K_ANCESTOR_GENERATION_DEPTH} blocks later, justifying #${round.targetNumber}.`,
           tone: 'accent',
         });
       }
@@ -563,8 +563,8 @@ export class BscSimulation implements ProtocolEngine {
         kind: 'FINALIZED',
         callout:
           finNum !== null
-            ? `Consecutive justified blocks finalized #${finNum} in ~900ms (BEP-524 pruned Recents).`
-            : `Block #${round.blockNumber} justified; awaiting consecutive target for finality.`,
+            ? `Two back-to-back justified blocks finalized #${finNum} in ~900ms and trimmed the recent-signer cooldown list.`
+            : `Block #${round.blockNumber} justified; waiting for the next consecutive justified block to lock finality.`,
         tone: 'positive',
       });
     }
@@ -814,8 +814,8 @@ export class BscSimulation implements ProtocolEngine {
       meadowTitle: 'Parlia Cabinet Meadow (21 / 45 Elected)',
       meadowSubtitle:
         round.blueprint.isInTurn
-          ? `Fermi 450ms · In-Turn DIFF=2 · 0ms backoff`
-          : `Lorentz Wiggle · Backup DIFF=1 · ${round.backoffMs}ms backoff`,
+          ? `450ms cadence · In-turn (+2 weight) · 0ms wait`
+          : `Backup handoff · Backup (+1 weight) · ${round.backoffMs}ms wait`,
       producers,
       voters,
       keeperLabel: 'Golden BNB Bunny',
@@ -844,20 +844,18 @@ export class BscSimulation implements ProtocolEngine {
       const valBackoff = isScheduled
         ? 0
         : computeBackoffMs(false, round.blueprint.inTurnSignedRecently, Math.max(0, backupStep - 1));
-      const valDiff = isScheduled ? DIFF_INTURN : DIFF_NOTURN;
-
       const metricLeft = isSlashed
-        ? `${round.maliciousVerdict}`
+        ? 'DOUBLE VOTE'
         : isStalled
           ? 'STALLED · 0ms'
-          : `DIFF=${valDiff} · ${valBackoff}ms`;
+          : `${isScheduled ? `In-turn (+${DIFF_INTURN})` : `Backup (+${DIFF_NOTURN})`} · ${valBackoff}ms`;
 
       const metricRight = isSlashed
         ? 'Slashed'
         : isSealer && round.blueprint.isInTurn
-          ? `In-Turn ${round.turnBlockOffset}/16`
+          ? `Turn ${round.turnBlockOffset}/16`
           : isSealer
-            ? 'Wiggle Sealer'
+            ? 'Backup Sealer'
             : isStalled
               ? 'Missed Turn'
               : 'Cabinet Standby';
@@ -899,22 +897,22 @@ export class BscSimulation implements ProtocolEngine {
         badge,
         badgeTone,
         explainer: isSlashed
-          ? `${val.name} signed conflicting BLS votes (${round.maliciousVerdict}) and was flagged by VoteManager.UnderRules for slashing.`
+          ? `${val.name} signed conflicting fast-finality votes (double-voting) and was flagged by the vote watchdog for slashing.`
           : isStalled
-            ? `${val.name} held the scheduled DIFF_INTURN = 2 slot for block #${round.blockNumber} but missed sealing, forcing Lorentz backup wiggle.`
+            ? `${val.name} had the scheduled in-turn (+2 weight) slot for block #${round.blockNumber} but missed sealing, triggering a 2-second backup handoff.`
             : isSealer
-              ? `${val.name} sealed block #${round.blockNumber} with DIFF=${round.difficulty} after ${round.backoffMs}ms backoff (phase ${phaseIdx + 1}/4).`
-              : `${val.name} participates in the 21-validator Cabinet BLS VotePool and stands ready for backup wiggle.`,
+              ? `${val.name} sealed block #${round.blockNumber} with ${round.blueprint.isInTurn ? 'in-turn priority (+2 weight)' : 'backup weight (+1)'} after a ${round.backoffMs}ms wait (step ${phaseIdx + 1} of 4).`
+              : `${val.name} votes with the 21-validator Cabinet for fast finality and stands ready as a backup sealer.`,
         rows: [
           { label: 'Validator Address', value: val.address },
           { label: 'Cabinet Slot', value: `#${val.cabinetIndex + 1} of ${CABINET_VALIDATOR_COUNT}` },
           {
-            label: 'Block Difficulty',
-            value: `DIFF_${isScheduled ? 'INTURN' : 'NOTURN'} = ${valDiff}`,
+            label: 'Block Priority Weight',
+            value: isScheduled ? 'In-turn (+2 weight)' : 'Backup (+1 weight)',
             tone: isScheduled ? 'positive' : 'warning',
           },
           {
-            label: 'Wiggle Backoff',
+            label: 'Backup Safety Wait',
             value: `${valBackoff}ms`,
             tone: valBackoff === 0 ? 'positive' : 'warning',
           },
@@ -925,8 +923,8 @@ export class BscSimulation implements ProtocolEngine {
           { label: 'BLS Pubkey', value: `${val.blsKeyPrefix}...` },
         ],
         meter: {
-          label: isScheduled ? 'In-Turn Priority Weight' : 'Backup Wiggle Readiness',
-          valueText: `DIFF=${valDiff}`,
+          label: isScheduled ? 'In-Turn Priority Weight' : 'Backup Readiness',
+          valueText: isScheduled ? 'In-turn (+2)' : 'Backup (+1)',
           pct: barPct,
           tone: badgeTone,
         },
@@ -966,9 +964,9 @@ export class BscSimulation implements ProtocolEngine {
 
     const inspect: ProtocolInspectable = {
       id: 'bsc-voters',
-      eyebrow: 'BEP-126 / BEP-590 BLS VotePool',
+      eyebrow: 'Fast-Finality Voting Pool',
       title: '21 Active Cabinet Voters',
-      badge: quorumReached ? `${voteRamp}/21 QUORUM` : `${voteRamp}/21 VOTING`,
+      badge: quorumReached ? `${voteRamp}/21 MAJORITY` : `${voteRamp}/21 VOTING`,
       badgeTone:
         round.maliciousVerdict !== 'NONE' && phaseIdx >= 2
           ? 'danger'
@@ -976,15 +974,15 @@ export class BscSimulation implements ProtocolEngine {
             ? 'positive'
             : 'accent',
       explainer:
-        'Each of the 21 active Cabinet validators (rotated from 45 elected via uint64 ValidatorsBitSet) broadcasts a BLS vote. Reaching ceil(2 * 21 / 3) = 14 votes enables VoteAttestation assembly.',
+        'Each of the 21 active Cabinet validators (rotated from 45 elected candidates) broadcasts a fast-finality vote. Reaching a 2/3+ majority (14 of 21) forms a validator vote certificate.',
       rows: [
         {
           label: 'Active Cabinet / Elected',
           value: `${CABINET_VALIDATOR_COUNT} / ${ELECTED_VALIDATOR_COUNT}`,
         },
         {
-          label: 'Quorum Formula',
-          value: `ceil(2 * 21 / 3) = ${round.quorumRequired}`,
+          label: 'Required Majority',
+          value: `2/3+ majority (${round.quorumRequired} of 21)`,
           tone: 'accent',
         },
         {
@@ -993,13 +991,13 @@ export class BscSimulation implements ProtocolEngine {
           tone: quorumReached ? 'positive' : 'warning',
         },
         {
-          label: 'VoteManager Check',
-          value: round.maliciousVerdict === 'NONE' ? 'Clean (0 faults)' : `${round.maliciousVerdict} detected`,
+          label: 'Slashing Watchdog',
+          value: round.maliciousVerdict === 'NONE' ? 'Clean (0 faults)' : 'Conflicting vote caught',
           tone: round.maliciousVerdict === 'NONE' ? 'positive' : 'danger',
         },
       ],
       meter: {
-        label: 'BLS Fast-Finality Quorum',
+        label: 'Fast-Finality Majority',
         valueText: `${voteRamp} / ${CABINET_VALIDATOR_COUNT} (${round.quorumRequired} req)`,
         pct: Math.round((voteRamp / CABINET_VALIDATOR_COUNT) * 100),
         tone: quorumReached ? 'positive' : 'accent',
@@ -1012,7 +1010,7 @@ export class BscSimulation implements ProtocolEngine {
     };
 
     return {
-      title: 'Cabinet BLS Voters',
+      title: 'Cabinet Voters',
       count: CABINET_VALIDATOR_COUNT,
       badgeText: `${voteRamp}/21 · ${round.quorumRequired} req`,
       active: phaseIdx >= 1,
@@ -1037,7 +1035,7 @@ export class BscSimulation implements ProtocolEngine {
         producerIndex: round.sealingProducerIdx,
         toTier: 1,
         progress: clamp((visualMs - 150) / 1600, 0, 1),
-        label: `DIFF=${round.difficulty}`,
+        label: round.blueprint.isInTurn ? '+2 wt' : '+1 wt',
         colorKey: sealer.colorKey,
       });
     }
@@ -1076,7 +1074,7 @@ export class BscSimulation implements ProtocolEngine {
         producerIndex: round.sealingProducerIdx,
         toTier: 3,
         progress: clamp((visualMs - 4200) / 2000, 0, 1),
-        label: `Attest d=${round.blueprint.inclusionDepth}`,
+        label: `Cert +${round.blueprint.inclusionDepth}`,
         colorKey: sealer.colorKey,
         blobCount: round.blueprint.inclusionDepth,
       });
@@ -1092,7 +1090,7 @@ export class BscSimulation implements ProtocolEngine {
       const isSealer = idx === round.sealingProducerIdx;
       const isStalled = !round.blueprint.isInTurn && isScheduled;
       return {
-        label: isScheduled ? `${val.name.slice(0, 6)} D2` : `${val.name.slice(0, 6)} D1`,
+        label: isScheduled ? `${val.name.slice(0, 6)} +2` : `${val.name.slice(0, 6)} +1`,
         pct: isStalled ? 16 : isScheduled ? 96 : isSealer ? 56 : 44,
         colorKey: val.colorKey,
         highlight: isSealer,
@@ -1109,30 +1107,30 @@ export class BscSimulation implements ProtocolEngine {
 
     const inspect: ProtocolInspectable = {
       id: 'bsc-tier1',
-      eyebrow: 'Step 1 · Parlia Block Sealing',
+      eyebrow: 'Step 1 · Scheduled Block Sealing',
       title: round.blueprint.isInTurn
-        ? 'In-Turn Sealing (DIFF_INTURN = 2)'
-        : 'Out-of-Turn Wiggle Takeover (DIFF_NOTURN = 1)',
-      badge: sealLabel,
+        ? 'In-turn priority (+2 weight)'
+        : 'Backup block (+1 weight)',
+      badge: round.blueprint.isInTurn ? 'In-turn (+2)' : 'Backup (+1)',
       badgeTone: sealTone,
       explainer: round.blueprint.isInTurn
-        ? `Scheduled validator ${sealer.name} seals block #${round.blockNumber} immediately at 0ms backoff with DIFF_INTURN = 2 during its 16-block Fermi turn.`
-        : `Scheduled in-turn validator missed block #${round.blockNumber}. Backup ${sealer.name} waited lorentzInitialBackOffTime (${LORENTZ_INITIAL_BACKOFF_MS}ms) + ${round.blueprint.backupStep} * ${WIGGLE_TIME_MS}ms and sealed with DIFF_NOTURN = 1.`,
+        ? `Scheduled validator ${sealer.name} seals block #${round.blockNumber} right away (0ms wait) with in-turn priority (+2 weight) during its 16-block turn.`
+        : `The scheduled validator missed block #${round.blockNumber}. Backup ${sealer.name} waited a ${LORENTZ_INITIAL_BACKOFF_MS}ms safety pause (plus ${round.blueprint.backupStep * WIGGLE_TIME_MS}ms stagger) and sealed a backup block (+1 weight).`,
       rows: [
         { label: 'Sealing Validator', value: sealer.name, tone: sealTone },
         {
-          label: 'Block Difficulty',
-          value: `${round.difficulty} (${round.blueprint.isInTurn ? 'DIFF_INTURN' : 'DIFF_NOTURN'})`,
+          label: 'Block Priority Weight',
+          value: round.blueprint.isInTurn ? 'In-turn priority (+2 weight)' : 'Backup block (+1 weight)',
           tone: sealTone,
         },
-        { label: 'Backoff Applied', value: `${round.backoffMs}ms` },
-        { label: 'Fermi Block Interval', value: `${FERMI_BLOCK_INTERVAL_MS}ms` },
-        { label: 'Turn Formula', value: `floor((${round.blockNumber} + 1) / ${FERMI_TURN_LENGTH}) % ${CABINET_VALIDATOR_COUNT} = #${round.inTurnCabinetIdx}` },
+        { label: 'Backup Wait', value: `${round.backoffMs}ms` },
+        { label: 'Block Cadence', value: `${FERMI_BLOCK_INTERVAL_MS}ms` },
+        { label: 'Scheduled Cabinet Slot', value: `#${round.inTurnCabinetIdx + 1} of ${CABINET_VALIDATOR_COUNT} (${FERMI_TURN_LENGTH}-block turn)` },
         { label: 'Block Hash', value: round.blockHash },
       ],
       meter: {
-        label: 'Difficulty Weight Ratio',
-        valueText: `DIFF=${round.difficulty} / 2`,
+        label: 'Block Priority Weight',
+        valueText: round.blueprint.isInTurn ? 'In-turn (+2)' : 'Backup (+1)',
         pct: round.difficulty === DIFF_INTURN ? 100 : 50,
         tone: sealTone,
       },
@@ -1140,28 +1138,28 @@ export class BscSimulation implements ProtocolEngine {
     };
 
     return {
-      title: '1. Turn & Parlia Sealing',
-      timing: round.blueprint.isInTurn ? '0ms backoff' : `${round.backoffMs}ms wiggle`,
+      title: '1. Turn & Block Sealing',
+      timing: round.blueprint.isInTurn ? '0ms wait' : `${round.backoffMs}ms backup wait`,
       subtitle: round.blueprint.isInTurn
-        ? `In-turn DIFF_INTURN = 2 · ${FERMI_BLOCK_INTERVAL_MS}ms Fermi slot`
-        : `Backup DIFF_NOTURN = 1 · Lorentz backoff ${round.backoffMs}ms`,
+        ? `In-turn priority (+2 weight) · ${FERMI_BLOCK_INTERVAL_MS}ms slot`
+        : `Backup block (+1 weight) · ${round.backoffMs}ms safety pause`,
       active: phaseIdx === 0,
-      chartTitle: 'In-Turn DIFF=2 vs No-Turn DIFF=1',
+      chartTitle: 'In-turn (+2) vs Backup (+1) Weight',
       chartRightLabel: `Turn ${round.turnBlockOffset}/${FERMI_TURN_LENGTH}`,
       stepBars,
       cardHeadline: `${sealer.name} · #${round.blockNumber}`,
       cardTags: [
-        { text: sealLabel, tone: sealTone },
+        { text: round.blueprint.isInTurn ? 'In-turn (+2)' : 'Backup (+1)', tone: sealTone },
         {
-          text: round.backoffMs === 0 ? '0ms backoff' : `+${round.backoffMs}ms wiggle`,
+          text: round.backoffMs === 0 ? '0ms wait' : `+${round.backoffMs}ms wait`,
           tone: round.backoffMs === 0 ? 'positive' : 'warning',
         },
         {
-          text: `TD ${round.totalDifficulty.toLocaleString('en-US')}`,
+          text: `Weight ${round.totalDifficulty.toLocaleString('en-US')}`,
           tone: 'accent',
         },
       ],
-      cardFooter: `Parent ${round.parentHash} -> Hash ${round.blockHash}`,
+      cardFooter: `Parent ${round.parentHash} -> Block ${round.blockHash}`,
       sealLabel,
       sealTone,
       sealStamped: phaseIdx >= 1,
@@ -1185,8 +1183,8 @@ export class BscSimulation implements ProtocolEngine {
         : 'positive';
 
     const topMeter: ProtocolMeter = {
-      label: 'BLS VotePool Quorum (ceil(2N/3))',
-      valueText: `${voteRamp}/${CABINET_VALIDATOR_COUNT} (${round.quorumRequired} req)`,
+      label: 'Validator Fast Votes (2/3+ majority)',
+      valueText: `${voteRamp}/${CABINET_VALIDATOR_COUNT} (${round.quorumRequired} of 21 req)`,
       fillPct: voteFillPct,
       thresholdPct: quorumPct,
       thresholdLabel: '14/21',
@@ -1194,8 +1192,8 @@ export class BscSimulation implements ProtocolEngine {
     };
 
     const bottomMeter: ProtocolMeter = {
-      label: 'BEP-590 Ancestor Inclusion Depth',
-      valueText: `depth ${round.blueprint.inclusionDepth} / ${K_ANCESTOR_GENERATION_DEPTH} max`,
+      label: 'Vote Certificate Arrival Window (up to 3 blocks)',
+      valueText: `${round.blueprint.inclusionDepth} of ${K_ANCESTOR_GENERATION_DEPTH} blocks later`,
       fillPct: phaseIdx >= 1 ? depthFillPct : 0,
       thresholdPct: 100,
       thresholdLabel: 'max 3',
@@ -1211,39 +1209,39 @@ export class BscSimulation implements ProtocolEngine {
 
     const inspect: ProtocolInspectable = {
       id: 'bsc-tier2',
-      eyebrow: 'Step 2 · BEP-126 & BEP-590 Attestation',
-      title: 'BLS VotePool & Ancestor Depth Window',
-      badge: quorumReached ? `${voteRamp}/21 ATTESTED` : `${voteRamp}/21 GATHERING`,
+      eyebrow: 'Step 2 · Fast-Finality Vote Certificate',
+      title: 'Validator Votes & 3-Block Arrival Window',
+      badge: quorumReached ? `${voteRamp}/21 CERTIFIED` : `${voteRamp}/21 VOTING`,
       badgeTone: quorumReached ? 'positive' : 'accent',
       explainer:
-        'Active Cabinet validators sign VoteData {sourceNumber, sourceHash, targetNumber, targetHash}. Once >= 14/21 signatures accumulate, assembleVoteAttestation embeds the aggregate BLS signature into a descendant header within kAncestorGenerationDepth = 3 blocks.',
+        'The 21 active Cabinet validators sign votes linking the previous justified block to the new target. Once a 2/3+ majority (14 of 21) signs, their votes bundle into a certificate that can land up to 3 blocks later.',
       rows: [
         {
-          label: 'VotePool Count',
+          label: 'Votes Collected',
           value: `${voteRamp} / ${CABINET_VALIDATOR_COUNT}`,
           tone: quorumReached ? 'positive' : 'accent',
         },
         {
-          label: 'Required Quorum',
-          value: `${round.quorumRequired} / ${CABINET_VALIDATOR_COUNT} (66.7%)`,
+          label: 'Required Majority',
+          value: `2/3+ majority (${round.quorumRequired} of ${CABINET_VALIDATOR_COUNT})`,
         },
         {
-          label: 'Inclusion Depth',
-          value: `${round.blueprint.inclusionDepth} <= ${K_ANCESTOR_GENERATION_DEPTH} (BEP-590)`,
+          label: 'Arrival Delay',
+          value: `${round.blueprint.inclusionDepth} of ${K_ANCESTOR_GENERATION_DEPTH} blocks allowed`,
           tone: depthTone,
         },
         {
-          label: 'Attestation Target',
+          label: 'Voted Link',
           value: `#${round.sourceNumber} -> #${round.targetNumber}`,
         },
         {
-          label: 'Depth 4+ Rule',
-          value: 'Rejected by verifyVoteAttestation',
+          label: '4+ Blocks Late Rule',
+          value: 'Rejected as expired',
           tone: 'warning',
         },
       ],
       meter: {
-        label: 'BLS Quorum Progress',
+        label: 'Fast-Finality Vote Progress',
         valueText: `${voteRamp} / ${CABINET_VALIDATOR_COUNT}`,
         pct: Math.round(voteFillPct),
         tone: quorumReached ? 'positive' : 'accent',
@@ -1256,13 +1254,13 @@ export class BscSimulation implements ProtocolEngine {
     };
 
     return {
-      title: '2. BLS VotePool & BEP-590',
-      timing: '14/21 · depth <= 3',
-      subtitle: 'Aggregate BLS VoteAttestation inside descendant header',
+      title: '2. Fast Votes & Certificate Window',
+      timing: '14 of 21 · up to 3 blocks',
+      subtitle: 'Validator vote certificate (can arrive up to 3 blocks later)',
       active: phaseIdx === 1,
       topMeter,
       topBadge: {
-        text: quorumReached ? 'QUORUM MET' : 'VOTING',
+        text: quorumReached ? 'MAJORITY MET' : 'VOTING',
         tone: quorumReached ? 'positive' : 'accent',
       },
       bottomMeter,
@@ -1296,22 +1294,22 @@ export class BscSimulation implements ProtocolEngine {
         tone: finalizedNow ? 'positive' : justifiedNow ? 'accent' : 'neutral',
       },
       {
-        label: 'Fork-Choice Rule (Justified > TD)',
+        label: 'Fork Rule (Finality Outranks Weight)',
         valueText: round.reorgTriggered
-          ? `Just #${round.externForkHeader.justifiedNumber} > +${round.blueprint.competingTdDelta} TD`
-          : `TD ${round.totalDifficulty.toLocaleString('en-US')}`,
+          ? `Justified #${round.externForkHeader.justifiedNumber} beats +${round.blueprint.competingTdDelta} weight`
+          : `Weight ${round.totalDifficulty.toLocaleString('en-US')}`,
         fillPct: round.reorgTriggered ? 94 : 82,
         tone: round.reorgTriggered ? 'warning' : 'positive',
       },
       {
         label:
           round.maliciousVerdict !== 'NONE'
-            ? 'VoteManager.UnderRules'
-            : 'BEP-524 Recents Prune',
+            ? 'Slashing Watchdog'
+            : 'Recent-Signer Cooldown Trim',
         valueText:
           round.maliciousVerdict !== 'NONE'
-            ? `${round.maliciousVerdict} SLASHED`
-            : `${round.recentsPrunedCount}/${BSC_MINER_HISTORY_CHECK_LEN} pruned`,
+            ? 'DOUBLE-VOTE SLASHED'
+            : `${round.recentsPrunedCount}/${BSC_MINER_HISTORY_CHECK_LEN} trimmed`,
         fillPct:
           round.maliciousVerdict !== 'NONE'
             ? 100
@@ -1346,15 +1344,15 @@ export class BscSimulation implements ProtocolEngine {
 
     const inspect: ProtocolInspectable = {
       id: 'bsc-tier3',
-      eyebrow: 'Step 3 · Fork-Choice & Fast Finality',
-      title: 'ReorgNeededWithFastFinality & Finalization',
+      eyebrow: 'Step 3 · Fork Choice & Fast Finality',
+      title: 'Fast Finality Outranks Raw Block Weight',
       badge: sealLabel,
       badgeTone: sealTone,
       explainer: round.reorgTriggered
-        ? `Even though the rival fork carried +${round.blueprint.competingTdDelta} higher TotalDifficulty, ReorgNeededWithFastFinality switched to #${round.blockNumber} because justifiedNumber ${round.externForkHeader.justifiedNumber} > ${round.localForkHeader.justifiedNumber}.`
+        ? `Even though the rival fork carried +${round.blueprint.competingTdDelta} more raw block weight, fast finality outranks raw block weight — the chain switched to #${round.blockNumber} because its justified checkpoint (#${round.externForkHeader.justifiedNumber}) is ahead of the rival (#${round.localForkHeader.justifiedNumber}).`
         : round.maliciousVerdict !== 'NONE'
-          ? `VoteManager.UnderRules detected ${round.maliciousVerdict} and emitted slash evidence while honest Cabinet votes finalized #${round.fastFinality.finalizedNumber ?? round.sourceNumber}.`
-          : `Consecutive justified blocks (#${round.sourceNumber} and #${round.targetNumber}) finalize #${round.sourceNumber} in ~900ms (2 Fermi blocks).`,
+          ? `The vote watchdog caught double-voting and submitted slash evidence while honest Cabinet votes still finalized #${round.fastFinality.finalizedNumber ?? round.sourceNumber}.`
+          : `Two back-to-back justified blocks (#${round.sourceNumber} and #${round.targetNumber}) permanently finalize #${round.sourceNumber} in ~900ms.`,
       rows: [
         {
           label: 'Justified Block',
@@ -1367,16 +1365,16 @@ export class BscSimulation implements ProtocolEngine {
           tone: 'positive',
         },
         {
-          label: 'Local vs Extern Justified',
+          label: 'Local vs Rival Justified',
           value: `#${round.localForkHeader.justifiedNumber} vs #${round.externForkHeader.justifiedNumber}`,
         },
         {
-          label: 'Local vs Extern TD',
+          label: 'Local vs Rival Weight',
           value: `${round.localForkHeader.totalDifficulty} vs ${round.externForkHeader.totalDifficulty}`,
         },
         {
-          label: 'Reorg Decision',
-          value: round.reorgTriggered ? 'REORG -> Higher Justified' : 'Canonical Extends',
+          label: 'Fork Decision',
+          value: round.reorgTriggered ? 'Switched -> Newer Justified' : 'Main Chain Extends',
           tone: round.reorgTriggered ? 'warning' : 'positive',
         },
       ],
@@ -1388,20 +1386,20 @@ export class BscSimulation implements ProtocolEngine {
     };
 
     return {
-      title: '3. Fast-Finality Fork-Choice',
+      title: '3. Fast-Finality Fork Choice',
       timing: '~900ms (2 blocks)',
-      subtitle: 'Higher justifiedNumber always beats raw TotalDifficulty',
+      subtitle: 'Fast finality outranks raw block weight',
       active: phaseIdx >= 2,
       meters,
       sealLabel,
       sealTone,
       inspectorSign: finalizedNow ? 'full' : justifiedNow ? 'full' : 'none',
       graphTitle: round.reorgTriggered
-        ? 'Fork-Choice: Justified > TD'
-        : 'Justified -> Finalized DAG',
+        ? 'Fork Choice: Finality Wins'
+        : 'Justified -> Finalized Chain',
       graphBadge: {
         text: round.reorgTriggered
-          ? 'JUST > TD'
+          ? 'FINALITY WINS'
           : round.maliciousVerdict !== 'NONE'
             ? 'SLASH PROOF'
             : '2-BLK FINAL',
@@ -1462,8 +1460,8 @@ export class BscSimulation implements ProtocolEngine {
           badge: finalizedNow ? 'FINALIZED' : 'JUSTIFIED',
           badgeTone: finalizedNow ? 'positive' : 'accent',
           explainer: finalizedNow
-            ? `Because source (#${b1}) + 1 === target (#${b2}) both achieved >= 14/21 BLS justification, #${b1} is now Finalized.`
-            : `Block #${b1} is Justified and becomes Finalized as soon as consecutive block #${b2} lands its VoteAttestation.`,
+            ? `Because two back-to-back blocks (#${b1} and #${b2}) both earned 14+ of 21 validator votes, #${b1} is now permanently finalized.`
+            : `Block #${b1} is justified and will permanently finalize as soon as block #${b2} lands its validator vote certificate.`,
           rows: [
             { label: 'Block Number', value: `#${b1}` },
             { label: 'Source -> Target', value: `#${b1} -> #${b2}` },
@@ -1476,7 +1474,7 @@ export class BscSimulation implements ProtocolEngine {
         id: `bsc-g-${b2}`,
         column: 2,
         row: 0,
-        label: justifiedNow ? `#${b2 % 1000} JUST` : `#${b2 % 1000} D${round.difficulty}`,
+        label: justifiedNow ? `#${b2 % 1000} JUST` : `#${b2 % 1000} +${round.difficulty}`,
         tone: justifiedNow ? 'accent' : round.difficulty === DIFF_INTURN ? 'positive' : 'warning',
         isHead: true,
         isOrphaned: false,
@@ -1485,14 +1483,14 @@ export class BscSimulation implements ProtocolEngine {
           id: `bsc-g-inspect-${b2}`,
           eyebrow: 'Canonical Head',
           title: `Block #${b2} (${round.blockHash})`,
-          badge: justifiedNow ? 'JUSTIFIED HEAD' : `DIFF=${round.difficulty}`,
+          badge: justifiedNow ? 'JUSTIFIED HEAD' : round.blueprint.isInTurn ? 'In-turn (+2)' : 'Backup (+1)',
           badgeTone: justifiedNow ? 'accent' : 'positive',
-          explainer: `Current canonical head sealed with DIFF=${round.difficulty} and ${round.blueprint.blsVotes}/21 BLS fast-finality votes at BEP-590 depth ${round.blueprint.inclusionDepth}.`,
+          explainer: `Current main-chain head sealed with ${round.blueprint.isInTurn ? 'in-turn priority (+2 weight)' : 'backup weight (+1)'} and ${round.blueprint.blsVotes} of 21 fast-finality votes (certificate ${round.blueprint.inclusionDepth} block${round.blueprint.inclusionDepth === 1 ? '' : 's'} later).`,
           rows: [
             { label: 'Block Hash', value: round.blockHash },
-            { label: 'TotalDifficulty', value: `${round.totalDifficulty}` },
+            { label: 'Cumulative Weight', value: `${round.totalDifficulty}` },
             { label: 'Justified Height', value: `#${justifiedNow ? b2 : this.justifiedNumber}`, tone: 'accent' },
-            { label: 'BLS Votes', value: `${round.blueprint.blsVotes}/21`, tone: 'positive' },
+            { label: 'Validator Votes', value: `${round.blueprint.blsVotes}/21`, tone: 'positive' },
           ],
           references: [BSC_REFS.forkChoiceFastFinality, BSC_REFS.fastFinalityQuorumVerify],
         },
@@ -1504,23 +1502,23 @@ export class BscSimulation implements ProtocolEngine {
         id: `bsc-g-fork-${b2}`,
         column: 2,
         row: 1,
-        label: `RIVAL +${round.blueprint.competingTdDelta}TD`,
+        label: `RIVAL +${round.blueprint.competingTdDelta}wt`,
         tone: 'danger',
         isHead: false,
         isOrphaned: phaseIdx >= 2,
         parentId: `bsc-g-${b0}`,
         inspect: {
           id: `bsc-g-inspect-fork-${b2}`,
-          eyebrow: 'Orphaned Higher-TD Branch',
+          eyebrow: 'Orphaned Heavier Branch',
           title: `Competing Fork (${round.forkHash})`,
-          badge: phaseIdx >= 2 ? 'ORPHANED' : 'HIGHER TD',
+          badge: phaseIdx >= 2 ? 'ORPHANED' : 'HEAVIER FORK',
           badgeTone: 'danger',
-          explainer: `This branch reached higher TotalDifficulty (${round.localForkHeader.totalDifficulty} vs ${round.externForkHeader.totalDifficulty}), but its justifiedNumber (#${round.localForkHeader.justifiedNumber}) trails the canonical branch (#${round.externForkHeader.justifiedNumber}), so ReorgNeededWithFastFinality rejects it.`,
+          explainer: `This rival branch accumulated more raw block weight (${round.localForkHeader.totalDifficulty} vs ${round.externForkHeader.totalDifficulty}), but its justified checkpoint (#${round.localForkHeader.justifiedNumber}) trails the main chain (#${round.externForkHeader.justifiedNumber}), so fast finality outranks raw block weight and drops it.`,
           rows: [
             { label: 'Fork Hash', value: round.forkHash },
-            { label: 'TotalDifficulty', value: `${round.localForkHeader.totalDifficulty} (+${round.blueprint.competingTdDelta})`, tone: 'warning' },
-            { label: 'Justified Height', value: `#${round.localForkHeader.justifiedNumber} (lower)`, tone: 'danger' },
-            { label: 'Verdict', value: 'Orphaned by Fast Finality', tone: 'danger' },
+            { label: 'Cumulative Weight', value: `${round.localForkHeader.totalDifficulty} (+${round.blueprint.competingTdDelta})`, tone: 'warning' },
+            { label: 'Justified Height', value: `#${round.localForkHeader.justifiedNumber} (behind)`, tone: 'danger' },
+            { label: 'Verdict', value: 'Dropped by Fast Finality', tone: 'danger' },
           ],
           references: [BSC_REFS.forkChoiceFastFinality],
         },
@@ -1530,20 +1528,20 @@ export class BscSimulation implements ProtocolEngine {
         id: `bsc-g-slash-${b2}`,
         column: 2,
         row: 1,
-        label: `EQUIV #${b2 % 1000}`,
+        label: `CONFLICT #${b2 % 1000}`,
         tone: 'danger',
         isHead: false,
         isOrphaned: true,
         parentId: `bsc-g-${b1}`,
         inspect: {
           id: `bsc-g-inspect-slash-${b2}`,
-          eyebrow: 'Slashed Equivocation Vote',
-          title: `Conflicting Target (${round.forkHash})`,
-          badge: round.maliciousVerdict,
+          eyebrow: 'Slashed Conflicting Vote',
+          title: `Conflicting Block (${round.forkHash})`,
+          badge: 'DOUBLE VOTE',
           badgeTone: 'danger',
-          explainer: `Conflicting vote for targetNumber #${b2} with distinct targetHash ${round.forkHash} caught by VoteManager.UnderRules.`,
+          explainer: `Conflicting vote for block #${b2} with a different hash (${round.forkHash}) was caught by the slashing watchdog.`,
           rows: [
-            { label: 'Violation', value: round.maliciousVerdict, tone: 'danger' },
+            { label: 'Violation', value: 'Double-voting at same height', tone: 'danger' },
             { label: 'Canonical Hash', value: round.blockHash },
             { label: 'Conflicting Hash', value: round.forkHash, tone: 'danger' },
           ],
@@ -1575,13 +1573,13 @@ export class BscSimulation implements ProtocolEngine {
         title: `Block #${entry.blockNumber}`,
         badge: entry.statusBadge,
         badgeTone: entry.tone,
-        explainer: `Sealed by ${entry.producerName} with DIFF=${entry.difficulty}, ${entry.votes}/21 BLS votes at BEP-590 depth ${entry.inclusionDepth}.`,
+        explainer: `Sealed by ${entry.producerName} with ${entry.difficulty === DIFF_INTURN ? 'in-turn priority (+2 weight)' : 'backup weight (+1)'} and ${entry.votes} of 21 fast-finality votes (certificate ${entry.inclusionDepth} block${entry.inclusionDepth === 1 ? '' : 's'} later).`,
         rows: [
           { label: 'Sealer', value: entry.producerName },
           { label: 'Block Hash', value: entry.hash },
-          { label: 'Difficulty', value: `DIFF=${entry.difficulty}` },
-          { label: 'TotalDifficulty', value: `${entry.totalDifficulty}` },
-          { label: 'BLS Votes', value: `${entry.votes}/21` },
+          { label: 'Block Weight', value: entry.difficulty === DIFF_INTURN ? 'In-turn (+2)' : 'Backup (+1)' },
+          { label: 'Cumulative Weight', value: `${entry.totalDifficulty}` },
+          { label: 'Validator Votes', value: `${entry.votes}/21` },
         ],
         references: [BSC_REFS.difficultyWeights, BSC_REFS.fastFinalityJustify],
       },
@@ -1626,13 +1624,13 @@ export class BscSimulation implements ProtocolEngine {
         title: `Block #${round.blockNumber}`,
         badge: currentBadge,
         badgeTone: currentTone,
-        explainer: `Active block sealed by ${currentSealer.name} (${round.blueprint.isInTurn ? 'In-Turn DIFF=2' : `Wiggle DIFF=1 after ${round.backoffMs}ms`}).`,
+        explainer: `Active block sealed by ${currentSealer.name} (${round.blueprint.isInTurn ? 'in-turn priority +2 weight' : `backup +1 weight after ${round.backoffMs}ms wait`}).`,
         rows: [
           { label: 'Sealer', value: currentSealer.name },
           { label: 'Block Hash', value: round.blockHash },
-          { label: 'Difficulty', value: `DIFF=${round.difficulty}` },
-          { label: 'BEP-590 Depth', value: `${round.blueprint.inclusionDepth} / ${K_ANCESTOR_GENERATION_DEPTH}` },
-          { label: 'TotalDifficulty', value: `${round.totalDifficulty}` },
+          { label: 'Block Weight', value: round.blueprint.isInTurn ? 'In-turn (+2)' : 'Backup (+1)' },
+          { label: 'Vote Arrival Window', value: `${round.blueprint.inclusionDepth} of ${K_ANCESTOR_GENERATION_DEPTH} blocks` },
+          { label: 'Cumulative Weight', value: `${round.totalDifficulty}` },
         ],
         references: [
           BSC_REFS.difficultyWeights,
@@ -1667,7 +1665,7 @@ export class BscSimulation implements ProtocolEngine {
           badge: `${round.turnBlockOffset}/${FERMI_TURN_LENGTH}`,
           badgeTone: 'accent',
           explainer:
-            'Each Cabinet validator seals 16 consecutive blocks (turnLength = 16) before rotating to the next in-turn validator.',
+            'Each Cabinet validator seals 16 blocks in a row before passing the turn to the next validator.',
           rows: [
             { label: 'Turn Length', value: `${FERMI_TURN_LENGTH} consecutive blocks` },
             { label: 'Current Streak Block', value: `${round.turnBlockOffset} of ${FERMI_TURN_LENGTH}` },
@@ -1695,7 +1693,7 @@ export class BscSimulation implements ProtocolEngine {
           badge: round.blueprint.isEpochBoundary ? 'ROTATING' : 'ACTIVE',
           badgeTone: round.blueprint.isEpochBoundary ? 'positive' : 'accent',
           explainer:
-            'Every 1000 blocks (maxwellEpochLength = 1000), Parlia checkpoints the validator set and rotates 21 active Cabinet validators from 45 elected candidates.',
+            'Every 1,000 blocks, the chain checkpoints the validator set and rotates 21 active Cabinet validators from 45 elected candidates.',
           rows: [
             { label: 'Epoch Length', value: `${MAXWELL_EPOCH_LENGTH} blocks` },
             { label: 'Epoch Offset', value: `${round.epochOffset} / ${MAXWELL_EPOCH_LENGTH}` },
@@ -1706,22 +1704,22 @@ export class BscSimulation implements ProtocolEngine {
       },
       {
         id: `bsc-recents-${round.blockNumber}`,
-        label: 'BEP-524 Recents',
+        label: 'Signer Cooldown',
         badge: '175',
         tone: finalizedNow ? 'positive' : 'neutral',
         pips: [true, true, finalizedNow, finalizedNow],
-        meta: `pruned ${round.recentsPrunedCount}`,
+        meta: `trimmed ${round.recentsPrunedCount}`,
         inspect: {
           id: `bsc-footer-recents-${round.blockNumber}`,
-          eyebrow: 'BEP-524 Recents Pruning',
-          title: 'Miner History Window (175 Blocks)',
-          badge: 'BEP-524',
+          eyebrow: 'Recent-Signer Cooldown',
+          title: 'Recent-Signer Cooldown (175 Blocks)',
+          badge: 'TRIMMED',
           badgeTone: 'positive',
           explainer:
-            'minerHistoryCheckLen = (floor(21 / 2) + 1) * 16 - 1 = 175 blocks prevents recent re-signing, while BEP-524 safely clears Recents up to latestFinalizedBlockNumber.',
+            'A 175-block cooldown keeps any single validator from sealing back-to-back out-of-turn blocks. Once blocks finalize, older cooldown entries up to the finalized height are safely cleared.',
           rows: [
-            { label: 'History Formula', value: `(floor(21/2) + 1) * 16 - 1 = ${BSC_MINER_HISTORY_CHECK_LEN}` },
-            { label: 'Pruned Up To', value: `#${this.finalizedNumber}` },
+            { label: 'Cooldown Window', value: `${BSC_MINER_HISTORY_CHECK_LEN} recent blocks` },
+            { label: 'Trimmed Up To', value: `#${this.finalizedNumber}` },
             { label: 'Entries Cleared', value: `${round.recentsPrunedCount}` },
           ],
           references: [BSC_REFS.fastFinalityJustify],
@@ -1741,14 +1739,14 @@ export class BscSimulation implements ProtocolEngine {
           badge: round.maliciousVerdict !== 'NONE' ? 'SLASHED' : 'HEALTHY',
           badgeTone: round.maliciousVerdict !== 'NONE' ? 'danger' : 'positive',
           explainer:
-            '21 Cabinet validators are tracked via a uint64 ValidatorsBitSet and require 14/21 BLS votes for fast finality. Equivocators caught by VoteManager.UnderRules are slashed.',
+            '21 active Cabinet validators are chosen from 45 elected candidates and need a 2/3+ majority (14 of 21) for fast finality. Validators caught double-signing or casting conflicting votes are slashed.',
           rows: [
             { label: 'Active Cabinet', value: `${CABINET_VALIDATOR_COUNT}` },
             { label: 'Elected Pool', value: `${ELECTED_VALIDATOR_COUNT}` },
-            { label: 'Fast Finality Quorum', value: `${round.quorumRequired} / ${CABINET_VALIDATOR_COUNT}` },
+            { label: 'Fast Finality Majority', value: `${round.quorumRequired} / ${CABINET_VALIDATOR_COUNT}` },
             {
               label: 'Slashing Status',
-              value: round.maliciousVerdict === 'NONE' ? 'No violations' : `${round.maliciousVerdict} slashed`,
+              value: round.maliciousVerdict === 'NONE' ? 'No violations' : 'Double-vote slashed',
               tone: round.maliciousVerdict === 'NONE' ? 'positive' : 'danger',
             },
           ],
@@ -1758,8 +1756,8 @@ export class BscSimulation implements ProtocolEngine {
     ];
 
     return {
-      title: '4. Chain Ribbon · 16-Block Turn · 1000-Block Epoch',
-      subtitle: 'Fermi 450ms ribbon, turn streaks, BEP-524 Recents, and Cabinet rotation',
+      title: '4. Chain Ribbon · 16-Block Turn · 1,000-Block Epoch',
+      subtitle: '450ms block ribbon, 16-block turns, recent-signer cooldown, and Cabinet rotation',
       active: phaseIdx === 3,
       ribbon,
       footerCells,

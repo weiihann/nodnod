@@ -34,13 +34,13 @@ export const BSC_SCENARIOS: readonly ProtocolScenario[] = [
   {
     id: 'live-loop',
     shortLabel: 'Live',
-    name: 'Live Fermi 450ms Loop',
+    name: 'Live 450ms Block Loop',
     badge: 'LIVE',
     badgeTone: 'accent',
     summary:
-      'Cycles continuously through Fermi 450ms in-turn fast finality, Lorentz wiggle backup, BEP-590 ancestor depth, justified-beats-TD reorgs, and Maxwell epoch rotation.',
+      'Cycles continuously through 450ms in-turn fast finality, 2-second backup handoffs, delayed vote certificates, fast-finality fork switches, and 1,000-block validator rotations.',
     watchFor:
-      'Watch DIFF=2 vs DIFF=1 bars, the 14/21 BLS VotePool threshold, and two-block ~900ms finalization.',
+      'Watch in-turn (+2) vs backup (+1) weight bars, the 14-of-21 vote threshold, and two-block ~900ms finality.',
   },
   {
     id: 'happy-fast-finality',
@@ -49,53 +49,53 @@ export const BSC_SCENARIOS: readonly ProtocolScenario[] = [
     badge: 'FINALIZED',
     badgeTone: 'positive',
     summary:
-      'The in-turn Cabinet validator seals immediately with DIFF_INTURN = 2 (0ms backoff). 18/21 BLS votes justify T and finalize T-1 in ~900ms.',
+      'The scheduled Cabinet validator seals right away with in-turn priority (+2 weight, 0ms wait). 18 of 21 validator votes justify the new block and lock in the previous one in ~900ms.',
     watchFor:
-      'Watch 0ms backoff, 14/21 quorum crossing, depth 1 attestation inclusion, and consecutive source+1 === target finalization.',
+      'Watch the 0ms seal, the 14-of-21 vote threshold crossing, an immediate vote certificate, and two back-to-back justified blocks locking finality.',
   },
   {
     id: 'noturn-wiggle',
-    shortLabel: 'Wiggle',
-    name: 'Out-of-Turn Lorentz Wiggle',
-    badge: 'DIFF=1',
+    shortLabel: 'Backup Wait',
+    name: 'Out-of-Turn Backup Wait',
+    badge: 'BACKUP (+1)',
     badgeTone: 'warning',
     summary:
-      'The scheduled in-turn Cabinet node misses its turn. A backup validator waits lorentzInitialBackOffTime (2000ms) + wiggle and seals a DIFF_NOTURN = 1 block.',
+      'The scheduled Cabinet validator misses its turn. A backup validator waits a 2-second safety pause and steps in with a backup block (+1 weight) to keep the chain moving.',
     watchFor:
-      'Watch the real-time clock stretch to 2450ms (2000ms backoff + 450ms interval) while DIFF=1 still achieves 14/21 BLS justification.',
+      'Watch the real-time clock stretch to 2,450ms (2s backup wait + 450ms slot) while the backup block still gathers 14-of-21 fast-finality votes.',
   },
   {
     id: 'turn-streak-bep590',
-    shortLabel: 'BEP-590',
-    name: '16-Block Turn & BEP-590 Depth 3',
+    shortLabel: 'Late Votes',
+    name: '16-Block Turn & Delayed Vote Certificate',
     badge: 'DEPTH 3/3',
     badgeTone: 'accent',
     summary:
-      'One validator runs a 16-block consecutive turn streak while a delayed VoteAttestation lands at kAncestorGenerationDepth = 3 and BEP-524 prunes Recents.',
+      'One validator leads a 16-block streak while a delayed validator vote certificate arrives 3 blocks later — the maximum allowed — and the recent-signer cooldown list trims cleanly.',
     watchFor:
-      'Watch the BEP-590 depth meter hit 3 of 3 (max allowed before rejection at depth 4) and the 16-pip Turn streak progress.',
+      'Watch the arrival-window meter hit 3 of 3 blocks (anything 4+ blocks late is rejected) alongside the 16-block turn streak progress.',
   },
   {
     id: 'justified-beats-td',
-    shortLabel: 'Just > TD',
-    name: 'Justified Height Beats Higher TD',
+    shortLabel: 'Finality Wins',
+    name: 'Fast Finality Beats Heavier Fork',
     badge: 'REORG',
     badgeTone: 'warning',
     summary:
-      'An external branch with lower TotalDifficulty carries a higher BLS justifiedNumber than the local higher-TD fork. ReorgNeededWithFastFinality switches immediately.',
+      'A competing branch has more raw block weight, but the other branch carries a newer 14-of-21 validator vote checkpoint. Fast finality outranks raw block weight and switches immediately.',
     watchFor:
-      'Watch the fork-choice graph choose the justified branch even though the competing branch has higher cumulative TotalDifficulty.',
+      'Watch the fork graph pick the validator-justified branch even though the rival branch has higher raw block weight.',
   },
   {
     id: 'epoch-slash',
     shortLabel: 'Epoch/Slash',
-    name: '1000-Block Epoch & Vote Slashing',
+    name: '1,000-Block Rotation & Vote Slashing',
     badge: 'SLASHED',
     badgeTone: 'danger',
     summary:
-      'At a 1000-block Maxwell epoch boundary (21 Cabinet rotated from 45 elected), VoteManager.UnderRules catches a DoubleVote equivocator and emits slash evidence.',
+      'At a 1,000-block epoch boundary (21 active Cabinet validators rotated from 45 elected), the vote watchdog catches a validator double-voting for two conflicting blocks and slashes its stake.',
     watchFor:
-      'Watch the faulty validator flagged for DoubleVote while the remaining honest Cabinet still hits >= 14/21 and finalizes the epoch block.',
+      'Watch the faulty validator get flagged for double-voting while the remaining honest Cabinet still hits 14 of 21 votes and finalizes the epoch block.',
   },
 ];
 
@@ -125,9 +125,9 @@ const ARCHETYPE_BLUEPRINTS: Readonly<Record<BscScenarioArchetype, BscRoundBluepr
     maliciousVoteKind: 'NONE',
     faultyProducerIndex: null,
     keeperCallout:
-      'In-turn DIFF=2 sealed at 0ms backoff; 18/21 BLS votes justify T and finalize T-1 in ~900ms.',
+      'In-turn block (+2 weight) sealed with zero wait; 18 of 21 validator votes justify this block and lock the prior one in ~900ms.',
     scenarioNote:
-      'Happy path: Fermi 450ms cadence, DIFF_INTURN = 2, 14/21 BLS quorum crossed, consecutive blocks finalize.',
+      'Happy path: 450ms cadence, in-turn priority (+2 weight), 14-of-21 majority met, back-to-back blocks finalize.',
   },
   'noturn-wiggle': {
     archetype: 'noturn-wiggle',
@@ -145,9 +145,9 @@ const ARCHETYPE_BLUEPRINTS: Readonly<Record<BscScenarioArchetype, BscRoundBluepr
     maliciousVoteKind: 'NONE',
     faultyProducerIndex: 0,
     keeperCallout:
-      'In-turn validator stalled; backup waited 2000ms Lorentz wiggle and sealed DIFF_NOTURN = 1.',
+      'Scheduled validator stalled; a backup waited the 2-second safety pause and sealed a backup block (+1 weight).',
     scenarioNote:
-      'Wiggle failover: 2000ms Lorentz initial backoff + 450ms interval keeps chain live with DIFF=1.',
+      'Backup handoff: 2,000ms backup wait + 450ms block slot keeps the chain live with +1 backup weight.',
   },
   'turn-streak-bep590': {
     archetype: 'turn-streak-bep590',
@@ -165,9 +165,9 @@ const ARCHETYPE_BLUEPRINTS: Readonly<Record<BscScenarioArchetype, BscRoundBluepr
     maliciousVoteKind: 'NONE',
     faultyProducerIndex: null,
     keeperCallout:
-      'Turn streak block 12/16 includes delayed BLS attestation at BEP-590 depth 3/3; BEP-524 prunes Recents.',
+      'Block 12 of a 16-block turn bundles a delayed vote certificate at 3 of 3 blocks back, and trims the recent-signer cooldown.',
     scenarioNote:
-      'BEP-590 allows ancestor attestations up to kAncestorGenerationDepth = 3 (depth 4 would be rejected).',
+      'Delayed vote certificates are still valid up to 3 blocks later (4+ blocks late would be rejected).',
   },
   'justified-beats-td': {
     archetype: 'justified-beats-td',
@@ -185,9 +185,9 @@ const ARCHETYPE_BLUEPRINTS: Readonly<Record<BscScenarioArchetype, BscRoundBluepr
     maliciousVoteKind: 'NONE',
     faultyProducerIndex: null,
     keeperCallout:
-      'ReorgNeededWithFastFinality picked higher justifiedNumber even though the rival fork held +3 higher TD.',
+      'Fast finality outranked raw block weight — the chain switched to the newer justified checkpoint over a +3 heavier rival fork.',
     scenarioNote:
-      'Fast finality fork-choice: higher justifiedNumber strictly beats raw TotalDifficulty.',
+      'Fast-finality fork rule: a higher validator-justified block always beats raw block weight.',
   },
   'epoch-slash': {
     archetype: 'epoch-slash',
@@ -205,9 +205,9 @@ const ARCHETYPE_BLUEPRINTS: Readonly<Record<BscScenarioArchetype, BscRoundBluepr
     maliciousVoteKind: 'DOUBLE_VOTE',
     faultyProducerIndex: 1,
     keeperCallout:
-      'Epoch 1000 rotates 21 Cabinet from 45 elected; VoteManager.UnderRules slashed FermiCab for DoubleVote.',
+      'Epoch 1,000 rotates 21 Cabinet validators from 45 elected; the vote watchdog caught FermiCab double-voting and slashed it.',
     scenarioNote:
-      'Maxwell epoch boundary + slashing: DoubleVote (same targetNumber, two hashes) caught and jailed.',
+      'Epoch rotation & slashing: double-voting for two conflicting blocks at the same height gets caught and jailed.',
   },
 };
 

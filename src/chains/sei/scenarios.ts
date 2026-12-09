@@ -49,60 +49,60 @@ export const SEI_SCENARIOS: readonly ProtocolScenario[] = [
     badge: 'LIVE',
     badgeTone: 'accent',
     summary:
-      'Continuous Autobahn BFT cycle in slow motion: parallel 150ms data lanes, f+1 LaneQC PoA, 2f+1 RoadBlock cuts, non-blocking 1500ms cut timeouts, straggler isolation, and 10-block backlog tip-merges.',
+      'Continuous parallel-lane cycle in slow motion: 150ms data lanes, > 1/3 data availability receipts, 2/3+ global ordering checkpoints, non-blocking 1,500ms timeouts, straggler isolation, and 10-block backlog merges.',
     watchFor:
-      'Watch parallel lanes keep advancing every 150ms even during a 1500ms Cut Leader timeout, then drain up to 10 blocks per lane in one cut.',
+      'Watch all 4 parallel lanes keep streaming every 150ms even during a 1,500ms leader timeout, then drain up to 10 blocks per lane in one checkpoint.',
   },
   {
     id: 'happy-lanes-cut',
     shortLabel: 'Happy Lanes',
-    name: 'Parallel Lanes & Fast Cut',
+    name: 'Parallel Lanes & Fast Checkpoint',
     badge: '~250ms CUT',
     badgeTone: 'positive',
-    summary: `All 4 lanes stream batches every ${LANE_BLOCK_INTERVAL_MS}ms and certify f+1 (34/100) LaneQC PoA. The Cut Leader commits all 4 tips in one RoadBlockHeader at >= 2f+1 (67/100) and hits 100/100 (SOSP Autobahn 3f+1 FastCommit).`,
+    summary: `All 4 lanes stream batches every ${LANE_BLOCK_INTERVAL_MS}ms and earn a > 1/3 (34/100) data availability receipt. A global checkpoint orders all 4 parallel lanes with 2/3+ votes (67/100) and hits 100% unanimous fast-track agreement.`,
     watchFor:
-      'Compare the f+1 (34) LaneQC PoA threshold against the 2f+1 (67) sei-chain cut quorum and the 3f+1 (100) paper FastCommit shortcut.',
+      'Compare the lighter > 1/3 (34%) availability threshold against the 2/3+ (67%) global ordering vote and the 100% unanimous fast-track option.',
   },
   {
     id: 'two-phase-appqc',
-    shortLabel: '2-Phase AppQC',
-    name: '2-Phase Cut & Async AppQC',
-    badge: '2f+1 APPQC',
+    shortLabel: '2-Step Exec',
+    name: '2-Phase Ordering & Async Execution Proof',
+    badge: '2/3+ EXEC',
     badgeTone: 'accent',
-    summary: `With 82/100 committee online (< 3f+1 paper FastCommit), sei-chain executes 2-phase PrepareQC -> CommitQC (>= 2f+1) in ~${TWO_PHASE_CUT_FINALITY_MS}ms, fetches lane payloads off-path, runs Block-STM (~${TARGET_GIGAGAS_PER_SEC} gigagas), and seals AppQC.`,
+    summary: `With 82 of 100 stake online (below 100% unanimous), the chain runs two-phase 2/3+ ordering in ~${TWO_PHASE_CUT_FINALITY_MS}ms, fetches lane data off-path, executes at ~${TARGET_GIGAGAS_PER_SEC} gigagas/sec, and seals the 2/3+ execution proof.`,
     watchFor:
-      'Notice consensus finalizing order via CommitQC before executors asynchronously merge tips and certify state via >= 2f+1 AppQC.',
+      'Notice global ordering finishing first before executors asynchronously merge transactions by tip and confirm the final state with 2/3+ votes.',
   },
   {
     id: 'stalled-cut-lanes-live',
     shortLabel: 'Timeout Live',
-    name: 'Stalled Cut, Non-Blocking Lanes',
+    name: 'Stalled Leader, Non-Blocking Lanes',
     badge: '1500ms TMO',
     badgeTone: 'warning',
-    summary: `The Cut Leader stalls until FullTimeoutVote -> TimeoutQC (${VIEW_TIMEOUT_MS}ms, >= 2f+1), yet all 4 parallel data lanes keep proposing every ${LANE_BLOCK_INTERVAL_MS}ms and certifying f+1 LaneQCs with zero throughput hangover.`,
+    summary: `The checkpoint leader stalls until a ${VIEW_TIMEOUT_MS}ms 2/3+ timeout rotates it out, yet all 4 parallel lanes keep streaming every ${LANE_BLOCK_INTERVAL_MS}ms and gathering > 1/3 availability receipts with zero throughput drop.`,
     watchFor:
-      'Watch Tier 1 lane bars keep climbing to +9/+10 blocks while Tier 2 switches to TimeoutQC — data dissemination never stalls on a faulty Cut Leader.',
+      'Watch Step 1 lane bars keep climbing to +9/+10 blocks while Step 2 handles the timeout — data sharing never freezes on a stalled leader.',
   },
   {
     id: 'straggler-no-poa',
-    shortLabel: 'No PoA Lane',
-    name: 'Straggler Lane Excluded (< f+1)',
+    shortLabel: 'Slow Lane',
+    name: 'Slow Lane Excluded (< 1/3 Availability)',
     badge: '3/4 LANES',
     badgeTone: 'danger',
     summary:
-      'TurboCut lane gathers only 28/100 PoA signatures (below f+1 = 34). Autobahn excludes the uncertified lane tip from the RoadBlockHeader cut so the other 3 lanes finalize on schedule.',
+      'TurboCut gathers only 28 of 100 availability votes (below the 34 needed for > 1/3). The global checkpoint skips that unconfirmed lane so the other 3 lanes finalize on schedule.',
     watchFor:
-      'See TurboCut fall below the 34/100 f+1 PoA line and become isolated in the DAG while SeiyanPanda, GigaLane, and AutobahnRed commit cleanly.',
+      'See TurboCut fall short of the 34% availability line and get left out of the graph while SeiyanPanda, GigaLane, and AutobahnRed commit cleanly.',
   },
   {
     id: 'backlog-tip-merge',
     shortLabel: 'Tip Merge Cap',
-    name: 'Backlog Cap (10) & Tip Merge',
+    name: 'Backlog Cap (10/Lane) & Tip Merge',
     badge: '10/LANE CAP',
     badgeTone: 'positive',
-    summary: `After a cut timeout, parallel lanes hold 12–14 certified blocks each. The next Cut Leader enforces MaxLaneRangeInProposal = ${MAX_LANE_RANGE_IN_PROPOSAL}, commits 40 blocks in one cut, merges by descending max tip, and drops duplicate tx hashes.`,
+    summary: `After a leader timeout, parallel lanes hold 12–14 confirmed blocks each. The next checkpoint caps each lane at ${MAX_LANE_RANGE_IN_PROPOSAL} blocks (40 blocks total), merges lanes by highest transaction tip, and drops duplicate transactions.`,
     watchFor:
-      'Inspect Tier 4 footer cells to see lanes re-ordered by max tip (tie-broken by replica index) with cross-lane duplicate tx hashes pruned before AppQC.',
+      'Inspect the bottom tiles to see lanes sorted by highest transaction tip (ties broken by lane index) with duplicate transactions pruned before execution.',
   },
 ];
 
@@ -120,8 +120,8 @@ export const SEI_MODE_PROFILES: Readonly<Record<SeiRoundMode, SeiModeProfile>> =
     targetCutVoteWeight: 100,
     targetAppQcWeight: 92,
     gigagasRate: 4.8,
-    note: 'All 4 lanes cleared f+1 (34) LaneQC PoA; RoadBlock cut passed 2f+1 (67) and hit unanimous 3f+1 (100) paper FastCommit.',
-    keeperCallout: '4/4 LaneQCs certified at f+1! RoadBlock cut finalized at ~250ms.',
+    note: 'All 4 lanes earned > 1/3 data availability receipts; global checkpoint cleared 2/3+ ordering and hit the 100% unanimous fast-track option.',
+    keeperCallout: 'All 4 lanes confirmed available (> 1/3)! Global checkpoint ordered them in ~250ms.',
   },
   'two-phase-appqc': {
     mode: 'two-phase-appqc',
@@ -136,8 +136,8 @@ export const SEI_MODE_PROFILES: Readonly<Record<SeiRoundMode, SeiModeProfile>> =
     targetCutVoteWeight: 82,
     targetAppQcWeight: 80,
     gigagasRate: 5.0,
-    note: '82/100 stake (< 3f+1) runs sei-chain 2-phase PrepareQC -> CommitQC (>= 2f+1), followed by async Block-STM and AppQC.',
-    keeperCallout: 'PrepareQC -> CommitQC finalized cut; async 5 gigagas EVM sealed AppQC!',
+    note: '82% stake online (below 100% unanimous) runs two-phase 2/3+ global ordering, followed by async parallel EVM and a 2/3+ execution proof.',
+    keeperCallout: 'Two-phase 2/3+ checkpoint ordered all lanes; async 5-gigagas EVM sealed the execution proof!',
   },
   'stalled-cut-lanes-live': {
     mode: 'stalled-cut-lanes-live',
@@ -152,8 +152,8 @@ export const SEI_MODE_PROFILES: Readonly<Record<SeiRoundMode, SeiModeProfile>> =
     targetCutVoteWeight: 76,
     targetAppQcWeight: 0,
     gigagasRate: 0,
-    note: `Cut Leader stalled toward ${VIEW_TIMEOUT_MS}ms TimeoutQC (>= 2f+1), while all 4 parallel lanes kept certifying f+1 LaneQCs every ${LANE_BLOCK_INTERVAL_MS}ms.`,
-    keeperCallout: 'Cut Leader stalled for 1500ms, yet all 4 data lanes kept flying at 150ms!',
+    note: `Checkpoint leader stalled toward the ${VIEW_TIMEOUT_MS}ms 2/3+ timeout, while all 4 parallel lanes kept earning > 1/3 availability receipts every ${LANE_BLOCK_INTERVAL_MS}ms.`,
+    keeperCallout: 'Checkpoint leader stalled for 1,500ms, yet all 4 parallel lanes kept streaming every 150ms!',
   },
   'straggler-no-poa': {
     mode: 'straggler-no-poa',
@@ -168,8 +168,8 @@ export const SEI_MODE_PROFILES: Readonly<Record<SeiRoundMode, SeiModeProfile>> =
     targetCutVoteWeight: 78,
     targetAppQcWeight: 78,
     gigagasRate: 3.7,
-    note: 'TurboCut reached only 28/100 (< 34 f+1 LaneQC PoA) and was excluded from the cut; 3 certified lanes finalized without delay.',
-    keeperCallout: 'TurboCut missed f+1 PoA (28 < 34)! Cut committed the 3 certified lanes cleanly.',
+    note: 'TurboCut reached only 28% availability (below the 34% > 1/3 threshold) and was skipped; the 3 confirmed lanes finalized on time.',
+    keeperCallout: 'TurboCut missed > 1/3 availability (28 < 34)! The checkpoint finalized the 3 ready lanes cleanly.',
   },
   'backlog-tip-merge': {
     mode: 'backlog-tip-merge',
@@ -184,8 +184,8 @@ export const SEI_MODE_PROFILES: Readonly<Record<SeiRoundMode, SeiModeProfile>> =
     targetCutVoteWeight: 86,
     targetAppQcWeight: 84,
     gigagasRate: 5.0,
-    note: `Next Cut Leader clamped accumulated lanes at MaxLaneRangeInProposal=${MAX_LANE_RANGE_IN_PROPOSAL} (40 blocks in 1 cut), sorted by max tip, and pruned duplicate tx hashes.`,
-    keeperCallout: 'Zero throughput hangover! 40 backlog lane blocks merged by tip priority in 1 cut.',
+    note: `Next checkpoint leader capped each lane at ${MAX_LANE_RANGE_IN_PROPOSAL} blocks (40 blocks in 1 cut), merged lanes by highest tip, and dropped duplicate transactions.`,
+    keeperCallout: 'Zero throughput hangover! 40 queued lane blocks merged by highest tip in one checkpoint.',
   },
 };
 

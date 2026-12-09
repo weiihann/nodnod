@@ -147,7 +147,7 @@ function buildPhases(profile: MonadModeProfile): readonly ProtocolPhase[] {
         endMs: QUARTER_DURATION_MS,
         realTimeRange: `0–${q1End}ms`,
         plainEnglish:
-          'WeightedRoundRobin leader fails to broadcast a RaptorCast proposal before local timers advance.',
+          'The chosen leader stays silent and sends no block chunks before validator timers expire.',
       },
       {
         id: 'MONAD_Q2_AMPLIFY',
@@ -157,27 +157,27 @@ function buildPhases(profile: MonadModeProfile): readonly ProtocolPhase[] {
         endMs: QUARTER_DURATION_MS * 2,
         realTimeRange: `${q1End}–${q2End}ms`,
         plainEnglish:
-          'Remote timeouts cross > 1/3 honest stake (34/100), triggering PhaseHonest::Zero -> One amplification.',
+          'Timeouts cross 1/3 of stake (34 of 100), prompting the rest of the validators to time out too.',
       },
       {
         id: 'MONAD_Q3_TC',
-        stepLabel: '3 · >2/3 TC',
+        stepLabel: '3 · >2/3 Timeout',
         shortLabel: 'TC Seal',
         startMs: QUARTER_DURATION_MS * 2,
         endMs: QUARTER_DURATION_MS * 3,
         realTimeRange: `${q2End}–${q3End}ms`,
         plainEnglish:
-          'Crossing > 2/3 stake (67/100) seals a Timeout Certificate carrying the highest HighExtend.',
+          'Over 2/3 stake (67 of 100) signs a Timeout proof carrying the highest block tip anyone saw.',
       },
       {
         id: 'MONAD_Q4_ADVANCE',
-        stepLabel: '4 · Pacemaker',
+        stepLabel: '4 · Next Round',
         shortLabel: 'Advance',
         startMs: QUARTER_DURATION_MS * 3,
         endMs: VISUAL_DURATION_MS,
         realTimeRange: `${q3End}–${d}ms`,
         plainEnglish:
-          'Pacemaker advances to r+1 with TC.high_extend while prior executed state roots remain safe.',
+          'Validators move to the next round with the timeout proof while earlier finalized blocks stay safe.',
       },
     ];
   }
@@ -192,37 +192,37 @@ function buildPhases(profile: MonadModeProfile): readonly ProtocolPhase[] {
         endMs: QUARTER_DURATION_MS,
         realTimeRange: `0–${q1End}ms`,
         plainEnglish:
-          'Next leader lacks coherent Tip(B) from TC.high_extend and broadcasts RoundRecoveryMessage.',
+          'The next leader does not have the block tip named in the timeout proof, so it asks peers to confirm it is missing.',
       },
       {
         id: 'MONAD_Q2_NO_ENDORSE',
-        stepLabel: '2 · NoEndorse',
-        shortLabel: 'Lock NE',
+        stepLabel: '2 · Missing Tip',
+        shortLabel: 'Confirm',
         startMs: QUARTER_DURATION_MS,
         endMs: QUARTER_DURATION_MS * 2,
         realTimeRange: `${q1End}–${q2End}ms`,
         plainEnglish:
-          'Validators lock Safety::no_endorse for the missing Tip and reply with NoEndorsementMessages.',
+          'Validators confirm they never received that tip and promise not to endorse it later.',
       },
       {
         id: 'MONAD_Q3_NEC',
-        stepLabel: '3 · >2/3 NEC',
+        stepLabel: '3 · >2/3 Proof',
         shortLabel: 'NEC Seal',
         startMs: QUARTER_DURATION_MS * 2,
         endMs: QUARTER_DURATION_MS * 3,
         realTimeRange: `${q2End}–${q3End}ms`,
         plainEnglish:
-          'Crossing > 2/3 stake forms a NoEndorsementCertificate (NEC), authorizing a fresh proposal on TC.high_extend.qc().',
+          'Over 2/3 stake signs a No-Endorsement proof, clearing the leader to build a fresh block on the last confirmed block.',
       },
       {
         id: 'MONAD_Q4_FRESH',
-        stepLabel: '4 · Fresh QC',
+        stepLabel: '4 · Fresh Block',
         shortLabel: 'Fresh B',
         startMs: QUARTER_DURATION_MS * 3,
         endMs: VISUAL_DURATION_MS,
         realTimeRange: `${q3End}–${d}ms`,
         plainEnglish:
-          'Leader proposes a fresh block backed by NEC; 2-chain commit resumes once the next consecutive QC lands.',
+          'The leader proposes a fresh block backed by that proof. Finality resumes once two consecutive rounds are approved.',
       },
     ];
   }
@@ -237,7 +237,7 @@ function buildPhases(profile: MonadModeProfile): readonly ProtocolPhase[] {
         endMs: QUARTER_DURATION_MS,
         realTimeRange: `0–${q1End}ms`,
         plainEnglish:
-          'Leader holds coherent Tip(B) from TC.high_extend and re-proposes B with last_round_tc.',
+          'The leader holds the surviving tip from the timeout proof and re-proposes it so it cannot be dropped.',
       },
       {
         id: 'MONAD_Q2_FASTVOTE',
@@ -247,27 +247,27 @@ function buildPhases(profile: MonadModeProfile): readonly ProtocolPhase[] {
         endMs: QUARTER_DURATION_MS * 2,
         realTimeRange: `${q1End}–${q2End}ms`,
         plainEnglish:
-          'Because parent_block_round + 1 != proposal_round, validators skip vote_pace and vote immediately.',
+          'Because the previous round timed out, validators skip the 300ms pacing wait and vote right away.',
       },
       {
         id: 'MONAD_Q3_QC',
-        stepLabel: '3 · >2/3 QC',
+        stepLabel: '3 · >2/3 Approval',
         shortLabel: 'QC Seal',
         startMs: QUARTER_DURATION_MS * 2,
         endMs: QUARTER_DURATION_MS * 3,
         realTimeRange: `${q2End}–${q3End}ms`,
         plainEnglish:
-          'Supermajority (> 2/3 stake) certifies the re-proposed Tip, defeating any tail-fork attempt.',
+          'Over 2/3 stake approves the re-proposed tip, blocking any attempt to orphan it.',
       },
       {
         id: 'MONAD_Q4_SYNC',
-        stepLabel: '4 · Chain Safe',
+        stepLabel: '4 · Tip Saved',
         shortLabel: 'Guarded',
         startMs: QUARTER_DURATION_MS * 3,
         endMs: VISUAL_DURATION_MS,
         realTimeRange: `${q3End}–${d}ms`,
         plainEnglish:
-          'Re-proposed Tip becomes the new high QC; next consecutive round commits it under the 2-chain rule.',
+          'The rescued tip becomes the latest confirmed block, ready to finalize on the next consecutive round.',
       },
     ];
   }
@@ -276,13 +276,13 @@ function buildPhases(profile: MonadModeProfile): readonly ProtocolPhase[] {
     return [
       {
         id: 'MONAD_Q1_PROPOSE',
-        stepLabel: '1 · RaptorCast',
+        stepLabel: '1 · Chunk Relay',
         shortLabel: 'Propose',
         startMs: 0,
         endMs: QUARTER_DURATION_MS,
         realTimeRange: `0–${q1End}ms`,
         plainEnglish:
-          'Leader proposes B(r) extending parent_qc(r-2) after an earlier skipped round via 2.5x RaptorCast.',
+          'After an earlier skipped round, the leader broadcasts a new block using 2.5x erasure-coded chunks.',
       },
       {
         id: 'MONAD_Q2_VOTE',
@@ -292,17 +292,17 @@ function buildPhases(profile: MonadModeProfile): readonly ProtocolPhase[] {
         endMs: QUARTER_DURATION_MS * 2,
         realTimeRange: `${q1End}–${q2End}ms`,
         plainEnglish:
-          'Validators validate parent_qc(r-2) and send stake-weighted votes toward the next leader.',
+          'Validators check the last confirmed block and send stake-weighted votes to the next leader.',
       },
       {
         id: 'MONAD_Q3_QC',
-        stepLabel: '3 · >2/3 QC',
+        stepLabel: '3 · >2/3 Approval',
         shortLabel: 'QC Seal',
         startMs: QUARTER_DURATION_MS * 2,
         endMs: QUARTER_DURATION_MS * 3,
         realTimeRange: `${q2End}–${q3End}ms`,
         plainEnglish:
-          'Supermajority (> 2/3) seals QC(r) cleanly so block production never halts.',
+          'Over 2/3 stake approves the new block cleanly so block production keeps moving.',
       },
       {
         id: 'MONAD_Q4_PAUSE',
@@ -312,7 +312,7 @@ function buildPhases(profile: MonadModeProfile): readonly ProtocolPhase[] {
         endMs: VISUAL_DURATION_MS,
         realTimeRange: `${q3End}–${d}ms`,
         plainEnglish:
-          'get_committable_id sees qc.round != parent_qc.round + 1 and pauses finality until QC(r+1) forms.',
+          'Because a round was skipped in between, finality pauses until two consecutive rounds earn approvals.',
       },
     ];
   }
@@ -320,13 +320,13 @@ function buildPhases(profile: MonadModeProfile): readonly ProtocolPhase[] {
   return [
     {
       id: 'MONAD_Q1_PROPOSE',
-      stepLabel: '1 · RaptorCast',
+      stepLabel: '1 · Chunk Relay',
       shortLabel: 'Propose',
       startMs: 0,
       endMs: QUARTER_DURATION_MS,
       realTimeRange: `0–${q1End}ms`,
       plainEnglish:
-        'Leader erasure-codes B(r) at 2.5x Raptor10 redundancy and relays 2-hop stake-partitioned chunks.',
+        'The leader encodes the block at 2.5x redundancy and broadcasts chunks across a 2-hop stake-weighted relay.',
     },
     {
       id: 'MONAD_Q2_VOTE',
@@ -336,27 +336,27 @@ function buildPhases(profile: MonadModeProfile): readonly ProtocolPhase[] {
       endMs: QUARTER_DURATION_MS * 2,
       realTimeRange: `${q1End}–${q2End}ms`,
       plainEnglish:
-        'Validators verify parent QC(r-1), pace votes at 300ms, and stream signatures past > 1/3 stake.',
+        'Validators check the previous approval, pace votes at 300ms, and cross 1/3 of stake.',
     },
     {
       id: 'MONAD_Q3_QC',
-      stepLabel: '3 · >2/3 QC',
+      stepLabel: '3 · >2/3 Approval',
       shortLabel: 'QC Seal',
       startMs: QUARTER_DURATION_MS * 2,
       endMs: QUARTER_DURATION_MS * 3,
       realTimeRange: `${q2End}–${q3End}ms`,
       plainEnglish:
-        'Crossing > 2/3 stake (67/100) seals QC(r) with consecutive parent QC(r-1).',
+        'Over 2/3 stake (67 of 100) seals a Majority Approval right after the previous round.',
     },
     {
       id: 'MONAD_Q4_COMMIT',
-      stepLabel: '4 · 2-Chain',
+      stepLabel: '4 · 2-Round Final',
       shortLabel: 'Finalize',
       startMs: QUARTER_DURATION_MS * 3,
       endMs: VISUAL_DURATION_MS,
       realTimeRange: `${q3End}–${d}ms`,
       plainEnglish:
-        'Consecutive QCs finalize B(r-1) in ~600ms while delayed_execution_results settles seq_num - 3.',
+        'Two consecutive approvals finalize the previous block in ~600ms while transactions finish executing 3 blocks behind consensus.',
     },
   ];
 }
@@ -786,8 +786,8 @@ export class MonadSimulation implements ProtocolEngine {
       activePhaseIndex,
       scenarioId: this.scenarioId,
       scenarioNote: ctx.profile.note,
-      meadowTitle: 'Molandak Validator Set · WeightedRoundRobin',
-      meadowSubtitle: `4 active stake tiers (${MAX_VALIDATOR_SET_SIZE} max) · RaptorCast ${RAPTORCAST_REDUNDANCY}x`,
+      meadowTitle: 'Molandak Validators · Stake-Weighted Leader Rotation',
+      meadowSubtitle: `4 active stake tiers (${MAX_VALIDATOR_SET_SIZE} max) · 2-hop chunk relay (${RAPTORCAST_REDUNDANCY}x)`,
       producers,
       voters,
       keeperLabel: 'Molandak · MonadBFT',
@@ -883,28 +883,28 @@ export class MonadSimulation implements ProtocolEngine {
         out.push({
           id: `monad-r${ctx.round}-stall`,
           kind: 'FAULT',
-          callout: `${leader.name} stalled in round #${ctx.round}; Pacemaker timers running toward ${ROUND_TIMEOUT_MS}ms.`,
+          callout: `${leader.name} stalled in round #${ctx.round}. Validators wait on the ${ROUND_TIMEOUT_MS}ms timeout.`,
           tone: 'warning',
         });
       } else if (ctx.mode === 'tail-fork-repropose') {
         out.push({
           id: `monad-r${ctx.round}-repropose`,
           kind: 'PROPOSAL',
-          callout: `${leader.name} re-proposed coherent Tip B(${ctx.blockRound}) with last_round_tc.`,
+          callout: `${leader.name} re-proposed coherent Tip for block #${ctx.blockRound} with the timeout proof.`,
           tone: 'accent',
         });
       } else if (ctx.mode === 'nec-recovery') {
         out.push({
           id: `monad-r${ctx.round}-recovery`,
           kind: 'PROPOSAL',
-          callout: `${leader.name} broadcast RoundRecoveryMessage for missing Tip in round #${ctx.round}.`,
+          callout: `${leader.name} asked peers to confirm the missing tip in round #${ctx.round}.`,
           tone: 'danger',
         });
       } else {
         out.push({
           id: `monad-r${ctx.round}-proposal`,
           kind: 'PROPOSAL',
-          callout: `${leader.name} broadcast B(${ctx.round}) via ${RAPTORCAST_REDUNDANCY}x RaptorCast (${ctx.profile.txCount.toLocaleString()} tx).`,
+          callout: `${leader.name} broadcast block #${ctx.round} over 2-hop chunks (${ctx.profile.txCount.toLocaleString()} tx).`,
           tone: 'accent',
         });
       }
@@ -916,21 +916,21 @@ export class MonadSimulation implements ProtocolEngine {
         out.push({
           id: `monad-r${ctx.round}-amplify`,
           kind: 'TIMEOUT',
-          callout: `Remote timeouts crossed > 1/3 stake (34/100): Pacemaker amplified PhaseHonest::Zero -> One.`,
+          callout: `Over 1/3 stake (34 of 100) timed out, prompting everyone else to advance the round.`,
           tone: 'warning',
         });
       } else if (ctx.mode === 'nec-recovery') {
         out.push({
           id: `monad-r${ctx.round}-noendorse`,
           kind: 'QUORUM',
-          callout: `Validators locked Safety::no_endorse and streamed NoEndorsementMessages.`,
+          callout: `Validators agreed not to endorse the missing tip (Safety::no_endorse).`,
           tone: 'warning',
         });
       } else {
         out.push({
           id: `monad-r${ctx.round}-honest`,
           kind: 'QUORUM',
-          callout: `Honest stake (> 1/3) verified parent QC(${ctx.parentQcRound})${ctx.skipVotePace ? ' and skipped vote_pace' : ''}.`,
+          callout: `Over 1/3 stake verified round #${ctx.parentQcRound}${ctx.skipVotePace ? ' and skipped the 300ms wait' : ''}.`,
           tone: 'accent',
         });
       }
@@ -942,21 +942,21 @@ export class MonadSimulation implements ProtocolEngine {
         out.push({
           id: `monad-r${ctx.round}-tc`,
           kind: 'TIMEOUT',
-          callout: `> 2/3 stake sealed TC(${ctx.round}) at ${ROUND_TIMEOUT_MS}ms with highest HighExtend.`,
+          callout: `Over 2/3 stake signed a Timeout proof at ${ROUND_TIMEOUT_MS}ms to move to the next round.`,
           tone: 'warning',
         });
       } else if (ctx.mode === 'nec-recovery') {
         out.push({
           id: `monad-r${ctx.round}-nec`,
           kind: 'QUORUM',
-          callout: `> 2/3 stake sealed NoEndorsementCertificate (NEC), authorizing fresh B(${ctx.round}).`,
+          callout: `Over 2/3 stake signed a NoEndorsementCertificate (NEC), clearing a fresh block for round #${ctx.round}.`,
           tone: 'positive',
         });
       } else {
         out.push({
           id: `monad-r${ctx.round}-qc`,
           kind: 'QUORUM',
-          callout: `> 2/3 stake (67+ of 100) sealed QC(${ctx.round}) for Seq #${ctx.seqNum}.`,
+          callout: `Over 2/3 stake (67+ of 100) approved block #${ctx.seqNum} in round #${ctx.round}.`,
           tone: 'positive',
         });
       }
@@ -968,21 +968,21 @@ export class MonadSimulation implements ProtocolEngine {
         out.push({
           id: `monad-r${ctx.round}-final`,
           kind: 'FINALIZED',
-          callout: `2-chain rule finalized B(${ctx.committableAtEnd}) in ~600ms; delayed execution settled Seq #${ctx.executedSeqNum}.`,
+          callout: `Two consecutive approvals finalized block #${ctx.committableAtEnd} in ~600ms, while execution settled block #${ctx.executedSeqNum}.`,
           tone: 'positive',
         });
       } else if (ctx.mode === 'non-consecutive-pause') {
         out.push({
           id: `monad-r${ctx.round}-pause`,
           kind: 'TIMEOUT',
-          callout: `QC(${ctx.round}) parent is QC(${ctx.parentQcRound}) (non-consecutive): finality paused until QC(${ctx.round + 1}).`,
+          callout: `Approval landed after a skipped round, so finality paused until round #${ctx.round + 1}.`,
           tone: 'warning',
         });
       } else if (ctx.mode === 'tail-fork-repropose') {
         out.push({
           id: `monad-r${ctx.round}-guarded`,
           kind: 'QUORUM',
-          callout: `Re-proposed Tip B(${ctx.blockRound}) certified by QC(${ctx.round}); tail-fork prevented.`,
+          callout: `Re-proposed tip #${ctx.blockRound} won over 2/3 approval. Tail-fork prevented.`,
           tone: 'positive',
         });
       }
@@ -1074,23 +1074,23 @@ export class MonadSimulation implements ProtocolEngine {
 
       const inspect: ProtocolInspectable = {
         id: `monad-validator-${validator.id}`,
-        eyebrow: isLeader ? 'ROUND LEADER · WEIGHTED RR' : 'VALIDATOR · RAPTORCAST RELAY',
+        eyebrow: isLeader ? 'ROUND LEADER · STAKE ROTATION' : 'VALIDATOR · 2-HOP CHUNK RELAY',
         title: `${validator.name} (${validator.stake}% Stake)`,
         badge: isFaulty ? 'STALLED' : isLeader ? 'LEADER' : 'ACTIVE',
         badgeTone: isFaulty ? 'danger' : isLeader ? 'accent' : 'positive',
         explainer: isFaulty
-          ? `${validator.name} was elected by WeightedRoundRobin for round #${ctx.round} but failed to emit RaptorCast chunks, triggering Pacemaker timeout amplification toward ${ROUND_TIMEOUT_MS}ms.`
+          ? `${validator.name} was chosen as leader for round #${ctx.round} but sent no block chunks, letting the ${ROUND_TIMEOUT_MS}ms timeout fire.`
           : isLeader
-            ? `${validator.name} leads round #${ctx.round} via ChaCha20Rng WeightedRoundRobin, encoding up to ${PROPOSAL_TX_LIMIT.toLocaleString()} tx into ${RAPTORCAST_REDUNDANCY}x Raptor10 chunks over ${RAPTORCAST_HOPS} hops.`
-            : `${validator.name} holds ${validator.stake}/${TOTAL_VALIDATOR_STAKE} stake, relays first-hop RaptorCast StakePartition chunks, and signs ${ctx.mode === 'timeout-tc' ? 'Timeout' : ctx.mode === 'nec-recovery' ? 'NoEndorsement' : 'Vote'} messages.`,
+            ? `${validator.name} leads round #${ctx.round} via stake-weighted leader rotation, encoding up to ${PROPOSAL_TX_LIMIT.toLocaleString()} transactions into ${RAPTORCAST_REDUNDANCY}x chunks over ${RAPTORCAST_HOPS} hops.`
+            : `${validator.name} holds ${validator.stake}% stake, relays 2-hop block chunks, and signs ${ctx.mode === 'timeout-tc' ? 'timeout' : ctx.mode === 'nec-recovery' ? 'no-endorsement' : 'approval'} votes.`,
         rows: [
           { label: 'Validator Stake', value: `${validator.stake} / ${TOTAL_VALIDATOR_STAKE}` },
-          { label: 'Round Role', value: isLeader ? `Proposer (R#${ctx.round})` : 'Relay + Voter' },
-          { label: 'Leader Selection', value: 'WeightedRoundRobin (ChaCha20Rng)' },
-          { label: 'RaptorCast Fan-out', value: `${RAPTORCAST_REDUNDANCY}x · ${RAPTORCAST_HOPS}-hop StakePartition` },
+          { label: 'Round Role', value: isLeader ? `Proposer (Round #${ctx.round})` : 'Relay + Voter' },
+          { label: 'Leader Selection', value: 'Stake-Weighted Leader Rotation' },
+          { label: 'Chunk Relay', value: `${RAPTORCAST_REDUNDANCY}x · ${RAPTORCAST_HOPS}-hop relay` },
           {
             label: 'Status',
-            value: isFaulty ? 'Proposal withheld (timeout)' : 'Healthy & synced',
+            value: isFaulty ? 'Silent (timeout triggered)' : 'Healthy & synced',
             tone: isFaulty ? 'danger' : 'positive',
           },
         ],
@@ -1176,31 +1176,31 @@ export class MonadSimulation implements ProtocolEngine {
               : 'accent',
       explainer:
         ctx.mode === 'timeout-tc'
-          ? `Validators track remote timeouts via Pacemaker::process_remote_timeout. Passing > 1/3 (${honestThreshold}) amplifies timeouts; passing > 2/3 (${quorumThreshold}) seals TC(${ctx.round}).`
+          ? `Validators watch for stalled leaders. Once over 1/3 stake (${honestThreshold}%) times out, the rest follow until over 2/3 (${quorumThreshold}%) signs a Timeout proof.`
           : ctx.mode === 'nec-recovery'
-            ? `Upon RoundRecoveryMessage, validators lock Safety::no_endorse so the missing Tip can never be certified later, and reply with NoEndorsementMessages until > 2/3 (${quorumThreshold}) forms an NEC.`
-            : `Validators check parent QC(${ctx.parentQcRound}) and send votes to the next leader. Crossing > 2/3 stake (${quorumThreshold}/${TOTAL_VALIDATOR_STAKE}) seals QC(${ctx.round}).`,
+            ? `When the previous tip is missing, validators promise not to endorse it until over 2/3 stake (${quorumThreshold}%) signs a No-Endorsement proof.`
+            : `Validators verify the previous approval and vote for round #${ctx.round}. Crossing over 2/3 stake (${quorumThreshold}%) seals a Majority Approval.`,
       rows: [
         {
-          label: 'Honest Threshold (> 1/3)',
-          value: `${currentHonestStake} / ${honestThreshold} stake`,
+          label: 'Trigger Threshold (> 1/3)',
+          value: `${currentHonestStake}% / ${honestThreshold}% stake`,
           tone: honestReached ? 'positive' : 'neutral',
         },
         {
-          label: 'Supermajority (> 2/3)',
-          value: `${currentQuorumStake} / ${quorumThreshold} stake`,
+          label: 'Majority Approval (> 2/3)',
+          value: `${currentQuorumStake}% / ${quorumThreshold}% stake`,
           tone: quorumReached ? 'positive' : 'warning',
         },
         {
-          label: 'Vote Pace',
+          label: 'Round Pace',
           value: ctx.skipVotePace
-            ? 'Skipped (post-timeout fast vote)'
-            : `${VOTE_PACE_MS}ms (V_0_12_0)`,
+            ? 'Fast recovery (skips 300ms wait)'
+            : `${VOTE_PACE_MS}ms target`,
           tone: ctx.skipVotePace ? 'accent' : 'neutral',
         },
         {
-          label: 'Round Timer',
-          value: `${computeRoundTimeoutMs(DELTA_MS, VOTE_PACE_MS, LOCAL_PROCESSING_MS)}ms (3*δ + pace + proc)`,
+          label: 'Round Timeout',
+          value: `${computeRoundTimeoutMs(DELTA_MS, VOTE_PACE_MS, LOCAL_PROCESSING_MS)}ms`,
         },
       ],
       meter: {
@@ -1328,32 +1328,32 @@ export class MonadSimulation implements ProtocolEngine {
       ctx.mode === 'timeout-tc'
         ? `${leader.name} silent · no proposal`
         : ctx.mode === 'tail-fork-repropose'
-          ? `Re-propose Tip B(${ctx.blockRound}) + last_round_tc`
+          ? `Re-propose Tip B(${ctx.blockRound}) with timeout proof`
           : ctx.mode === 'nec-recovery'
-            ? `RoundRecovery -> Fresh B(${ctx.round}) + NEC`
-            : `Block B(${ctx.round}) · Seq #${ctx.seqNum}`;
+            ? `Missing tip cleared · Fresh block #${ctx.round}`
+            : `Block B(${ctx.round}) · #${ctx.seqNum}`;
 
     const cardTags: readonly ProtocolTier1Tag[] =
       ctx.mode === 'timeout-tc'
         ? [
             { text: 'STALLED', tone: 'danger' },
-            { text: `${ROUND_TIMEOUT_MS}ms TIMER`, tone: 'warning' },
+            { text: `${ROUND_TIMEOUT_MS}ms TIMEOUT`, tone: 'warning' },
             { text: 'TC PENDING', tone: 'warning' },
           ]
         : ctx.mode === 'tail-fork-repropose'
           ? [
-              { text: `block_round=${ctx.blockRound}`, tone: 'accent' },
+              { text: `TIP #${ctx.blockRound}`, tone: 'accent' },
               { text: 'FAST VOTE', tone: 'positive' },
-              { text: 'last_round_tc', tone: 'accent' },
+              { text: 'TIMEOUT PROOF', tone: 'accent' },
             ]
           : ctx.mode === 'nec-recovery'
             ? [
-                { text: 'NO_ENDORSE', tone: 'danger' },
+                { text: 'NO-ENDORSE', tone: 'danger' },
                 { text: 'NEC > 2/3', tone: 'positive' },
-                { text: `QC(${ctx.parentQcRound})`, tone: 'accent' },
+                { text: `PREV #${ctx.parentQcRound}`, tone: 'accent' },
               ]
             : [
-                { text: `${RAPTORCAST_REDUNDANCY}x RAPTOR10`, tone: 'accent' },
+                { text: `${RAPTORCAST_REDUNDANCY}x CHUNKS`, tone: 'accent' },
                 { text: `${ctx.profile.txCount.toLocaleString()} TX`, tone: 'positive' },
                 { text: `${ctx.profile.gasMillions}M GAS`, tone: 'neutral' },
               ];
@@ -1376,28 +1376,38 @@ export class MonadSimulation implements ProtocolEngine {
 
     const inspect: ProtocolInspectable = {
       id: 'monad-tier1',
-      eyebrow: 'TIER 1 · PROPOSAL & RAPTORCAST',
+      eyebrow: 'TIER 1 · PROPOSAL & 2-HOP RELAY',
       title: cardHeadline,
       badge: sealLabel,
       badgeTone: sealTone,
       explainer:
         ctx.mode === 'timeout-tc'
-          ? `Leader ${leader.name} produced no chunks in round #${ctx.round}. Validators wait for 3*delta + vote_pace + local_processing = ${ROUND_TIMEOUT_MS}ms unless > 1/3 remote timeouts amplify earlier.`
+          ? `Leader ${leader.name} sent no chunks in round #${ctx.round}. Validators wait up to ${ROUND_TIMEOUT_MS}ms unless over 1/3 timeouts trigger early recovery.`
           : ctx.mode === 'tail-fork-repropose'
-            ? `Because TC.high_extend is Tip(B(${ctx.blockRound})) and ${leader.name} holds the coherent block, MonadBFT requires re-proposing B(${ctx.blockRound}) at proposal_round=${ctx.round} with last_round_tc.`
+            ? `The timeout proof points to surviving block #${ctx.blockRound}. Since ${leader.name} holds it, MonadBFT requires re-proposing it immediately in round #${ctx.round}.`
             : ctx.mode === 'nec-recovery'
-              ? `Tip from TC.high_extend was unavailable. ${leader.name} issued RoundRecoveryMessage to collect > 2/3 NoEndorsementMessages before building fresh B(${ctx.round}) on QC(${ctx.parentQcRound}).`
-              : `${leader.name} erasure-coded ${ctx.profile.txCount.toLocaleString()} transactions (${ctx.profile.gasMillions}M / ${PROPOSAL_GAS_LIMIT / 1_000_000}M gas, ${ctx.profile.payloadMb.toFixed(2)}MB / ${(PROPOSAL_BYTE_LIMIT / 1_000_000).toFixed(1)}MB) at ${RAPTORCAST_REDUNDANCY}x Raptor10 redundancy.`,
+              ? `The block tip from the timeout proof never arrived. ${leader.name} gathered over 2/3 No-Endorsement signatures before proposing fresh block #${ctx.round}.`
+              : `${leader.name} encoded ${ctx.profile.txCount.toLocaleString()} transactions (${ctx.profile.gasMillions}M / ${PROPOSAL_GAS_LIMIT / 1_000_000}M gas, ${ctx.profile.payloadMb.toFixed(2)}MB / ${(PROPOSAL_BYTE_LIMIT / 1_000_000).toFixed(1)}MB) at ${RAPTORCAST_REDUNDANCY}x redundancy.`,
       rows: [
-        { label: 'Proposal Round', value: `R#${ctx.round}` },
-        { label: 'Block Round', value: `B(${ctx.blockRound})` },
+        { label: 'Proposal Round', value: `Round #${ctx.round}` },
+        { label: 'Block Round', value: `Block #${ctx.blockRound}` },
         { label: 'Parent QC Round', value: `QC(${ctx.parentQcRound})` },
-        { label: 'Recovery Action', value: ctx.recoveryAction },
         {
-          label: 'V_0_12_0 Limits',
+          label: 'Recovery Path',
+          value:
+            ctx.recoveryAction === 'REPROPOSE_TIP'
+              ? 'Re-propose surviving tip'
+              : ctx.recoveryAction === 'FRESH_WITH_NEC'
+                ? 'Fresh block after No-Endorsement proof'
+                : ctx.recoveryAction === 'AWAIT_NEC'
+                  ? 'Waiting for No-Endorsement proof'
+                  : 'Normal fresh block',
+        },
+        {
+          label: 'Block Limits',
           value: `${PROPOSAL_TX_LIMIT.toLocaleString()} tx · ${PROPOSAL_GAS_LIMIT / 1_000_000}M gas · ${(PROPOSAL_BYTE_LIMIT / 1_000_000).toFixed(1)}MB`,
         },
-        { label: 'Epoch Parameters', value: `${EPOCH_LENGTH.toLocaleString()} len · ${EPOCH_START_DELAY.toLocaleString()} delay` },
+        { label: 'Epoch Schedule', value: `${EPOCH_LENGTH.toLocaleString()} rounds · ${EPOCH_START_DELAY.toLocaleString()} delay` },
       ],
       references: [
         MONAD_REFS.chainParamsLatest,
@@ -1407,18 +1417,18 @@ export class MonadSimulation implements ProtocolEngine {
     };
 
     return {
-      title: '1 · Proposal & RaptorCast',
+      title: '1 · Proposal & 2-Hop Chunk Relay',
       timing: `0–${Math.round(ctx.profile.realDurationMs * 0.25)}ms`,
-      subtitle: `${leader.name} · ${RAPTORCAST_REDUNDANCY}x Raptor10 2-hop relay`,
+      subtitle: `${leader.name} · ${RAPTORCAST_REDUNDANCY}x erasure-coded 2-hop relay`,
       active: activePhaseIndex === 0,
-      chartTitle: 'StakePartition Relay',
+      chartTitle: '2-Hop Chunk Relay',
       chartRightLabel: `Chain ${MONAD_MAINNET_CHAIN_ID}`,
       stepBars,
       cardHeadline,
       cardTags,
       cardFooter: ctx.skipVotePace
-        ? `parent_block_round(${ctx.parentQcRound}) + 1 != ${ctx.round} -> fast vote skips ${VOTE_PACE_MS}ms pace`
-        : `V_0_12_0 vote_pace=${VOTE_PACE_MS}ms · delta=${DELTA_MS}ms · proc=${LOCAL_PROCESSING_MS}ms`,
+        ? `After a timeout, fast voting skips ${VOTE_PACE_MS}ms pace`
+        : `${VOTE_PACE_MS}ms round target · ${ROUND_TIMEOUT_MS}ms timeout`,
       sealLabel,
       sealTone,
       sealStamped: sealed || ctx.mode === 'timeout-tc',
@@ -1443,14 +1453,14 @@ export class MonadSimulation implements ProtocolEngine {
 
     const topMeter: ProtocolMeter = {
       label: isTimeout
-        ? 'Honest Timeout Amplification (> 1/3)'
+        ? 'Timeout Trigger (> 1/3 stake)'
         : isNec
-          ? 'Safety::no_endorse Lock (> 1/3)'
-          : 'Honest Vote Weight (> 1/3)',
-      valueText: `${currentHonestStake}/${TOTAL_VALIDATOR_STAKE} (need ${honestThreshold})`,
+          ? 'Missing-Tip Lock (> 1/3 stake)'
+          : 'Initial Vote Support (> 1/3 stake)',
+      valueText: `${currentHonestStake}% (need ${honestThreshold}%)`,
       fillPct: currentHonestStake,
       thresholdPct: honestThreshold,
-      thresholdLabel: `> 1/3 (${honestThreshold})`,
+      thresholdLabel: `> 1/3 (${honestThreshold}%)`,
       tone: honestReached
         ? isTimeout
           ? 'warning'
@@ -1460,14 +1470,14 @@ export class MonadSimulation implements ProtocolEngine {
 
     const bottomMeter: ProtocolMeter = {
       label: isTimeout
-        ? 'Timeout Certificate TC (> 2/3)'
+        ? 'Timeout proof (> 2/3 stake)'
         : isNec
-          ? 'NoEndorsementCertificate NEC (> 2/3)'
-          : 'Quorum Certificate QC (> 2/3)',
-      valueText: `${currentQuorumStake}/${TOTAL_VALIDATOR_STAKE} (need ${quorumThreshold})`,
+          ? 'No-Endorsement proof (> 2/3 stake)'
+          : 'Majority Approval (> 2/3 stake)',
+      valueText: `${currentQuorumStake}% (need ${quorumThreshold}%)`,
       fillPct: currentQuorumStake,
       thresholdPct: quorumThreshold,
-      thresholdLabel: `> 2/3 (${quorumThreshold})`,
+      thresholdLabel: `> 2/3 (${quorumThreshold}%)`,
       tone: quorumReached
         ? isTimeout
           ? 'warning'
@@ -1485,52 +1495,52 @@ export class MonadSimulation implements ProtocolEngine {
 
     const inspect: ProtocolInspectable = {
       id: 'monad-tier2',
-      eyebrow: 'TIER 2 · PACEMAKER & QUORUM MATH',
+      eyebrow: 'TIER 2 · VOTING & TIMEOUT WATCH',
       title: isTimeout
-        ? `Pacemaker Timeout (${ROUND_TIMEOUT_MS}ms)`
+        ? `Round Timeout (${ROUND_TIMEOUT_MS}ms)`
         : isNec
-          ? 'RoundRecovery & NEC Quorum'
-          : `Stake Quorum for QC(${ctx.round})`,
+          ? 'Missing-Tip Recovery Proof'
+          : `Majority Approval for Round #${ctx.round}`,
       badge: quorumReached
         ? isTimeout
           ? 'TC SEALED'
           : isNec
             ? 'NEC SEALED'
-            : 'QC SEALED'
+            : 'APPROVED'
         : 'GATHERING',
       badgeTone: quorumReached ? (isTimeout ? 'warning' : 'positive') : 'accent',
       explainer: isTimeout
-        ? `Pacemaker::get_round_timer computes 3*delta + vote_pace + local_processing = ${ROUND_TIMEOUT_MS}ms. Remote timeouts exceeding > 1/3 (${honestThreshold}) trigger PhaseHonest::Zero -> One amplification until > 2/3 (${quorumThreshold}) seals a TC.`
+        ? `When a leader stalls, validators time out after ${ROUND_TIMEOUT_MS}ms. Once over 1/3 stake (${honestThreshold}%) times out, the rest follow until over 2/3 (${quorumThreshold}%) signs a Timeout proof.`
         : isNec
-          ? `Validators that never received Tip(B) lock Safety::no_endorse and sign NoEndorsementMessage. Crossing > 2/3 (${quorumThreshold}) creates an NEC proving Tip(B) can never achieve a QC.`
-          : `MonadBFT uses strict stake thresholds: floor(total/3) + 1 = ${honestThreshold} for honest signals and floor(2*total/3) + 1 = ${quorumThreshold} for supermajority QC formation.`,
+          ? `Validators that never received the previous tip promise not to endorse it. Once over 2/3 stake (${quorumThreshold}%) agrees, the missing tip can safely be skipped.`
+          : `MonadBFT needs over 1/3 stake (${honestThreshold}%) to trigger recovery signals and over 2/3 stake (${quorumThreshold}%) for a Majority Approval.`,
       rows: [
         {
-          label: 'has_honest_vote (> 1/3)',
-          value: `${currentHonestStake} >= ${honestThreshold} (${honestReached ? 'TRUE' : 'FALSE'})`,
+          label: 'Trigger Support (> 1/3)',
+          value: `${currentHonestStake}% / ${honestThreshold}% (${honestReached ? 'Reached' : 'Waiting'})`,
           tone: honestReached ? 'positive' : 'neutral',
         },
         {
-          label: 'has_super_majority_votes (> 2/3)',
-          value: `${currentQuorumStake} >= ${quorumThreshold} (${quorumReached ? 'TRUE' : 'FALSE'})`,
+          label: 'Majority Approval (> 2/3)',
+          value: `${currentQuorumStake}% / ${quorumThreshold}% (${quorumReached ? 'Reached' : 'Waiting'})`,
           tone: quorumReached ? 'positive' : 'warning',
         },
         {
-          label: 'RaptorCast Payload',
+          label: 'Chunk Delivery',
           value:
             parcelState === 'withheld'
-              ? 'Withheld (leader stalled)'
+              ? 'Missing (leader stalled)'
               : `${ctx.profile.payloadMb.toFixed(2)}MB · ${RAPTORCAST_REDUNDANCY}x chunks (${parcelState})`,
           tone: parcelState === 'withheld' ? 'danger' : 'positive',
         },
         {
-          label: 'Pacemaker Formula',
-          value: `3*${DELTA_MS} + ${VOTE_PACE_MS} + ${LOCAL_PROCESSING_MS} = ${ROUND_TIMEOUT_MS}ms`,
+          label: 'Round Timeout',
+          value: `${ROUND_TIMEOUT_MS}ms (${VOTE_PACE_MS}ms target + network buffer)`,
         },
       ],
       meter: {
-        label: 'Supermajority Quorum (> 2/3)',
-        valueText: `${currentQuorumStake} / ${quorumThreshold}`,
+        label: 'Majority Approval (> 2/3)',
+        valueText: `${currentQuorumStake}% / ${quorumThreshold}%`,
         pct: currentQuorumStake,
         tone: quorumReached ? (isTimeout ? 'warning' : 'positive') : 'accent',
       },
@@ -1544,26 +1554,26 @@ export class MonadSimulation implements ProtocolEngine {
 
     const topBadge = honestReached
       ? {
-          text: isTimeout ? 'PHASE ONE' : isNec ? 'LOCKED' : '> 1/3 OK',
+          text: isTimeout ? 'AMPLIFY' : isNec ? 'LOCKED' : '> 1/3 OK',
           tone: (isTimeout ? 'warning' : 'positive') as FrameTone,
         }
       : undefined;
 
     const bottomBadge = quorumReached
       ? {
-          text: isTimeout ? 'TC SEAL' : isNec ? 'NEC SEAL' : 'QC SEAL',
+          text: isTimeout ? 'TC SEAL' : isNec ? 'NEC SEAL' : 'APPROVED',
           tone: (isTimeout ? 'warning' : 'positive') as FrameTone,
         }
       : undefined;
 
     return {
-      title: '2 · Pacemaker & Quorum',
+      title: '2 · Voting & Timeout Watch',
       timing: `${Math.round(ctx.profile.realDurationMs * 0.25)}–${Math.round(ctx.profile.realDurationMs * 0.75)}ms`,
       subtitle: isTimeout
-        ? `> 1/3 amplify -> > 2/3 TC (${ROUND_TIMEOUT_MS}ms)`
+        ? `Over 1/3 trigger -> Over 2/3 Timeout proof (${ROUND_TIMEOUT_MS}ms)`
         : isNec
-          ? 'Safety::no_endorse -> > 2/3 NEC'
-          : `> 1/3 honest · > 2/3 QC (${VOTE_PACE_MS}ms pace)`,
+          ? 'Missing tip confirmed -> Over 2/3 No-Endorsement proof'
+          : `Over 2/3 stake approves (${VOTE_PACE_MS}ms target)`,
       active: activePhaseIndex === 1 || activePhaseIndex === 2,
       topMeter,
       ...(topBadge !== undefined ? { topBadge } : {}),
@@ -1615,16 +1625,16 @@ export class MonadSimulation implements ProtocolEngine {
 
     const meters: readonly ProtocolMeter[] = [
       {
-        label: '2-Chain Consecutive QC Check',
+        label: '2-Round Consecutive Finality',
         valueText:
           ctx.mode === 'timeout-tc'
-            ? `TC(${ctx.round}) · no QC`
+            ? `Timeout in round #${ctx.round}`
             : isConsecutive
-              ? `QC(${ctx.round}) == QC(${ctx.parentQcRound}) + 1`
-              : `QC(${ctx.round}) != QC(${ctx.parentQcRound}) + 1`,
+              ? `Back-to-back (#${ctx.parentQcRound} then #${ctx.round})`
+              : `Gap after #${ctx.parentQcRound} (waiting)`,
         fillPct: commitPct,
         thresholdPct: 100,
-        thresholdLabel: '2-chain',
+        thresholdLabel: '2 rounds',
         tone:
           isConsecutive && commitStageActive
             ? 'positive'
@@ -1633,8 +1643,8 @@ export class MonadSimulation implements ProtocolEngine {
               : 'accent',
       },
       {
-        label: `Async Execution (seq_num - ${EXECUTION_DELAY})`,
-        valueText: `Root #${ctx.executedSeqNum} committed in Seq #${ctx.seqNum}`,
+        label: `Deferred Execution (${EXECUTION_DELAY} blocks behind)`,
+        valueText: `Block #${ctx.executedSeqNum} settled inside #${ctx.seqNum}`,
         fillPct: clamp(execProgressPct, 25, 100),
         tone: 'accent',
       },
@@ -1672,25 +1682,25 @@ export class MonadSimulation implements ProtocolEngine {
 
     const inspect: ProtocolInspectable = {
       id: 'monad-tier3',
-      eyebrow: 'TIER 3 · 2-CHAIN COMMIT & TAIL-FORK RANK',
-      title: `2-Chain Rule & HighExtendRank (R#${ctx.round})`,
+      eyebrow: 'TIER 3 · 2-ROUND FINALITY & TIE-BREAK',
+      title: `2-Round Finality & Tip Protection (Round #${ctx.round})`,
       badge: sealLabel,
       badgeTone: sealTone,
       explainer:
         ctx.mode === 'non-consecutive-pause'
-          ? `QuorumCertificate::get_committable_id requires qc.round === parent_qc.round + 1. Here QC(${ctx.round}) builds on QC(${ctx.parentQcRound}), so finalization pauses until two consecutive QCs form.`
+          ? `Finality needs two approvals in consecutive rounds. Here round #${ctx.round} builds on round #${ctx.parentQcRound} after a gap, so finality pauses for one round.`
           : ctx.mode === 'tail-fork-repropose'
-            ? `HighExtendRank compares (round, kind) with QC > Tip on ties. TC carried Tip(${ctx.blockRound}) above QC(${ctx.parentQcRound}), forcing re-proposal so the tip cannot be tail-forked.`
+            ? `When ranking timeout tips, newer rounds win and confirmed blocks beat unconfirmed tips on ties. Here block #${ctx.blockRound} ranked above #${ctx.parentQcRound}, forcing re-proposal so it could not be dropped.`
             : ctx.mode === 'nec-recovery'
-              ? `With Tip unavailable, resolveRecoveryAction transitions AWAIT_NEC -> FRESH_WITH_NEC once > 2/3 sign NoEndorsementMessage, allowing a safe fresh branch on QC(${ctx.parentQcRound}).`
-              : `Two consecutive QCs (QC(${ctx.parentQcRound}) -> QC(${ctx.round})) finalize B(${ctx.parentQcRound}) in ~600ms while delayed_execution_results commits state root for Seq #${ctx.executedSeqNum}.`,
+              ? `Because the missing tip never arrived, over 2/3 stake signed a No-Endorsement proof, clearing a fresh block on confirmed round #${ctx.parentQcRound}.`
+              : `Two consecutive majority approvals (round #${ctx.parentQcRound} then #${ctx.round}) finalize block #${ctx.parentQcRound} in ~600ms while execution settles block #${ctx.executedSeqNum}.`,
       rows: [
         {
-          label: 'get_committable_id',
+          label: 'Finalized Block',
           value:
             ctx.committableAtEnd === null
-              ? 'None (paused / no consecutive QC)'
-              : `Commits B(${ctx.committableAtEnd})`,
+              ? 'None (paused or skipped round)'
+              : `Block #${ctx.committableAtEnd}`,
           tone: ctx.committableAtEnd === null ? 'warning' : 'positive',
         },
         {
@@ -1699,12 +1709,19 @@ export class MonadSimulation implements ProtocolEngine {
           tone: 'accent',
         },
         {
-          label: 'Recovery Action',
-          value: ctx.recoveryAction,
+          label: 'Recovery Path',
+          value:
+            ctx.recoveryAction === 'REPROPOSE_TIP'
+              ? 'Re-propose surviving tip'
+              : ctx.recoveryAction === 'FRESH_WITH_NEC'
+                ? 'Fresh block after No-Endorsement proof'
+                : ctx.recoveryAction === 'AWAIT_NEC'
+                  ? 'Waiting for No-Endorsement proof'
+                  : 'Normal fresh block',
         },
         {
-          label: 'Delayed Execution Root',
-          value: `seq_num - ${EXECUTION_DELAY} = #${ctx.executedSeqNum}`,
+          label: 'Settled Execution Block',
+          value: `Block #${ctx.executedSeqNum} (${EXECUTION_DELAY} blocks behind)`,
         },
       ],
       references: [
@@ -1716,12 +1733,12 @@ export class MonadSimulation implements ProtocolEngine {
     };
 
     return {
-      title: '3 · 2-Chain Commit & Tail-Fork Graph',
+      title: '3 · 2-Round Finality & Recovery Graph',
       timing: `${Math.round(ctx.profile.realDurationMs * 0.75)}–${ctx.profile.realDurationMs}ms`,
       subtitle:
         isConsecutive
-          ? `QC(${ctx.round}) + QC(${ctx.parentQcRound}) -> ~600ms finality`
-          : `HighExtend: ${winningExtend.kind}(${winningExtend.round}) · ${ctx.recoveryAction}`,
+          ? `Two consecutive approvals finalize in ~600ms`
+          : `Tie-break prefers confirmed blocks over unconfirmed tips`,
       active: activePhaseIndex === 3,
       meters,
       sealLabel,
@@ -1732,7 +1749,7 @@ export class MonadSimulation implements ProtocolEngine {
           : quorumReached
             ? 'full'
             : 'none',
-      graphTitle: '2-Chain & Recovery DAG',
+      graphTitle: '2-Round Finality & Recovery',
       graphBadge: { text: sealLabel, tone: sealTone },
       graphNodes,
       inspect,
@@ -1780,16 +1797,16 @@ export class MonadSimulation implements ProtocolEngine {
           badge,
           badgeTone: tone,
           explainer: isTimeoutNode
-            ? `Round #${rec.round} timed out at ${ROUND_TIMEOUT_MS}ms. TC(${rec.round}) preserved the highest HighExtend without losing prior certified blocks.`
+            ? `Round #${rec.round} timed out at ${ROUND_TIMEOUT_MS}ms. The timeout proof preserved the highest block tip without losing earlier confirmed blocks.`
             : effectiveStatus === 'FINALIZED'
-              ? `Block B(${rec.round}) satisfied QuorumCertificate::get_committable_id via two consecutive QCs and is permanently finalized.`
-              : `Block B(${rec.round}) received > 2/3 QC(${rec.round}) votes and awaits a consecutive QC(${rec.round + 1}) to finalize.`,
+              ? `Block #${rec.round} earned two consecutive majority approvals and is permanently finalized.`
+              : `Block #${rec.round} earned over 2/3 approval and awaits one more consecutive round to finalize.`,
           rows: [
-            { label: 'Round', value: `R#${rec.round}` },
-            { label: 'Block Round', value: `B(${rec.blockRound})` },
-            { label: 'Parent QC', value: `QC(${rec.parentQcRound})` },
+            { label: 'Round', value: `Round #${rec.round}` },
+            { label: 'Block Round', value: `Block #${rec.blockRound}` },
+            { label: 'Previous Approval', value: `Round #${rec.parentQcRound}` },
             { label: 'Status', value: effectiveStatus, tone },
-            { label: 'Executed State Root', value: `Seq #${rec.executedSeqNum}` },
+            { label: 'Settled Execution', value: `Block #${rec.executedSeqNum}` },
           ],
           references: [MONAD_REFS.committableId, MONAD_REFS.highExtendRank],
         },
@@ -1816,16 +1833,16 @@ export class MonadSimulation implements ProtocolEngine {
         parentId: lastValidNodeId,
         inspect: {
           id: `inspect-${droppedId}`,
-          eyebrow: 'NO-ENDORSEMENT BRANCH',
-          title: `Unavailable Tip(${ctx.round - 1}) · NEC Locked`,
-          badge: 'NO_ENDORSE',
+          eyebrow: 'MISSING-TIP BRANCH',
+          title: `Unavailable Tip #${ctx.round - 1} · Skipped`,
+          badge: 'NO-ENDORSE',
           badgeTone: 'danger',
           explainer:
-            'This Tip appeared in TC.high_extend but its body never reached the next leader. > 2/3 validators locked Safety::no_endorse and signed NEC so it is safely abandoned.',
+            'This block tip appeared in the timeout proof, but its body never reached the next leader. Over 2/3 stake signed a No-Endorsement proof so it can be safely skipped.',
           rows: [
-            { label: 'Safety Rule', value: 'Safety::no_endorse' },
-            { label: 'Certificate', value: 'NoEndorsementCertificate (> 2/3)' },
-            { label: 'Resolution', value: 'FRESH_WITH_NEC on parent QC' },
+            { label: 'Safety Lock', value: 'Validators promised not to endorse' },
+            { label: 'Proof', value: 'No-Endorsement proof (> 2/3 stake)' },
+            { label: 'Next Step', value: 'Fresh block on last confirmed round' },
           ],
           references: [MONAD_REFS.safetyNoEndorse, MONAD_REFS.highExtendRank],
         },
@@ -1873,17 +1890,27 @@ export class MonadSimulation implements ProtocolEngine {
         badgeTone: currentTone,
         explainer: ctx.profile.note,
         rows: [
-          { label: 'Proposal Round', value: `R#${ctx.round}` },
-          { label: 'Block Round', value: `B(${ctx.blockRound})` },
-          { label: 'Parent QC Round', value: `QC(${ctx.parentQcRound})` },
+          { label: 'Proposal Round', value: `Round #${ctx.round}` },
+          { label: 'Block Round', value: `Block #${ctx.blockRound}` },
+          { label: 'Previous Approval', value: `Round #${ctx.parentQcRound}` },
           {
-            label: 'Committable Round',
+            label: 'Finalized Block',
             value:
               ctx.committableAtEnd === null
                 ? 'None'
-                : `B(${ctx.committableAtEnd})`,
+                : `Block #${ctx.committableAtEnd}`,
           },
-          { label: 'Recovery Action', value: ctx.recoveryAction },
+          {
+            label: 'Recovery Path',
+            value:
+              ctx.recoveryAction === 'REPROPOSE_TIP'
+                ? 'Re-propose surviving tip'
+                : ctx.recoveryAction === 'FRESH_WITH_NEC'
+                  ? 'Fresh block after No-Endorsement proof'
+                  : ctx.recoveryAction === 'AWAIT_NEC'
+                    ? 'Waiting for No-Endorsement proof'
+                    : 'Normal fresh block',
+          },
         ],
         references: [MONAD_REFS.committableId, MONAD_REFS.highExtendRank],
       },
@@ -1926,8 +1953,8 @@ export class MonadSimulation implements ProtocolEngine {
           badgeTone: tone,
           explainer:
             effectiveStatus === 'TIMEOUT_TC'
-              ? `Round #${rec.round} ended in a ${ROUND_TIMEOUT_MS}ms Timeout Certificate without incrementing seq_num.`
-              : `Round #${rec.round} produced Seq #${rec.seqNum} (${rec.txCount.toLocaleString()} tx) and committed delayed execution root for Seq #${rec.executedSeqNum}.`,
+              ? `Round #${rec.round} ended in a ${ROUND_TIMEOUT_MS}ms Timeout proof without advancing the block number.`
+              : `Round #${rec.round} produced block #${rec.seqNum} (${rec.txCount.toLocaleString()} tx) and settled execution results from block #${rec.executedSeqNum}.`,
           rows: [
             { label: 'Leader', value: leader.name },
             { label: 'Sequence Number', value: `#${rec.seqNum}` },
@@ -2019,28 +2046,28 @@ export class MonadSimulation implements ProtocolEngine {
 
       return {
         id: `exec-seq-${targetSeq}`,
-        label: `Seq #${targetSeq}`,
+        label: `Block #${targetSeq}`,
         badge: stageBadge,
         tone,
         pips,
         meta:
           offset === EXECUTION_DELAY
-            ? `seq_num - ${EXECUTION_DELAY} committed`
+            ? `settled ${EXECUTION_DELAY} blocks behind`
             : offset === 0
-              ? `commits root #${ctx.executedSeqNum}`
-              : `delay -${offset} blocks`,
+              ? `includes #${ctx.executedSeqNum}`
+              : `${offset} blocks behind`,
         inspect: {
           id: `inspect-exec-seq-${targetSeq}`,
-          eyebrow: `DEFERRED EXECUTION · EXECUTION_DELAY = ${EXECUTION_DELAY}`,
-          title: `Async Execution Pipeline · Seq #${targetSeq}`,
+          eyebrow: `DEFERRED EXECUTION · ${EXECUTION_DELAY} BLOCKS BEHIND`,
+          title: `Execution Pipeline · Block #${targetSeq}`,
           badge: stageBadge,
           badgeTone: tone,
           explainer: isExecuted
-            ? `State root for Seq #${targetSeq} (seq_num - ${EXECUTION_DELAY}) is finalized inside delayed_execution_results of Seq #${ctx.seqNum}.`
-            : `Consensus orders Seq #${targetSeq} ahead of EVM execution so validators get a full ${EXECUTION_DELAY}-block pipelined window before committing its state root.`,
+            ? `Transactions for block #${targetSeq} finished executing ${EXECUTION_DELAY} blocks behind consensus and are now sealed inside block #${ctx.seqNum}.`
+            : `Consensus orders block #${targetSeq} ahead of execution so nodes get a full ${EXECUTION_DELAY}-block window to run transactions in parallel.`,
           rows: [
-            { label: 'Block Seq Num', value: `#${targetSeq}` },
-            { label: 'Head Seq Num', value: `#${ctx.seqNum}` },
+            { label: 'Block Number', value: `#${targetSeq}` },
+            { label: 'Head Block', value: `#${ctx.seqNum}` },
             { label: 'Execution Lag', value: `${offset} / ${EXECUTION_DELAY} blocks` },
             {
               label: 'Pipeline Stage',
@@ -2054,8 +2081,8 @@ export class MonadSimulation implements ProtocolEngine {
     });
 
     return {
-      title: `4 · Chain Ribbon & Async Execution (seq_num - ${EXECUTION_DELAY})`,
-      subtitle: `Delayed state root #${ctx.executedSeqNum} committed inside Seq #${ctx.seqNum}`,
+      title: `4 · Finalized Chain & Deferred Execution (${EXECUTION_DELAY} Blocks Behind)`,
+      subtitle: `Transactions finish executing ${EXECUTION_DELAY} blocks behind consensus (#${ctx.executedSeqNum} settled inside #${ctx.seqNum})`,
       active: activePhaseIndex === 3,
       ribbon,
       footerCells,

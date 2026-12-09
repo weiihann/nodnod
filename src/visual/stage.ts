@@ -483,10 +483,10 @@ export class ConsensusStage {
           break;
         case 'PAYLOAD_REVEALED':
           if (event.fullDa) {
-            this.setKeeperSpeech('128 COLS ✓', this.theme.verdigris, 2.1);
+            this.setKeeperSpeech('128 SLICES ✓', this.theme.verdigris, 2.1);
             this.keeper.mood = 'happy';
           } else {
-            this.setKeeperSpeech('DA MISS!', this.theme.vermilion, 2.6);
+            this.setKeeperSpeech('BLOBS MISSING!', this.theme.vermilion, 2.6);
             this.keeper.mood = 'worried';
           }
           this.keeper.moodTimer = 1.4;
@@ -500,19 +500,19 @@ export class ConsensusStage {
               this.keeper.hopVel = 225;
             }
           } else if (!event.daTimely && event.payloadTimely) {
-            this.setKeeperSpeech('DA MISS!', this.theme.vermilion, 2.8);
+            this.setKeeperSpeech('BLOBS MISSING!', this.theme.vermilion, 2.8);
             this.keeper.mood = 'worried';
           } else if (snapshot.attestation.builderPaymentQuorumReached) {
             this.setKeeperSpeech('EMPTY! STILL PAYS!', this.theme.vermilion, 2.8);
             this.keeper.mood = 'worried';
           } else {
-            this.setKeeperSpeech('PTC EMPTY ✕', this.theme.vermilion, 2.6);
+            this.setKeeperSpeech('EMPTY ✕', this.theme.vermilion, 2.6);
             this.keeper.mood = 'worried';
           }
           this.keeper.moodTimer = 1.8;
           break;
         case 'SLOT_MISSED':
-          this.setKeeperSpeech('MISSED! IDX=1', this.theme.ochre, 2.6);
+          this.setKeeperSpeech('MISSED! FALLBACK', this.theme.ochre, 2.6);
           this.keeper.mood = 'worried';
           this.keeper.moodTimer = 1.6;
           break;
@@ -1173,7 +1173,7 @@ export class ConsensusStage {
       ctx,
       band.x + 2,
       headerY,
-      isMobile ? 'EPBS BUILDERS' : 'ENSHRINED BUILDERS · BID AUCTION (-3s → 0s)',
+      isMobile ? 'BUILDERS' : 'BUILDERS · PRE-SLOT AUCTION (-3s to 0s)',
       this.theme,
       {
         fontSize: isMobile ? 8 : 9.5,
@@ -1193,7 +1193,7 @@ export class ConsensusStage {
       ctx.fillText(
         truncateText(
           ctx,
-          'Polar bears (Glamsterdam mascot) compete to build the execution payload',
+          'Polar bears compete to supply the transactions for this slot',
           band.w - 8,
         ),
         band.x + 4,
@@ -1388,8 +1388,10 @@ export class ConsensusStage {
         band.x + 2,
         tagY,
         att.active
-          ? `BEACON ATTESTERS · NODDING AT 3s (data.index = ${att.dataIndex})`
-          : 'BEACON ATTESTERS · NODDING AT 3s (data.index = 0)',
+          ? att.isSameSlot
+            ? 'VALIDATORS · HEADER VOTE AT 3s'
+            : `VALIDATORS · FALLBACK VOTE (${att.targetStatus})`
+          : 'VALIDATORS · HEADER VOTE AT 3s',
         this.theme,
         {
           fontSize: 9.5,
@@ -1700,7 +1702,7 @@ export class ConsensusStage {
       ctx,
       tier,
       '01 BID & BEACON BLOCK · 0s–3s',
-      'Builders bid before 0s; Proposer seals header only (no payload yet)',
+      'Builders bid before 0s. The proposer seals the header first and leaves transactions for later.',
       active,
       this.theme.cobalt,
     );
@@ -1845,11 +1847,11 @@ export class ConsensusStage {
     ctx.textBaseline = 'top';
     const blockTitle = isMissed
       ? `SLOT #${blk.slot} · MISSED`
-      : `BeaconBlockGloas #${blk.slot}`;
+      : `Beacon Block #${blk.slot}`;
     ctx.fillText(truncateText(ctx, blockTitle, infoW), tx, rect.y + 6);
 
     const tagY = rect.y + (isMobile ? 24 : 30);
-    const statusText = isMissed ? 'NO BLOCK' : '(B, PENDING)';
+    const statusText = isMissed ? 'NO BLOCK' : 'HEADER ONLY';
     const tag1 = drawStenciledTag(ctx, tx, tagY, statusText, this.theme, {
       fontSize: isMobile ? 7.5 : 8.8,
       paddingX: 5,
@@ -1990,8 +1992,8 @@ export class ConsensusStage {
     const bodyY = this.drawTierHeader(
       ctx,
       tier,
-      '02 ATTEST (3s) & PAYLOAD (≤6s)',
-      'Attesters vote on header at 3s; winning Builder reveals body by 6s',
+      '02 VOTES (3s) & TRANSACTIONS (≤6s)',
+      'Validators vote on the header at 3s. The winning builder reveals transactions before 6s.',
       active,
       this.theme.cobalt,
     );
@@ -2051,7 +2053,7 @@ export class ConsensusStage {
       ctx,
       rect.x + rect.w - 5,
       rect.y + (isMobile ? 8.5 : 11),
-      `data.index = ${att.dataIndex}`,
+      att.isSameSlot ? 'Header vote' : `Fallback: ${att.targetStatus}`,
       this.theme,
       {
         align: 'right',
@@ -2079,7 +2081,7 @@ export class ConsensusStage {
     ctx.fillText(drawnTitle, rect.x + 6, labelY);
 
     if (!isMobile && att.builderPaymentQuorumReached) {
-      const lockText = '60% PAY LOCKED';
+      const lockText = '60% payment locked';
       ctx.font = `700 8.2px ${MONO_FONT}`;
       const lockTagW = Math.ceil(ctx.measureText(lockText).width + 10);
       const lockRightX = rect.x + rect.w - 10 - idxTag.width;
@@ -2217,7 +2219,7 @@ export class ConsensusStage {
         ctx,
         rect.x + rect.w - 6,
         rect.y + 11,
-        '0 STATE MUTATION',
+        'Deferred state update',
         this.theme,
         {
           align: 'right',
@@ -2235,7 +2237,7 @@ export class ConsensusStage {
     ctx.fillStyle = this.theme.ink;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    const daTitle = `PeerDAS ${pay.columnsAvailable}/${pay.totalColumns} COLS`;
+    const daTitle = `Blob slices ${pay.columnsAvailable}/${pay.totalColumns}`;
     ctx.fillText(
       truncateText(ctx, daTitle, Math.max(24, daW - mutationTagW)),
       daX,
@@ -2283,8 +2285,8 @@ export class ConsensusStage {
     const bodyY = this.drawTierHeader(
       ctx,
       tier,
-      '03 PTC 512 & FORK CHOICE · 9s–12s',
-      '512 PTC bears check timely body + PeerDAS blobs at 9s -> FULL or EMPTY',
+      '03 TIMELINESS COMMITTEE (512) & FORK CHOICE · 9s–12s',
+      '512 inspectors check transactions and blob slices at 9s to pick FULL or EMPTY',
       active,
       this.theme.verdigris,
     );
@@ -2384,8 +2386,8 @@ export class ConsensusStage {
 
     const m1Y = rect.y + 4;
     const m2Y = m1Y + (isMobile ? 21 : rect.h < 115 ? 23 : 26);
-    drawMeter(m1Y, 'PRESENT', presentVal, ptc.payloadTimely, ptc.payloadUntimely);
-    drawMeter(m2Y, 'BLOB DA', daVal, ptc.daTimely, ptc.daUntimely);
+    drawMeter(m1Y, 'TX PRESENT', presentVal, ptc.payloadTimely, ptc.payloadUntimely);
+    drawMeter(m2Y, 'BLOB DATA', daVal, ptc.daTimely, ptc.daUntimely);
 
     const sealX = rect.x + rect.w - sealR - 7;
     const sealY = rect.y + sealR + 8;
@@ -2472,8 +2474,8 @@ export class ConsensusStage {
     let ruleTagW = 0;
     if (!isMobile) {
       const ruleText = snapshot.ptc.shouldBuildOnFull
-        ? 'build_on_full: TRUE'
-        : 'build_on_full: FALSE';
+        ? 'Next block: FULL'
+        : 'Next block: EMPTY';
       const ruleTag = drawStenciledTag(ctx, rect.x + rect.w - 5, rect.y + 10, ruleText, this.theme, {
         align: 'right',
         fontSize: 7.5,
@@ -2493,7 +2495,7 @@ export class ConsensusStage {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     const treeTitleAvailW = Math.max(24, rect.w - 14 - ruleTagW);
-    ctx.fillText(truncateText(ctx, 'PROTO_ARRAY 3-STATE TREE', treeTitleAvailW), rect.x + 6, rect.y + 4);
+    ctx.fillText(truncateText(ctx, '3-State Fork Choice', treeTitleAvailW), rect.x + 6, rect.y + 4);
 
     const bySlot = new Map<number, ForkChoiceVirtualNode[]>();
     for (const node of snapshot.forkTree) {
@@ -2662,8 +2664,8 @@ export class ConsensusStage {
     const bodyY = this.drawTierHeader(
       ctx,
       tier,
-      '04 CHAIN RIBBON & CASPER FFG',
-      'Chain adds FULL or EMPTY blocks; 2 justified epochs = FINALIZED',
+      '04 FINALIZED CHAIN & CHECKPOINTS',
+      'Chain adds FULL or EMPTY blocks. Two justified epochs lock in finality.',
       active,
       this.theme.plum,
     );
@@ -3226,7 +3228,7 @@ export class ConsensusStage {
           value: blk.arrivedMs === null ? 'Not proposed' : `${blk.arrivedMs}ms`,
         },
       ],
-      hint: 'Click to open BeaconBlockGloas boarding pass',
+      hint: 'Click to inspect this beacon block',
     };
   }
 
@@ -3234,7 +3236,7 @@ export class ConsensusStage {
     const blk = snapshot.block;
     return {
       key: `proposer:${blk.slot}:${blk.proposerBoostApplied}`,
-      eyebrow: 'SLOT PROPOSER BEAR',
+      eyebrow: 'SLOT PROPOSER',
       title: `Validator #${blk.proposerIndex}`,
       badge: blk.proposerBoostApplied ? '+40% BOOST' : 'NO BOOST',
       badgeTone: blk.proposerBoostApplied ? 'positive' : 'warning',
@@ -3246,7 +3248,7 @@ export class ConsensusStage {
           value: blk.parentPayloadStatus,
         },
       ],
-      hint: 'Click to inspect proposer boost & reorg checks',
+      hint: 'Click to inspect proposer boost and reorg rules',
     };
   }
 
@@ -3254,19 +3256,19 @@ export class ConsensusStage {
     const att = snapshot.attestation;
     return {
       key: `attesters:${snapshot.slot}:${att.dataIndex}:${att.builderPaymentQuorumReached}:${att.participationPct.toFixed(1)}`,
-      eyebrow: 'ATTESTER POLAR BEARS',
-      title: `Committee · Slot ${snapshot.slot}`,
-      badge: `data.index = ${att.dataIndex}`,
+      eyebrow: 'VALIDATOR COMMITTEE',
+      title: `Validators · Slot ${snapshot.slot}`,
+      badge: att.isSameSlot ? 'Header vote' : `Fallback: ${att.targetStatus}`,
       badgeTone: att.isSameSlot ? 'accent' : 'warning',
       lines: [
         { label: 'Participation', value: `${att.participationPct.toFixed(1)}%` },
         {
-          label: '60% Pay Quorum',
-          value: att.builderPaymentQuorumReached ? 'LOCKED (>= 60%)' : 'Pending',
+          label: '60% Payment Lock',
+          value: att.builderPaymentQuorumReached ? 'Locked (60%+)' : 'Pending',
         },
-        { label: 'Target Tuple', value: `(S${att.targetSlot}, ${att.targetStatus})` },
+        { label: 'Vote Target', value: `Slot ${att.targetSlot} (${att.targetStatus})` },
       ],
-      hint: 'Click to inspect Gloas data.index overloading',
+      hint: 'Click to inspect validator votes and payment lock',
     };
   }
 
@@ -3275,16 +3277,16 @@ export class ConsensusStage {
     const fullDa = pay.columnsAvailable >= NUMBER_OF_COLUMNS;
     return {
       key: `payload:${snapshot.slot}:${pay.arrived}:${pay.columnsAvailable}`,
-      eyebrow: 'EXECUTION PAYLOAD ENVELOPE',
-      title: `PeerDAS · Slot ${snapshot.slot}`,
-      badge: pay.arrived ? (fullDa ? '128/128 DA' : 'PARTIAL DA') : 'PENDING',
+      eyebrow: 'TRANSACTION REVEAL & BLOBS',
+      title: `Blob Slices · Slot ${snapshot.slot}`,
+      badge: pay.arrived ? (fullDa ? '128/128 SLICES' : 'MISSING SLICES') : 'WAITING',
       badgeTone: pay.arrived ? (fullDa ? 'positive' : 'danger') : 'warning',
       lines: [
-        { label: 'Columns', value: `${pay.columnsAvailable} / ${pay.totalColumns}` },
+        { label: 'Blob Slices', value: `${pay.columnsAvailable} / ${pay.totalColumns}` },
         { label: 'Access List', value: `${pay.blockAccessListEntries} entries` },
-        { label: 'State Mutated', value: '0 (deferred to next block)' },
+        { label: 'State Update', value: 'Deferred to next block' },
       ],
-      hint: 'Click to inspect EIP-7732 & PeerDAS envelope',
+      hint: 'Click to inspect transaction reveal and blob data',
     };
   }
 
@@ -3292,8 +3294,8 @@ export class ConsensusStage {
     const ptc = snapshot.ptc;
     return {
       key: `ptc:${snapshot.slot}:${ptc.verdict}:${ptc.payloadPresentVotes}`,
-      eyebrow: 'PTC 512 INSPECTOR BEARS',
-      title: `PTC 512 · Slot ${snapshot.slot}`,
+      eyebrow: 'TIMELINESS COMMITTEE (512)',
+      title: `512 Inspectors · Slot ${snapshot.slot}`,
       badge: ptc.verdict,
       badgeTone:
         ptc.verdict === 'FULL'
@@ -3302,37 +3304,37 @@ export class ConsensusStage {
             ? 'danger'
             : 'accent',
       lines: [
-        { label: 'payload_present', value: `${ptc.payloadPresentVotes} / ${ptc.size} (>256)` },
-        { label: 'blob_da', value: `${ptc.blobDataAvailableVotes} / ${ptc.size} (>256)` },
+        { label: 'Transactions on time', value: `${ptc.payloadPresentVotes} / ${ptc.size} (>256)` },
+        { label: 'Blob data on time', value: `${ptc.blobDataAvailableVotes} / ${ptc.size} (>256)` },
         {
-          label: 'build_on_full',
-          value: ptc.shouldBuildOnFull ? 'true -> FULL' : 'false -> EMPTY',
+          label: 'Next block',
+          value: ptc.shouldBuildOnFull ? 'FULL' : 'EMPTY',
         },
       ],
-      hint: 'Click to inspect ProtoArray PTC rules',
+      hint: 'Click to inspect timeliness rules',
     };
   }
 
   private buildForkNodeLoupe(node: ForkChoiceVirtualNode): LoupePayload {
     return {
       key: `fork:${node.nodeId}:${node.isHead}:${node.isOrphaned}`,
-      eyebrow: 'PROTO_NODE :: V29',
-      title: `(S${node.slot}, ${node.status})`,
-      badge: node.isHead ? 'HEAD' : node.isOrphaned ? 'ORPHANED' : `CODE ${node.statusCode}`,
+      eyebrow: '3-STATE FORK CHOICE',
+      title: `Slot ${node.slot} · ${node.status}`,
+      badge: node.isHead ? 'HEAD' : node.isOrphaned ? 'ORPHANED' : node.status,
       badgeTone: node.isHead ? 'positive' : node.isOrphaned ? 'danger' : 'accent',
       lines: [
         { label: 'Effective Weight', value: `${node.effectiveWeightPct.toFixed(1)}%` },
         { label: 'Tiebreaker', value: String(node.tiebreakerScore) },
         { label: 'Root', value: `${node.root.slice(0, 12)}…` },
       ],
-      hint: 'Click to inspect 3-state virtual fork choice',
+      hint: 'Click to inspect 3-state fork choice',
     };
   }
 
   private buildEpochLoupe(ep: EpochLedgerEntry): LoupePayload {
     return {
       key: `epoch:${ep.epoch}:${ep.justificationState}`,
-      eyebrow: 'CASPER FFG EPOCH',
+      eyebrow: 'EPOCH CHECKPOINT',
       title: `Epoch ${ep.epoch}`,
       badge: ep.justificationState,
       badgeTone:
@@ -3346,7 +3348,7 @@ export class ConsensusStage {
         { label: 'Target Weight', value: `${ep.targetWeightPct.toFixed(1)}%` },
         { label: 'Settled ETH', value: `${ep.settledTotalEth.toFixed(3)} ETH` },
       ],
-      hint: 'Click to inspect justification bits & builder settlements',
+      hint: 'Click to inspect checkpoints and builder payments',
     };
   }
 }

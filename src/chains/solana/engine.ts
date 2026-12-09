@@ -576,9 +576,9 @@ export class SolanaSimulation implements ProtocolEngine {
       phases: SOLANA_PHASES,
       activePhaseIndex,
       scenarioId: this.scenarioId,
-      scenarioNote: `${scenarioMeta.name} — ${scenarioMeta.watchFor}`,
-      meadowTitle: 'Solana Votor Validator Meadow',
-      meadowSubtitle: `2,000-cap BLS12-381 set · 20+20 resilience · 0.8 SOL/day VAT`,
+      scenarioNote: `${scenarioMeta.name}: ${scenarioMeta.watchFor}`,
+      meadowTitle: 'Solana Alpenglow Validators',
+      meadowSubtitle: 'Up to 2,000 voters · Survives 20% malicious + 20% offline · 0.8 SOL/day validator fee',
       producers,
       voters,
       keeperLabel: 'Shiba Votor Pup',
@@ -657,8 +657,8 @@ export class SolanaSimulation implements ProtocolEngine {
         badge,
         badgeTone,
         explainer: isLeader
-          ? `Assigned leader for this ${NUM_CONSECUTIVE_LEADER_SLOTS}-slot window (${SLOT_DURATION_MS}ms per slot). Streams slices coded into ${SHREDS_PER_SLICE} Reed-Solomon shreds so peers reconstruct at ${DATA_SHREDS_THRESHOLD}/${SHREDS_PER_SLICE}.`
-          : `Active Votor validator inside the ${MAX_ACTIVE_VALIDATORS.toLocaleString('en-US')}-node BLS12-381 cap. Pays ${VALIDATOR_ADMISSION_TICKET_SOL} SOL/day burned VAT instead of on-chain vote txs and earns rewards in slot s+${REWARD_SETTLEMENT_SLOT_DELAY}.`,
+          ? `Assigned leader for this ${NUM_CONSECUTIVE_LEADER_SLOTS}-slot window (${SLOT_DURATION_MS}ms per slot). Splits each block slice into ${SHREDS_PER_SLICE} pieces so peers rebuild it as soon as ${DATA_SHREDS_THRESHOLD} arrive.`
+          : `Active validator inside the ${MAX_ACTIVE_VALIDATORS.toLocaleString('en-US')}-node voting cap. Pays a ${VALIDATOR_ADMISSION_TICKET_SOL} SOL/day validator fee instead of per-slot vote transactions and earns rewards ${REWARD_SETTLEMENT_SLOT_DELAY} slots later.`,
         rows: [
           { label: 'Region & Stake', value: validator.region },
           {
@@ -667,18 +667,18 @@ export class SolanaSimulation implements ProtocolEngine {
             tone: isLeader ? 'accent' : 'positive',
           },
           {
-            label: 'Admission Fee',
-            value: `${VALIDATOR_ADMISSION_TICKET_SOL} SOL/day burned VAT`,
+            label: 'Validator Fee',
+            value: `${VALIDATOR_ADMISSION_TICKET_SOL} SOL/day burned`,
           },
           {
             label: 'Reward Posting',
-            value: `Slot #${(this.slot + REWARD_SETTLEMENT_SLOT_DELAY).toLocaleString('en-US')} (s+${REWARD_SETTLEMENT_SLOT_DELAY})`,
+            value: `Slot #${(this.slot + REWARD_SETTLEMENT_SLOT_DELAY).toLocaleString('en-US')} (+${REWARD_SETTLEMENT_SLOT_DELAY} slots)`,
           },
         ],
         meter: {
-          label: isLeader ? 'Shred Broadcast' : 'Stake Weight',
+          label: isLeader ? 'Data Pieces Sent' : 'Stake Weight',
           valueText: isLeader
-            ? `${shredsNow} / ${SHREDS_PER_SLICE} shreds`
+            ? `${shredsNow} / ${SHREDS_PER_SLICE} pieces`
             : `${validator.stakePct}% stake`,
           pct: barPct,
           tone: badgeTone,
@@ -728,41 +728,49 @@ export class SolanaSimulation implements ProtocolEngine {
           : 'idle';
 
     const badgeText =
-      resolution.certificate !== 'None'
-        ? `${resolution.certificate}`
-        : active
-          ? `${Math.max(notarNow, skipNow)}% VOTED`
-          : '2,000 CAP';
+      resolution.certificate === 'FinalizeFast'
+        ? '1-ROUND FINAL'
+        : resolution.certificate === 'Finalize'
+          ? '2-ROUND FINAL'
+          : resolution.certificate === 'NotarizeFallback'
+            ? 'FALLBACK OK'
+            : resolution.certificate === 'Skip'
+              ? 'SKIPPED'
+              : resolution.certificate === 'Notarize'
+                ? 'ROUND 1 OK'
+                : active
+                  ? `${Math.max(notarNow, skipNow)}% VOTED`
+                  : '2,000 CAP';
 
     const inspect: ProtocolInspectable = {
       id: 'sol-votor-committee',
-      eyebrow: 'VOTOR BLS12-381 SET',
-      title: 'Off-Chain P2P Voting Committee',
+      eyebrow: 'OFF-CHAIN VOTING COMMITTEE',
+      title: 'Direct Peer-to-Peer Voters',
       badge: badgeText,
       badgeTone: certificateTone(resolution.certificate),
       explainer:
-        'Alpenglow caps active stake-weighted validators at 2,000 so aggregated BLS12-381 certificates fit inside a single UDP packet. Resilience is 20+20: safe with <20% Byzantine stake and live with <=20% additional offline stake (<=40% crash faults).',
+        'Alpenglow caps active voters at 2,000 so combined BLS proofs fit inside a single network packet. It survives 20% malicious + 20% offline stake (or up to 40% offline if no one attacks).',
       rows: [
         {
           label: 'Active Cap',
-          value: `<= ${MAX_ACTIVE_VALIDATORS.toLocaleString('en-US')} validators`,
+          value: `Up to ${MAX_ACTIVE_VALIDATORS.toLocaleString('en-US')} validators`,
         },
         {
-          label: '20+20 Resilience',
-          value: `<${BYZANTINE_TOLERANCE_PCT}% Byz + <=${OFFLINE_TOLERANCE_PCT}% off (<=${CRASH_TOLERANCE_PCT}% crash)`,
+          label: 'Fault Tolerance',
+          value: `Survives ${BYZANTINE_TOLERANCE_PCT}% malicious + ${OFFLINE_TOLERANCE_PCT}% offline (${CRASH_TOLERANCE_PCT}% crash)`,
           tone: 'accent',
         },
         {
           label: 'Round 1 Tallies',
-          value: `${notarNow}% Notar · ${skipNow}% Skip`,
+          value: `${notarNow}% approve · ${skipNow}% skip`,
           tone: notarNow >= FAST_FINALIZE_THRESHOLD_PCT ? 'positive' : 'neutral',
         },
         {
           label: 'Round 2 / Timeout',
           value:
             finalNow > 0
-              ? `${finalNow}% FinalizationVote`
-              : `Standstill ${standstillTimeoutMs}ms`,
+              ? `${finalNow}% Round 2 final votes`
+              : `Stall timer ${standstillTimeoutMs}ms`,
         },
       ],
       meter: {
@@ -818,7 +826,7 @@ export class SolanaSimulation implements ProtocolEngine {
         producerIndex: leaderIndex,
         toTier: 2,
         progress: ramp(visualMs, 900, 3_100),
-        label: '32/64 RS',
+        label: '32/64 PCS',
         colorKey: leaderColor,
         blobCount: 4,
       });
@@ -891,7 +899,7 @@ export class SolanaSimulation implements ProtocolEngine {
           ? 'SPLIT A/B'
           : this.script.shredsWithheld
             ? 'STALLED'
-            : `${VALIDATOR_ADMISSION_TICKET_SOL} SOL VAT`,
+            : `${VALIDATOR_ADMISSION_TICKET_SOL} SOL/day fee`,
         tone:
           this.script.equivocatingLeader || this.script.shredsWithheld
             ? 'danger'
@@ -910,12 +918,12 @@ export class SolanaSimulation implements ProtocolEngine {
 
     const inspect: ProtocolInspectable = {
       id: 'sol-tier1-leader',
-      eyebrow: '01 · LEADER WINDOW & SLICE STREAM',
+      eyebrow: '01 · LEADER WINDOW & DATA STREAM',
       title: `${leader.name} · Slot ${windowPos}/${NUM_CONSECUTIVE_LEADER_SLOTS}`,
       badge: this.script.variantTag,
       badgeTone: sealTone,
       explainer:
-        'Solana schedules leaders for 4 consecutive 400ms slots (NUM_CONSECUTIVE_LEADER_SLOTS = 4). The leader streams transactions continuously as erasure-coded slices rather than waiting until slot end.',
+        'Solana schedules each leader for 4 consecutive 400ms slots. The leader streams transactions continuously as encoded block slices rather than waiting until the end of the slot.',
       rows: [
         { label: 'Leader', value: `${leader.name} (${leader.clientLabel})` },
         {
@@ -925,16 +933,16 @@ export class SolanaSimulation implements ProtocolEngine {
         },
         {
           label: 'Timing Budget',
-          value: `DELTA ${DELTA_MS}ms · TIMEOUT ${DELTA_TIMEOUT_MS}ms`,
+          value: `${DELTA_MS}ms vote target · ${DELTA_TIMEOUT_MS}ms skip timeout`,
         },
         {
-          label: 'Vote Economics',
-          value: `${VALIDATOR_ADMISSION_TICKET_SOL} SOL/day VAT · s+${REWARD_SETTLEMENT_SLOT_DELAY} rewards`,
+          label: 'Validator Economics',
+          value: `${VALIDATOR_ADMISSION_TICKET_SOL} SOL/day validator fee · rewards +${REWARD_SETTLEMENT_SLOT_DELAY} slots`,
         },
       ],
       meter: {
-        label: 'Slice Broadcast',
-        valueText: `${shredsNow} / ${SHREDS_PER_SLICE} shreds`,
+        label: 'Data Pieces Sent',
+        valueText: `${shredsNow} / ${SHREDS_PER_SLICE} pieces`,
         pct: Math.round((shredsNow / SHREDS_PER_SLICE) * 100),
         tone: sealTone,
       },
@@ -946,20 +954,20 @@ export class SolanaSimulation implements ProtocolEngine {
     };
 
     return {
-      title: '01 · Leader Window & Slice Stream',
-      timing: '0ms -> 90ms',
-      subtitle: `${leader.name} · Slot ${windowPos}/${NUM_CONSECUTIVE_LEADER_SLOTS} · Off-chain P2P Votor`,
+      title: '01 · Leader Window & Data Stream',
+      timing: '0ms–90ms',
+      subtitle: `${leader.name} · Slot ${windowPos}/${NUM_CONSECUTIVE_LEADER_SLOTS} · Direct peer-to-peer voting`,
       active: visualMs < 2_200,
-      chartTitle: 'Validator Stake & Shred Output',
-      chartRightLabel: '20+20 Safe',
+      chartTitle: 'Validator Stake & Output',
+      chartRightLabel: '20% + 20% Safe',
       stepBars,
       cardHeadline: this.script.equivocatingLeader
-        ? `${leader.name} emits competing slices A & B`
+        ? `${leader.name} sends competing blocks A & B`
         : this.script.shredsWithheld
-          ? `${leader.name} stalls (<32 shreds)`
-          : `${leader.name} streams 64 RS shreds`,
+          ? `${leader.name} stalls (under 32 pieces)`
+          : `${leader.name} streams 64 data pieces`,
       cardTags,
-      cardFooter: `BLS12-381 single-UDP certs · s+${REWARD_SETTLEMENT_SLOT_DELAY} rewards`,
+      cardFooter: `Single-packet BLS proofs · rewards +${REWARD_SETTLEMENT_SLOT_DELAY} slots`,
       sealLabel: this.script.shredsWithheld
         ? 'STALL'
         : this.script.equivocatingLeader
@@ -1019,36 +1027,36 @@ export class SolanaSimulation implements ProtocolEngine {
 
     const inspect: ProtocolInspectable = {
       id: 'sol-tier2-rotor',
-      eyebrow: '02 · REED-SOLOMON SLICE DECODING',
-      title: `Rotor / Turbine 32-of-64 Shred Relay`,
-      badge: decoded ? '32/64 DECODED' : `${shredsNow}/64 SHREDS`,
+      eyebrow: '02 · BLOCK DATA REBUILD',
+      title: '32 of 64 Data Pieces Needed to Rebuild',
+      badge: decoded ? '32/64 REBUILT' : `${shredsNow}/64 PIECES`,
       badgeTone: topBadge.tone,
       explainer:
-        'Each block slice is encoded into 64 Reed-Solomon shreds (32 data + 32 coding). Any 32 shreds reconstruct the complete slice. Rollout note: SIMD-0326 ships Votor on Turbine first, and Rotor follows in its own SIMD.',
+        'Each block slice is split into 64 pieces (32 data + 32 recovery). Any 32 of 64 data pieces are enough to rebuild the block. Rollout note: Votor ships on Turbine first, with Rotor following in a separate upgrade.',
       rows: [
         {
-          label: 'Shreds Received',
-          value: `${shredsNow} / ${SHREDS_PER_SLICE} (${DATA_SHREDS_THRESHOLD} data + ${CODING_SHREDS_COUNT} coding)`,
+          label: 'Pieces Received',
+          value: `${shredsNow} / ${SHREDS_PER_SLICE} (${DATA_SHREDS_THRESHOLD} data + ${CODING_SHREDS_COUNT} recovery)`,
           tone: topBadge.tone,
         },
         {
-          label: 'Decode Threshold',
-          value: `${DATA_SHREDS_THRESHOLD} shreds (50% erasure recovery)`,
+          label: 'Rebuild Threshold',
+          value: `${DATA_SHREDS_THRESHOLD} of ${SHREDS_PER_SLICE} pieces (50% loss tolerance)`,
         },
         {
-          label: 'Slice Status',
+          label: 'Block Status',
           value: decoded
-            ? 'Reconstructed & verified for Votor R1'
-            : 'Insufficient shreds — cannot notarize',
+            ? 'Rebuilt and ready for Round 1 votes'
+            : 'Too few pieces to approve',
           tone: decoded ? 'positive' : 'danger',
         },
         {
-          label: 'SIMD-0326 Note',
-          value: 'Votor ships on Turbine first; Rotor follows in separate SIMD',
+          label: 'Rollout Note',
+          value: 'Votor ships on Turbine first; Rotor follows in a separate upgrade',
         },
       ],
       meter: {
-        label: 'Shred Reconstruction',
+        label: 'Block Rebuild Progress',
         valueText: `${shredsNow} / ${SHREDS_PER_SLICE}`,
         pct: shredPct,
         tone: topBadge.tone,
@@ -1057,27 +1065,27 @@ export class SolanaSimulation implements ProtocolEngine {
     };
 
     return {
-      title: '02 · Rotor / Turbine 32-of-64 Shreds',
-      timing: '90ms -> 170ms',
+      title: '02 · 32 of 64 Data Pieces',
+      timing: '90ms–170ms',
       subtitle: decoded
-        ? `Slice reconstructed at ${shredsNow}/${SHREDS_PER_SLICE} RS shreds (SIMD-0326: Turbine first)`
-        : `Waiting for ${DATA_SHREDS_THRESHOLD} of ${SHREDS_PER_SLICE} Reed-Solomon shreds`,
+        ? `Block rebuilt at ${shredsNow} of ${SHREDS_PER_SLICE} pieces`
+        : `${DATA_SHREDS_THRESHOLD} of ${SHREDS_PER_SLICE} data pieces needed to rebuild the block`,
       active: visualMs >= 1_600 && visualMs < 3_800,
       topMeter: {
-        label: 'RS Shreds Received',
+        label: 'Data Pieces Received',
         valueText: `${shredsNow}/${SHREDS_PER_SLICE}`,
         fillPct: shredPct,
         thresholdPct: 50,
-        thresholdLabel: '32/64 RS',
+        thresholdLabel: '32 of 64',
         tone: topBadge.tone,
       },
       topBadge,
       bottomMeter: {
-        label: 'Slice Reconstruction',
+        label: 'Block Reconstruction',
         valueText: decoded ? '100% READY' : `${decodePct}%`,
         fillPct: decodePct,
         thresholdPct: 100,
-        thresholdLabel: 'DECODE',
+        thresholdLabel: 'REBUILT',
         tone:
           resolution.skipped && !decoded
             ? 'danger'
@@ -1107,7 +1115,7 @@ export class SolanaSimulation implements ProtocolEngine {
   ): ProtocolFrame['tier3'] {
     const meters: ProtocolMeter[] = [
       {
-        label: 'R1 NotarizationVote (80% Fast / 60% Notar)',
+        label: 'Round 1 vote (80% instant / 60% approve)',
         valueText: `${notarNow}%`,
         fillPct: notarNow,
         thresholdPct: FAST_FINALIZE_THRESHOLD_PCT,
@@ -1128,8 +1136,8 @@ export class SolanaSimulation implements ProtocolEngine {
       const combinedSkip = skipNow + fallbackSkipNow;
       meters.push({
         label: this.script.equivocatingLeader
-          ? 'Fallback Notar (Notar + NotarFB >= 60%)'
-          : 'SkipVote (DELTA_TIMEOUT 400ms >= 60%)',
+          ? 'Split-vote fallback approval (need 60%)'
+          : 'Skip votes (400ms timeout, need 60%)',
         valueText: this.script.equivocatingLeader
           ? `${notarNow + fallbackNotarNow}%`
           : `${combinedSkip}%`,
@@ -1137,7 +1145,7 @@ export class SolanaSimulation implements ProtocolEngine {
           ? notarNow + fallbackNotarNow
           : combinedSkip,
         thresholdPct: NOTAR_FALLBACK_THRESHOLD_PCT,
-        thresholdLabel: '60% CERT',
+        thresholdLabel: '60% SEAL',
         tone: this.script.equivocatingLeader
           ? resolution.notarFallbackReached
             ? 'warning'
@@ -1148,15 +1156,15 @@ export class SolanaSimulation implements ProtocolEngine {
       });
     } else {
       meters.push({
-        label: 'R2 FinalizationVote (60% Slow Path)',
+        label: 'Round 2 final vote (60% two-round path)',
         valueText:
           resolution.round1 === 'FAST_FINALIZED'
-            ? 'BYPASSED (FAST)'
+            ? 'SKIPPED (INSTANT)'
             : `${finalNow}%`,
         fillPct:
           resolution.round1 === 'FAST_FINALIZED' ? 100 : finalNow,
         thresholdPct: SLOW_FINALIZE_THRESHOLD_PCT,
-        thresholdLabel: '60% SLOW',
+        thresholdLabel: '60% FINAL',
         tone:
           resolution.round1 === 'FAST_FINALIZED'
             ? 'positive'
@@ -1172,7 +1180,7 @@ export class SolanaSimulation implements ProtocolEngine {
         skipNow + instantTotalNotar - instantMaxNotar,
       );
       meters.push({
-        label: `SafeToNotar (${resolution.safeToNotar ? 'YES' : 'NO'}) · SafeToSkip (${skipSafetySum}%)`,
+        label: `Split-vote fallback (approve: ${resolution.safeToNotar ? 'YES' : 'NO'}, skip: ${skipSafetySum}%)`,
         valueText: `${Math.min(100, skipSafetySum)}%`,
         fillPct: Math.min(100, skipSafetySum),
         thresholdPct: 40,
@@ -1213,36 +1221,54 @@ export class SolanaSimulation implements ProtocolEngine {
 
     const inspect: ProtocolInspectable = {
       id: 'sol-tier3-votor',
-      eyebrow: '03 · VOTOR DUAL-PATH CONSENSUS',
-      title: 'Fast 80% vs Slow 60% vs Skip/Fallback',
-      badge: cert === 'None' ? 'IN PROGRESS' : cert,
+      eyebrow: '03 · DUAL-PATH VOTING',
+      title: 'Instant 80% vs 2-Round 60% vs Split Fallback',
+      badge:
+        cert === 'FinalizeFast'
+          ? '1-ROUND FINAL'
+          : cert === 'Finalize'
+            ? '2-ROUND FINAL'
+            : cert === 'NotarizeFallback'
+              ? 'FALLBACK OK'
+              : cert === 'Skip'
+                ? 'SKIPPED'
+                : 'VOTING',
       badgeTone: certTone,
       explainer:
-        'Votor runs a dual-path BFT vote: >=80% Round 1 NotarizationVote seals FinalizeFast in 1 round (~100-150ms); 60%-79% emits Notarize and enters Round 2 FinalizationVote (>=60% -> Finalize in ~150-200ms). Splits use Agave SafeToNotar and SafeToSkip fallbacks.',
+        'Votor uses two voting speeds: 80%+ Round 1 votes lock in instant 1-round finality (~100–150ms), while 60%–79% enters Round 2 final votes (60%+ seals in ~150–200ms). Split votes use a 40% split-vote fallback to avoid stalling.',
       rows: [
         {
-          label: 'Round 1 Outcome',
-          value: resolution.round1,
+          label: 'Round 1 Result',
+          value:
+            resolution.round1 === 'FAST_FINALIZED'
+              ? 'Instant 1-round finality'
+              : resolution.round1 === 'NOTARIZED'
+                ? 'Approved (moving to Round 2)'
+                : resolution.round1 === 'SKIPPED'
+                  ? 'Skipped'
+                  : 'Split vote',
           tone: certTone,
         },
         {
-          label: 'Round 2 Outcome',
+          label: 'Round 2 Result',
           value:
             resolution.round1 === 'FAST_FINALIZED'
-              ? 'Skipped (already FinalizeFast)'
-              : resolution.round2,
+              ? 'Skipped (already final in Round 1)'
+              : resolution.round2 === 'FINALIZED_SLOW'
+                ? 'Finalized in Round 2'
+                : 'Pending',
         },
         {
-          label: 'SafeToNotar / SafeToSkip',
-          value: `${resolution.safeToNotar ? 'TRUE' : 'FALSE'} / ${resolution.safeToSkip ? 'TRUE' : 'FALSE'} (max ${MAX_FALLBACK_BLOCKS} FB blocks)`,
+          label: 'Split-Vote Fallback',
+          value: `Approve: ${resolution.safeToNotar ? 'Ready' : 'No'} · Skip: ${resolution.safeToSkip ? 'Ready' : 'No'} (max ${MAX_FALLBACK_BLOCKS} blocks)`,
         },
         {
-          label: 'Standstill Backoff',
-          value: `${standstillTimeoutMs}ms (base ${DELTA_STANDSTILL_MS}ms · 1.05^n)`,
+          label: 'Stall Backoff',
+          value: `${standstillTimeoutMs}ms (starts at ${DELTA_STANDSTILL_MS}ms, +5% per step)`,
         },
       ],
       meter: {
-        label: 'Fast Path Progress',
+        label: 'Instant Finality Progress',
         valueText: `${notarNow}% / ${FAST_FINALIZE_THRESHOLD_PCT}%`,
         pct: notarNow,
         tone: certTone,
@@ -1255,24 +1281,24 @@ export class SolanaSimulation implements ProtocolEngine {
     };
 
     return {
-      title: '03 · Votor Dual-Path Consensus',
-      timing: '170ms -> 350ms',
+      title: '03 · Dual-Path Voting',
+      timing: '170ms–350ms',
       subtitle:
         cert === 'FinalizeFast'
-          ? `1-round Fast Finality (${notarNow}% >= 80%) in ${this.script.leaderLatencyMs}ms`
+          ? `Instant 1-round finality (${notarNow}% >= 80%) in ${this.script.leaderLatencyMs}ms`
           : cert === 'Finalize'
-            ? `2-round Slow Finality (${notarNow}% R1 -> ${finalNow}% R2 >= 60%)`
+            ? `2-round finality (${notarNow}% Round 1, ${finalNow}% Round 2 >= 60%)`
             : cert === 'Skip'
-              ? `Skip cert (${skipNow}% >= 60%) at DELTA_TIMEOUT ${DELTA_TIMEOUT_MS}ms`
+              ? `Skip proof (${skipNow}% >= 60%) at ${DELTA_TIMEOUT_MS}ms timeout`
               : cert === 'NotarizeFallback'
-                ? `NotarizeFallback (${notarNow + fallbackNotarNow}% >= 60%) rescues split`
-                : 'Off-chain BLS12-381 voting across 80% Fast / 60% Slow paths',
+                ? `Split-vote fallback (${notarNow + fallbackNotarNow}% >= 60%) rescued the slot`
+                : 'Off-chain voting across 80% instant and 60% two-round paths',
       active: visualMs >= 3_400,
       meters,
       sealLabel: certificateShortBadge(cert),
       sealTone: certTone,
       inspectorSign,
-      graphTitle: 'Votor Dual-Path Cert Graph',
+      graphTitle: 'Votor Voting Paths',
       graphBadge,
       graphNodes,
       inspect,
@@ -1341,16 +1367,16 @@ export class SolanaSimulation implements ProtocolEngine {
           inspect: {
             id: 'sol-node-prop-a',
             eyebrow: 'SPLIT PROPOSAL A',
-            title: `Equivocating Block A (${this.script.notarPct}%)`,
-            badge: 'SAFE-NOTAR',
+            title: `Competing Block A (${this.script.notarPct}%)`,
+            badge: 'FALLBACK OK',
             badgeTone: 'warning',
             explainer:
-              'Primary split candidate holding 42% Round 1 NotarizationVotes. Because 42% >= 40%, Agave isSafeToNotar() allows fallback votes to converge on Block A.',
+              'Leading split candidate holding 42% of Round 1 votes. Because 42% clears the 40% split-vote fallback threshold, validators can rally behind Block A.',
             rows: [
-              { label: 'Round 1 Notar', value: `${notarNow}% (target ${this.script.notarPct}%)` },
+              { label: 'Round 1 Votes', value: `${notarNow}% (target ${this.script.notarPct}%)` },
               {
-                label: 'isSafeToNotar',
-                value: resolution.safeToNotar ? 'TRUE (>=40%)' : 'PENDING',
+                label: 'Fallback Approval Ready',
+                value: resolution.safeToNotar ? 'Yes (40%+)' : 'Pending',
                 tone: 'warning',
               },
             ],
@@ -1373,7 +1399,7 @@ export class SolanaSimulation implements ProtocolEngine {
             badge: 'ORPHANED',
             badgeTone: 'danger',
             explainer:
-              'Minority conflicting block emitted by an equivocating leader. Its votes contribute to totalNotarPct - maxNotarBlockPct in Agave isSafeToSkip().',
+              'Minority conflicting block sent by the same leader. Its split votes count toward the 40% skip fallback floor.',
             rows: [
               {
                 label: 'Block B Share',
@@ -1402,15 +1428,15 @@ export class SolanaSimulation implements ProtocolEngine {
         inspect: {
           id: 'sol-node-prop',
           eyebrow: 'CURRENT SLOT PROPOSAL',
-          title: `Slot #${this.slot.toLocaleString('en-US')} Slice`,
-          badge: this.script.shredsWithheld ? 'NO DECODE' : '32/64 RS',
+          title: `Slot #${this.slot.toLocaleString('en-US')} Block`,
+          badge: this.script.shredsWithheld ? 'INCOMPLETE' : '32/64 PIECES',
           badgeTone: this.script.shredsWithheld ? 'danger' : 'accent',
           explainer:
-            'Candidate block slice propagated via 64 Reed-Solomon shreds. Validators cast Round 1 NotarizationVote once 32 shreds reconstruct the slice.',
+            'Candidate block split into 64 data pieces. Validators cast Round 1 votes once 32 pieces arrive to rebuild it.',
           rows: [
             { label: 'Slot', value: `#${this.slot.toLocaleString('en-US')}` },
             {
-              label: 'Target Shreds',
+              label: 'Data Pieces',
               value: `${this.script.shredsTarget} / ${SHREDS_PER_SLICE}`,
             },
           ],
@@ -1435,14 +1461,14 @@ export class SolanaSimulation implements ProtocolEngine {
         parentId: propMainId,
         inspect: {
           id: 'sol-node-fast',
-          eyebrow: 'VOTOR FAST PATH',
-          title: '1-Round FinalizeFast (>= 80%)',
+          eyebrow: 'INSTANT FINALITY PATH',
+          title: 'Instant 1-Round Finality (80%+)',
           badge: `${notarNow}% / 80%`,
           badgeTone: notarNow >= FAST_FINALIZE_THRESHOLD_PCT ? 'positive' : 'neutral',
           explainer:
-            'When >=80% of stake casts NotarizationVote in Round 1, Votor seals FinalizeFast in ~100-150ms without needing Round 2.',
+            'When 80%+ of stake casts a Round 1 vote, the slot reaches instant 1-round finality in ~100–150ms without needing Round 2.',
           rows: [
-            { label: 'Threshold', value: '>= 80% NotarizationVote' },
+            { label: 'Threshold', value: '80%+ Round 1 votes' },
             { label: 'Current Tally', value: `${notarNow}%` },
           ],
           references: [SOLANA_REFS.certificateThresholds],
@@ -1459,15 +1485,15 @@ export class SolanaSimulation implements ProtocolEngine {
         parentId: propMainId,
         inspect: {
           id: 'sol-node-slow',
-          eyebrow: 'VOTOR SLOW PATH',
-          title: '2-Round Notarize + Finalize (>= 60%)',
+          eyebrow: '2-ROUND FINALITY PATH',
+          title: '2-Round Finality (60%+)',
           badge: `${finalNow}% / 60%`,
           badgeTone: isSlowWin ? 'accent' : 'neutral',
           explainer:
-            'When Round 1 lands between 60% and 79%, Votor mints Notarize and triggers Round 2 FinalizationVote. At >=60%, Finalize seals in ~150-200ms.',
+            'When Round 1 lands between 60% and 79%, validators cast a Round 2 final vote. At 60%+, the slot seals in ~150–200ms.',
           rows: [
-            { label: 'R1 Notarize', value: `${notarNow}% (>= 60%)` },
-            { label: 'R2 Finalize', value: `${finalNow}% (>= 60%)` },
+            { label: 'Round 1 Votes', value: `${notarNow}% (need 60%+)` },
+            { label: 'Round 2 Final Votes', value: `${finalNow}% (need 60%+)` },
           ],
           references: [SOLANA_REFS.certificateThresholds],
         },
@@ -1476,7 +1502,7 @@ export class SolanaSimulation implements ProtocolEngine {
         id: 'sol-g-fb',
         column: 2,
         row: 2,
-        label: this.script.equivocatingLeader ? 'SAFE FB' : 'SKIP 60%',
+        label: this.script.equivocatingLeader ? 'FALLBACK' : 'SKIP 60%',
         tone: isSkipOrFbWin
           ? finalOutcome.certificate === 'Skip'
             ? 'danger'
@@ -1488,22 +1514,22 @@ export class SolanaSimulation implements ProtocolEngine {
         inspect: {
           id: 'sol-node-fb',
           eyebrow: 'SKIP & FALLBACK PATH',
-          title: 'Skip / NotarizeFallback Recovery',
+          title: 'Skip or Split-Vote Fallback Recovery',
           badge: this.script.equivocatingLeader
             ? `${notarNow + fallbackNotarNow}% FB`
             : `${skipNow}% SKIP`,
           badgeTone: finalOutcome.certificate === 'Skip' ? 'danger' : 'warning',
           explainer:
-            'Handles offline leaders (SkipVote >= 60% at DELTA_TIMEOUT 400ms) and equivocating splits via Agave SafeToNotar (notar>=40% or notar>=20% & notar+skip>=60%) and SafeToSkip (skip+totalNotar-maxNotar>=40%).',
+            'Handles offline leaders (60%+ skip votes at the 400ms timeout) and split votes using 40% split-vote fallback rules so the chain never stalls.',
           rows: [
-            { label: 'Skip Threshold', value: '>= 60% Skip + SkipFallback' },
+            { label: 'Skip Threshold', value: '60%+ skip votes' },
             {
-              label: 'NotarFallback',
-              value: `${notarNow + fallbackNotarNow}% (>= 60%, max ${MAX_FALLBACK_BLOCKS} blocks)`,
+              label: 'Fallback Approval',
+              value: `${notarNow + fallbackNotarNow}% (need 60%+, max ${MAX_FALLBACK_BLOCKS} blocks)`,
             },
             {
-              label: 'Standstill Backoff',
-              value: `${standstillTimeoutMs}ms (1.05^n cap 3600s)`,
+              label: 'Stall Backoff',
+              value: `${standstillTimeoutMs}ms (+5% per window, max 3,600s)`,
             },
           ],
           references: [
@@ -1524,16 +1550,34 @@ export class SolanaSimulation implements ProtocolEngine {
         parentId: winningBranchId,
         inspect: {
           id: 'sol-node-cert',
-          eyebrow: 'SINGLE-UDP BLS12-381 CERT',
+          eyebrow: 'SINGLE-PACKET BLS PROOF',
           title: certStamped
-            ? `${resolution.certificate} Certificate`
-            : 'Awaiting BLS Quorum',
+            ? resolution.certificate === 'FinalizeFast'
+              ? 'Instant 1-Round Finality Proof'
+              : resolution.certificate === 'Finalize'
+                ? '2-Round Finality Proof'
+                : resolution.certificate === 'NotarizeFallback'
+                  ? 'Fallback Approval Proof'
+                  : 'Skip Proof'
+            : 'Waiting for Quorum',
           badge: certificateShortBadge(resolution.certificate),
           badgeTone: certificateTone(resolution.certificate),
           explainer:
-            'Aggregated BLS12-381 signature certificate proving quorum finality or skip within a single UDP datagram across the <=2,000 active validator set.',
+            'Combined BLS proof showing validator quorum within a single network packet across up to 2,000 active voters.',
           rows: [
-            { label: 'Certificate', value: resolution.certificate },
+            {
+              label: 'Outcome',
+              value:
+                resolution.certificate === 'FinalizeFast'
+                  ? 'Instant 1-round finality'
+                  : resolution.certificate === 'Finalize'
+                    ? '2-round finality'
+                    : resolution.certificate === 'NotarizeFallback'
+                      ? 'Fallback approval'
+                      : resolution.certificate === 'Skip'
+                        ? 'Slot skipped'
+                        : 'Pending',
+            },
             {
               label: 'Observed Latency',
               value: `${this.script.leaderLatencyMs}ms`,
@@ -1579,13 +1623,13 @@ export class SolanaSimulation implements ProtocolEngine {
           inspect: {
             id: `sol-rib-inspect-${item.slot}`,
             eyebrow: 'SETTLED SLOT',
-            title: `Slot #${item.slot.toLocaleString('en-US')} · ${item.certificate}`,
+            title: `Slot #${item.slot.toLocaleString('en-US')} · ${badge}`,
             badge,
             badgeTone: tone,
-            explainer: `Settled by ${leaderName} in ${item.latencyMs}ms with ${item.shredsReceived}/${SHREDS_PER_SLICE} shreds and BLS certificate ${item.certificate}.`,
+            explainer: `Settled by ${leaderName} in ${item.latencyMs}ms with ${item.shredsReceived} of ${SHREDS_PER_SLICE} data pieces.`,
             rows: [
               { label: 'Leader', value: leaderName },
-              { label: 'Notar / Final / Skip', value: `${item.notarPct}% / ${item.finalVotePct}% / ${item.skipPct}%` },
+              { label: 'R1 / R2 / Skip', value: `${item.notarPct}% / ${item.finalVotePct}% / ${item.skipPct}%` },
               { label: 'Rewards Posted', value: `Slot #${(item.slot + REWARD_SETTLEMENT_SLOT_DELAY).toLocaleString('en-US')}` },
             ],
             references: [SOLANA_REFS.certificateThresholds],
@@ -1612,11 +1656,11 @@ export class SolanaSimulation implements ProtocolEngine {
         badge: currentBadge,
         badgeTone: currentCert === 'None' ? 'accent' : currentTone,
         explainer:
-          'Active 400ms Alpenglow slot progressing through 32/64 RS decoding and Votor dual-path BLS voting.',
+          'Active 400ms Alpenglow slot moving through 32-of-64 data piece reconstruction and dual-path voting.',
         rows: [
-          { label: 'Shreds', value: `${shredsNow} / ${SHREDS_PER_SLICE}` },
-          { label: 'Certificate', value: currentCert },
-          { label: 'Standstill Timer', value: `${standstillTimeoutMs}ms` },
+          { label: 'Data Pieces', value: `${shredsNow} / ${SHREDS_PER_SLICE}` },
+          { label: 'Status', value: currentBadge },
+          { label: 'Stall Timer', value: `${standstillTimeoutMs}ms` },
         ],
         references: [SOLANA_REFS.simd0326Votor],
       },
@@ -1666,17 +1710,17 @@ export class SolanaSimulation implements ProtocolEngine {
           title: `Window Slot ${offset + 1}/${NUM_CONSECUTIVE_LEADER_SLOTS} (#${cellSlot.toLocaleString('en-US')})`,
           badge,
           badgeTone: tone,
-          explainer: `${statusSummary}. Leaders hold NUM_CONSECUTIVE_LEADER_SLOTS = 4 consecutive 400ms slots before rotation; vote rewards settle in slot s+${REWARD_SETTLEMENT_SLOT_DELAY}.`,
+          explainer: `${statusSummary}. Each leader gets 4 consecutive 400ms slots before rotation, and vote rewards settle ${REWARD_SETTLEMENT_SLOT_DELAY} slots later.`,
           rows: [
             { label: 'Window Leader', value: windowLeader.name },
             { label: 'Slot Pacing', value: `${SLOT_DURATION_MS}ms` },
             {
               label: 'Reward Slot',
-              value: `#${(cellSlot + REWARD_SETTLEMENT_SLOT_DELAY).toLocaleString('en-US')} (s+${REWARD_SETTLEMENT_SLOT_DELAY})`,
+              value: `#${(cellSlot + REWARD_SETTLEMENT_SLOT_DELAY).toLocaleString('en-US')} (+${REWARD_SETTLEMENT_SLOT_DELAY} slots)`,
             },
             {
-              label: 'Standstill Cap',
-              value: `${standstillTimeoutMs}ms (max 3,600,000ms)`,
+              label: 'Stall Cap',
+              value: `${standstillTimeoutMs}ms (max 3,600s)`,
             },
           ],
           references: [
@@ -1690,7 +1734,7 @@ export class SolanaSimulation implements ProtocolEngine {
 
     return {
       title: '04 · Finalized Chain & 4-Slot Leader Window',
-      subtitle: `400ms cadence · ${windowLeader.name} window (${NUM_CONSECUTIVE_LEADER_SLOTS} slots) · Standstill ${standstillTimeoutMs}ms`,
+      subtitle: `400ms slots · ${windowLeader.name} window (${NUM_CONSECUTIVE_LEADER_SLOTS} slots) · Stall timer ${standstillTimeoutMs}ms`,
       active: visualMs >= 6_800,
       ribbon,
       footerCells,

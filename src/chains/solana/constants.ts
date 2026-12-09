@@ -171,119 +171,119 @@ export const SOLANA_REFS = {
 export const SOLANA_PHASES: readonly ProtocolPhase[] = [
   {
     id: 'shred-stream',
-    stepLabel: '01 · SHRED STREAM',
-    shortLabel: 'Shreds',
+    stepLabel: '01 · DATA PIECES',
+    shortLabel: 'Pieces',
     startMs: 0,
     endMs: 1_800,
-    realTimeRange: '0ms -> 90ms',
+    realTimeRange: '0ms–90ms',
     plainEnglish:
-      'The slot leader packs transactions into slices and erasure-codes each slice into 64 Reed-Solomon shreds (32 data + 32 coding).',
+      'The slot leader packs transactions into slices and encodes each slice into 64 pieces (32 data + 32 recovery).',
   },
   {
     id: 'slice-decode',
-    stepLabel: '02 · RS DECODE',
-    shortLabel: 'Decode',
+    stepLabel: '02 · REBUILD',
+    shortLabel: 'Rebuild',
     startMs: 1_800,
     endMs: 3_400,
-    realTimeRange: '90ms -> 170ms',
+    realTimeRange: '90ms–170ms',
     plainEnglish:
-      'Validators rebuild the full slice once 32 of 64 shreds arrive, without waiting for the slowest relay hop.',
+      'Validators rebuild the full block slice as soon as any 32 of 64 data pieces arrive, without waiting for slow relays.',
   },
   {
     id: 'votor-round1',
-    stepLabel: '03 · VOTOR R1',
+    stepLabel: '03 · ROUND 1 VOTE',
     shortLabel: 'R1 Vote',
     startMs: 3_400,
     endMs: 5_400,
-    realTimeRange: '170ms -> 270ms',
+    realTimeRange: '170ms–270ms',
     plainEnglish:
-      'Validators send off-chain BLS12-381 NotarizationVotes directly peer-to-peer. At 80%+ stake, the slot fast-finalizes in one round.',
+      'Validators send off-chain Round 1 votes directly peer-to-peer. At 80%+ stake, the slot reaches instant 1-round finality.',
   },
   {
     id: 'votor-round2',
-    stepLabel: '04 · VOTOR R2 / FB',
+    stepLabel: '04 · ROUND 2 / FALLBACK',
     shortLabel: 'R2 / FB',
     startMs: 5_400,
     endMs: 7_000,
-    realTimeRange: '270ms -> 350ms',
+    realTimeRange: '270ms–350ms',
     plainEnglish:
-      'If Round 1 reached 60%-79%, validators cast Round 2 FinalizationVotes (60%+ to seal). Splits trigger SafeToNotar or SafeToSkip fallbacks.',
+      'If Round 1 lands at 60%–79%, validators cast a Round 2 final vote (60%+ seals it). Split votes trigger the split-vote fallback.',
   },
   {
     id: 'cert-seal',
-    stepLabel: '05 · BLS CERT',
-    shortLabel: 'Cert Seal',
+    stepLabel: '05 · FINAL PROOF',
+    shortLabel: 'Sealed',
     startMs: 7_000,
     endMs: 8_000,
-    realTimeRange: '350ms -> 400ms',
+    realTimeRange: '350ms–400ms',
     plainEnglish:
-      'A single-UDP BLS12-381 certificate seals the slot, advances the 4-slot leader window, and schedules s+8 validator rewards.',
+      'A single-packet BLS proof seals the slot, advances the 4-slot leader window, and schedules validator rewards 8 slots later.',
   },
 ];
 
 export const SOLANA_GUIDE: ProtocolGuideData = {
   title: 'Solana Alpenglow · Votor & Rotor',
-  subtitle: 'One-round 80% fast finality, two-round 60% slow finality, and 20+20 resilience in 400ms slots.',
+  subtitle: 'Instant 1-round finality at 80% stake, 2-round finality at 60%, surviving 20% malicious + 20% offline in 400ms slots.',
   mascotNote:
-    'Shiba pup paces the 400ms slot in 20x slow-motion (8s visual loop), sniffing out 32-of-64 RS shreds and cheering when Votor stamps a BLS certificate.',
+    'Shiba pup paces each 400ms slot in 20x slow motion (8-second loop), watching 32 of 64 data pieces arrive and cheering when validators seal the slot.',
   whyHeading: 'Why Alpenglow replaces TowerBFT',
   whyBody:
-    'TowerBFT required roughly 12.8 seconds of stacked on-chain vote transactions to reach deterministic finality. Alpenglow moves votes off-chain as direct peer-to-peer BLS12-381 signatures with a 2,000-validator active cap and a 0.8 SOL/day burned Validator Admission Ticket (VAT), cutting finality to ~100-150ms on the 80% fast path and ~150-200ms on the 60% slow path.',
+    'TowerBFT needed roughly 12.8 seconds of stacked on-chain vote transactions to reach finality. Alpenglow moves votes off-chain as direct peer-to-peer BLS signatures with a 2,000-validator active cap and a 0.8 SOL/day burned validator fee, cutting finality to ~100–150ms on the 80% fast path and ~150–200ms on the 60% two-round path.',
   clockItems: [
     {
-      label: '0ms -> 170ms · Slice & 32/64 RS Decode',
-      timing: 'Shred Stream',
+      label: '0ms–170ms · 32 of 64 Pieces Rebuild',
+      timing: 'Data Stream',
       detail:
-        'Each 4-slot leader window emits slices coded into 64 shreds. Any 32 shreds reconstruct the slice for execution.',
+        'Each 4-slot leader window splits blocks into 64 pieces. Any 32 of 64 data pieces are enough to rebuild the block.',
     },
     {
-      label: '170ms -> 270ms · Votor Round 1 (80% / 60%)',
-      timing: 'DELTA 250ms',
+      label: '170ms–270ms · Round 1 Vote (80% / 60%)',
+      timing: '250ms target',
       detail:
-        'NotarizationVote >= 80% mints a FinalizeFast cert immediately. 60%-79% mints a Notarize cert and enters Round 2.',
+        'At 80%+ stake, Round 1 votes lock in instant 1-round finality. At 60%–79%, the block moves to Round 2.',
     },
     {
-      label: '270ms -> 350ms · Round 2 or Safe Fallback',
-      timing: 'TIMEOUT 400ms',
+      label: '270ms–350ms · Round 2 or Split Fallback',
+      timing: '400ms timeout',
       detail:
-        'FinalizationVote >= 60% seals Slow Finality. Split slots use SafeToNotar (40% or 20%+60% combined) and SafeToSkip (40%).',
+        'At 60%+ stake, Round 2 final votes seal the block. Split votes trigger the split-vote fallback at 40% stake.',
     },
     {
-      label: '350ms -> 400ms · Single-UDP BLS Cert & s+8 Rewards',
+      label: '350ms–400ms · Single-Packet Proof & Rewards',
       timing: '4-Slot Window',
       detail:
-        'Aggregated BLS12-381 certs fit in a single UDP packet. Standstill recovery backs off from 10s by 1.05^n up to 3600s.',
+        'Combined BLS proofs fit in one network packet. If the chain stalls for 10s, timeout backoff grows by 1.05x per window up to 1 hour.',
     },
   ],
   castItems: [
     {
       name: 'Slot Leader (4-slot window)',
       badge: '400ms',
-      detail: 'Produces 4 consecutive slots per window, shredding each block into 64 RS pieces.',
+      detail: 'Produces 4 slots in a row, splitting each block slice into 64 pieces so any 32 rebuild it.',
       tone: 'accent',
     },
     {
-      name: 'Votor Committee (<= 2,000)',
-      badge: 'BLS12-381',
-      detail: 'Casts off-chain P2P Notarization, Finalization, Skip, and Fallback votes.',
+      name: 'Voting Committee (up to 2,000)',
+      badge: 'OFF-CHAIN BLS',
+      detail: 'Casts direct peer-to-peer Round 1 votes, Round 2 final votes, skip votes, and fallback votes.',
       tone: 'positive',
     },
     {
-      name: 'Fast vs Slow Quorum',
+      name: 'Fast vs Two-Round Quorum',
       badge: '80% / 60%',
-      detail: '20+20 resilience tolerates <20% Byzantine stake plus <=20% offline stake.',
+      detail: 'Survives 20% malicious + 20% offline stake (or up to 40% offline with no attackers).',
       tone: 'warning',
     },
     {
-      name: 'Standstill Watchdog',
-      badge: '10s · 1.05^n',
-      detail: 'If no slot finalizes for DELTA_STANDSTILL (10s), timeouts grow exponentially up to 3600s.',
+      name: 'Stall Watchdog',
+      badge: '10s · 1.05x',
+      detail: 'If no slot finalizes for 10s, timeout waits grow by 5% each step up to 3,600s until recovery.',
       tone: 'neutral',
     },
   ],
-  deepDiveHeading: 'SIMD-0326 rollout note: Votor on Turbine first, Rotor next',
+  deepDiveHeading: 'Rollout note: Votor on Turbine first, Rotor next',
   deepDiveBody:
-    'SIMD-0326 deploys Votor consensus over Solana’s existing Turbine shred propagation first, while Rotor (stake-weighted single-hop erasure-coded relay) ships in its own follow-up SIMD. In both designs, validators decode each slice once 32 of 64 Reed-Solomon shreds arrive, and vote rewards post in slot s+8 while the 0.8 SOL/day VAT replaces per-slot on-chain vote transaction fees.',
+    'Alpenglow rolls out Votor consensus over Solana’s existing Turbine block relay first, while Rotor (the single-hop stake-weighted relay) ships in a follow-up upgrade. In both designs, validators rebuild each block slice as soon as 32 of 64 data pieces arrive, rewards post 8 slots later, and a flat 0.8 SOL/day validator fee replaces per-slot on-chain vote fees.',
   sourceLabel: 'anza-xyz/agave@b9b952e8 · SIMD-0326@1974773f',
   references: [
     SOLANA_REFS.certificateThresholds,

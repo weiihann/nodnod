@@ -81,17 +81,20 @@ function normalizeMeter(meter: ProtocolMeter): ProtocolMeter {
 }
 
 function extractSeiCutLabel(frame: ProtocolFrame): string {
-  const cutMatch = /Cut\s*#\d+/i.exec(frame.roundLabel);
-  if (cutMatch !== null) {
-    return cutMatch[0].toUpperCase();
+  const cutMatch = /Cut\s*#(\d+)/i.exec(frame.roundLabel);
+  if (cutMatch !== null && cutMatch[1] !== undefined) {
+    return `Cut #${cutMatch[1]}`;
   }
-  return 'ROADBLOCK CUT';
+  return 'Batch Cut';
 }
 
 function isSeiCutStalled(frame: ProtocolFrame): boolean {
   return (
+    frame.scenarioId === 'stalled-cut-lanes-live' ||
     frame.tier2.parcelState === 'withheld' ||
     frame.tier3.sealLabel === 'TMOQC' ||
+    frame.tier3.sealLabel === 'STALLED' ||
+    frame.tier3.sealLabel === 'TIMEOUT' ||
     frame.tier3.subtitle.includes('TimeoutQC')
   );
 }
@@ -114,7 +117,7 @@ function buildSeiLaneModels(
     const certified =
       dagNode !== undefined
         ? !dagNode.isOrphaned
-        : !producer.metricLeft.includes('NO PoA');
+        : !producer.isFaulty && !producer.metricLeft.includes('NO PoA');
     const stalledLeader = cutStalled && producer.isLeader;
     const clamped =
       producer.metricRight.includes('CAP') ||
@@ -126,12 +129,12 @@ function buildSeiLaneModels(
     }
 
     const statusBadge = !certified
-      ? 'NO PoA'
+      ? 'Missing'
       : stalledLeader
-        ? 'STALL · PoA ✓'
+        ? 'Stalled · Stored ✓'
         : clamped
-          ? 'CAP 10 · PoA ✓'
-          : 'f+1 PoA ✓';
+          ? 'Capped · Stored ✓'
+          : 'Stored ✓';
     const statusTone: FrameTone = !certified
       ? 'danger'
       : stalledLeader
@@ -173,9 +176,12 @@ function buildSolanaTracks(frame: ProtocolFrame): readonly SolanaVotorTrackModel
   );
   const isSkipTrack =
     !isEquivocating &&
-    (meter1?.label.startsWith('SkipVote') === true ||
+    (frame.scenarioId === 'skip-cert' ||
+      meter1?.label.toLowerCase().includes('skip') === true ||
       frame.tier3.sealLabel === 'SKIP');
-  const isFastBypass = meter1?.valueText.includes('BYPASSED') ?? false;
+  const isFastBypass =
+    (meter1?.valueText.toUpperCase().includes('BYPASS') ?? false) ||
+    (meter1?.valueText.toUpperCase().includes('SKIPPED') ?? false);
 
   const notarPct = clamp((meter0?.fillPct ?? 0) / 100, 0, 1);
   const isFastWon =
@@ -208,7 +214,7 @@ function buildSolanaTracks(frame: ProtocolFrame): readonly SolanaVotorTrackModel
 
   const fastTrack: SolanaVotorTrackModel = {
     id: 'fast',
-    title: 'FAST PATH · ≥80% IN 1 ROUND (~100–150ms)',
+    title: 'FAST TRACK · 80%+ IN 1 ROUND (~100–150ms)',
     badge: isFastWon
       ? 'FAST ✓'
       : `${Math.round(notarPct * 100)}% / 80%`,
@@ -225,24 +231,24 @@ function buildSolanaTracks(frame: ProtocolFrame): readonly SolanaVotorTrackModel
     primaryPct: notarPct,
     secondaryPct: 0,
     thresholdPct: 0.8,
-    thresholdLabel: '80% FINISH',
+    thresholdLabel: '80% FAST',
     detailText: isFastWon
-      ? `R1 Notar ${Math.round(notarPct * 100)}% -> FinalizeFast`
-      : `R1 NotarVote ${Math.round(notarPct * 100)}%`,
+      ? `${Math.round(notarPct * 100)}% voted -> Instant finality!`
+      : `Round 1 votes: ${Math.round(notarPct * 100)}% (need 80% for fast track)`,
     sealLabel: isFastWon ? 'FAST ✓' : null,
     inspect: fastNode?.inspect ?? frame.tier3.inspect,
   };
 
   const slowTrack: SolanaVotorTrackModel = {
     id: 'slow',
-    title: 'SLOW PATH · ≥60% NOTAR -> ≥60% FINAL (2 ROUNDS · ~150–200ms)',
+    title: 'SLOW TRACK · 60%+ IN 2 ROUNDS (~150–200ms)',
     badge: isFastWon
-      ? 'BYPASSED (FAST)'
+      ? 'SKIPPED (FAST WON)'
       : isSlowWon
-        ? 'SLOW ✓'
+        ? 'FINAL ✓'
         : isSlowActive
-          ? `R2 ${Math.round(r2FinalPct * 100)}%`
-          : '2-ROUND RELAY',
+          ? `ROUND 2: ${Math.round(r2FinalPct * 100)}%`
+          : '2-ROUND BACKUP',
     tone: isFastWon
       ? 'neutral'
       : isSlowWon
@@ -256,10 +262,10 @@ function buildSolanaTracks(frame: ProtocolFrame): readonly SolanaVotorTrackModel
     primaryPct: notarPct,
     secondaryPct: r2FinalPct,
     thresholdPct: 0.6,
-    thresholdLabel: '60% BATON',
+    thresholdLabel: '60% ROUND 1',
     detailText: isFastWon
-      ? 'Skipped · Track 1 sealed 1-round FinalizeFast'
-      : `R1 ${Math.round(notarPct * 100)}% (≥60%) -> R2 ${Math.round(r2FinalPct * 100)}% (≥60%)`,
+      ? 'Skipped · Fast track already finalized in 1 round'
+      : `Round 1: ${Math.round(notarPct * 100)}% (60%+) -> Round 2: ${Math.round(r2FinalPct * 100)}% (60%+)`,
     sealLabel: isSlowWon ? 'SLOW ✓' : null,
     inspect: slowNode?.inspect ?? frame.tier3.inspect,
   };
@@ -267,17 +273,17 @@ function buildSolanaTracks(frame: ProtocolFrame): readonly SolanaVotorTrackModel
   const fallbackTrack: SolanaVotorTrackModel = {
     id: 'fallback',
     title: isEquivocating
-      ? 'FALLBACK · SPLIT A/B · SAFE-TO-NOTAR (40%) -> ≥60% FB'
-      : 'SKIP / FALLBACK · ≥60% SKIP OR SAFE-TO-NOTAR (40%)',
+      ? 'SAFETY TRACK · SPLIT BLOCKS · 40% FALLBACK -> 60% LOCK'
+      : 'SAFETY TRACK · 60%+ SKIP OR SPLIT FALLBACK',
     badge: isFallbackWon
       ? frame.tier3.sealLabel === 'SKIP'
-        ? 'SKIP CERT'
+        ? 'SLOT SKIPPED'
         : 'FALLBACK ✓'
       : isEquivocating
-        ? `FB ${Math.round(fallbackPct * 100)}%`
+        ? `FALLBACK ${Math.round(fallbackPct * 100)}%`
         : isSkipTrack
           ? `SKIP ${Math.round(fallbackPct * 100)}%`
-          : '20+20 STANDBY',
+          : 'STANDBY',
     tone:
       frame.tier3.sealLabel === 'SKIP' || isSkipTrack
         ? 'danger'
@@ -290,13 +296,17 @@ function buildSolanaTracks(frame: ProtocolFrame): readonly SolanaVotorTrackModel
     primaryPct: fallbackPct,
     secondaryPct: safePct,
     thresholdPct: 0.6,
-    thresholdLabel: isEquivocating ? '60% FB' : '60% SKIP',
+    thresholdLabel: isEquivocating ? '60% FALLBACK' : '60% SKIP',
     detailText: isEquivocating
-      ? `SafeGate ${Math.round(safePct * 100)}% (≥40%) · NotarFB ${Math.round(fallbackPct * 100)}%`
+      ? `Split check: ${Math.round(safePct * 100)}% (40%+) · Fallback votes: ${Math.round(fallbackPct * 100)}%`
       : isSkipTrack
-        ? `DELTA_TIMEOUT 400ms · SkipVote ${Math.round(fallbackPct * 100)}%`
-        : 'Offline Skip (≥60%) or Equivocation Safe-to-Notar (40%)',
-    sealLabel: isFallbackWon ? frame.tier3.sealLabel : null,
+        ? `400ms timeout · Skip votes: ${Math.round(fallbackPct * 100)}% (need 60%)`
+        : 'Skips offline leaders (60%+) or resolves split blocks (40%+)',
+    sealLabel: isFallbackWon
+      ? frame.tier3.sealLabel === 'FB'
+        ? 'SAVED'
+        : frame.tier3.sealLabel
+      : null,
     inspect: fbNode?.inspect ?? certNode?.inspect ?? frame.tier3.inspect,
   };
 
@@ -386,7 +396,7 @@ export class HighwayStage extends BaseArchetypeStage {
     const laneAreaTop = drawPanelCard(
       ctx,
       highwayRect,
-      'Autobahn 4-Lane Parallel Data Highway · 150ms',
+      '4 Parallel Data Lanes (150ms each)',
       frame.tier1.subtitle,
       frame.tier1.timing,
       frame.tier1.active || frame.tier2.active,
@@ -583,8 +593,8 @@ export class HighwayStage extends BaseArchetypeStage {
     ctx.font = `600 8px ${MONO_FONT}`;
     ctx.fillStyle = palette.inkMuted;
     const metaLabel = lane.producer.isLeader
-      ? `L${lane.index} · CUT LDR · 25%`
-      : `LANE ${lane.index} · 25%`;
+      ? `Lane ${lane.index + 1} · Cut Leader`
+      : `Lane ${lane.index + 1} · 25% stake`;
     if (tollRect.h >= 54) {
       ctx.fillText(truncateText(ctx, metaLabel, textW), textX, midY);
     }
@@ -687,7 +697,7 @@ export class HighwayStage extends BaseArchetypeStage {
         : readableToneColor('danger', palette);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const carLabel = lane.certified ? 'PoA ✓' : 'NO PoA';
+      const carLabel = lane.certified ? 'Stored ✓' : 'No proof';
       ctx.fillText(carLabel, cx + carW * 0.5 + 2, cy + carH * 0.5 + 0.5);
     }
     ctx.restore();
@@ -832,8 +842,8 @@ export class HighwayStage extends BaseArchetypeStage {
     ctx.restore();
 
     const headerLabel = cutStalled
-      ? 'TIMEOUTQC · LANES STILL FLOWING!'
-      : `${extractSeiCutLabel(frame)} · ≥2f+1`;
+      ? 'Leader Stalled · Lanes Still Running!'
+      : `${extractSeiCutLabel(frame)} · 2/3+ Votes`;
     ctx.save();
     ctx.font = `700 8.2px ${MONO_FONT}`;
     const estHalfW = Math.ceil(ctx.measureText(headerLabel).width * 0.5) + 10;
@@ -872,7 +882,7 @@ export class HighwayStage extends BaseArchetypeStage {
       'sei-cut-beam',
       beamHitRect,
       frame.tier2.inspect,
-      cutStalled ? 'TIMEOUTQC' : frame.tier3.sealLabel,
+      cutStalled ? 'LEADER STALLED' : frame.tier3.sealLabel,
     );
   }
 
@@ -894,8 +904,8 @@ export class HighwayStage extends BaseArchetypeStage {
     const contentTop = drawPanelCard(
       ctx,
       rect,
-      'Tip-Merge & AppQC (≥2f+1)',
-      cutStalled ? 'Lanes buffered for next cut' : 'Async Parallel Block-STM',
+      'Ordered Merge & Execution',
+      cutStalled ? 'Lanes keep saving data for next cut' : 'Merges lanes by fee tip & runs in parallel',
       frame.tier3.timing,
       frame.tier3.active,
       palette,
@@ -1099,7 +1109,7 @@ export class HighwayStage extends BaseArchetypeStage {
     const contentTop = drawPanelCard(
       ctx,
       rect,
-      'Leader & Rotor 32/64',
+      'Leader & 64 Data Pieces (Rotor)',
       frame.tier1.cardHeadline,
       frame.tier1.timing,
       hubActive,
@@ -1155,7 +1165,11 @@ export class HighwayStage extends BaseArchetypeStage {
       ctx.fillStyle = isNow ? palette.ink : palette.inkSoft;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`W${i + 1}`, cx + cellW * 0.5, winY + winH * 0.5 + 0.5);
+      ctx.fillText(
+        cellW >= 46 ? `Slot ${i + 1}` : `S${i + 1}`,
+        cx + cellW * 0.5,
+        winY + winH * 0.5 + 0.5,
+      );
       ctx.restore();
 
       this.registerHit(
@@ -1410,7 +1424,7 @@ export class HighwayStage extends BaseArchetypeStage {
     const contentTop = drawPanelCard(
       ctx,
       rect,
-      'Votor 3-Track Dual-Path Voting Race',
+      'Dual-Path Voting Race (Votor)',
       frame.tier3.subtitle,
       frame.tier3.timing,
       frame.tier3.active,
@@ -1537,7 +1551,7 @@ export class HighwayStage extends BaseArchetypeStage {
         barH,
         track.primaryPct,
         0.6,
-        '60% NOTAR',
+        '60% ROUND 1',
         track.bypassed ? palette.taupe : palette.cobalt,
         palette,
         1111,
@@ -1583,7 +1597,7 @@ export class HighwayStage extends BaseArchetypeStage {
         palette,
         1141,
         0.4,
-        '40% SAFE',
+        '40% FALLBACK',
       );
     } else {
       this.drawRaceBar(
@@ -1738,12 +1752,12 @@ export class HighwayStage extends BaseArchetypeStage {
       ctx.stroke();
       ctx.setLineDash([]);
 
-      if (secondaryLabel !== undefined && w >= 140) {
+      if (secondaryLabel !== undefined && w >= 160) {
         ctx.font = `700 7px ${MONO_FONT}`;
         ctx.fillStyle = palette.inkSoft;
-        ctx.textAlign = 'left';
+        ctx.textAlign = 'right';
         ctx.textBaseline = 'middle';
-        ctx.fillText(secondaryLabel, sx + 3, y + h * 0.5 + 0.5);
+        ctx.fillText(secondaryLabel, sx - 4, y + h * 0.5 + 0.5);
       }
     }
 
@@ -1802,7 +1816,7 @@ export class HighwayStage extends BaseArchetypeStage {
           staggeredT,
           i === 0 ? palette.verdigris : i === 1 ? palette.cobalt : palette.ochre,
           palette,
-          i === 0 ? 'RS 32/64' : undefined,
+          i === 0 ? '32/64 Pieces' : undefined,
           16 + i * 6,
         );
       }
@@ -2173,9 +2187,9 @@ export class HighwayStage extends BaseArchetypeStage {
     const contentTop = drawPanelCard(
       ctx,
       rect,
-      'Autobahn 4 Lanes -> Cut & AppQC',
+      '4 Parallel Lanes -> Cut & Merge',
       '',
-      cutStalled ? 'TMOQC' : frame.tier3.sealLabel,
+      cutStalled ? 'STALLED' : frame.tier3.sealLabel,
       frame.tier1.active || frame.tier2.active || frame.tier3.active,
       palette,
       cutColor,
@@ -2276,7 +2290,7 @@ export class HighwayStage extends BaseArchetypeStage {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(
-          lane.certified ? 'PoA✓' : 'NO',
+          lane.certified ? 'OK ✓' : 'NONE',
           cx + carW * 0.5,
           cy + carH * 0.5 + 0.5,
         );
@@ -2355,7 +2369,7 @@ export class HighwayStage extends BaseArchetypeStage {
     const contentTop = drawPanelCard(
       ctx,
       rect,
-      'Alpenglow · Rotor -> Votor Tracks',
+      'Data Pieces -> Dual-Path Voting',
       '',
       frame.tier3.sealLabel,
       frame.tier1.active || frame.tier2.active || frame.tier3.active,
@@ -2392,7 +2406,7 @@ export class HighwayStage extends BaseArchetypeStage {
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(
-        truncateText(ctx, `LDR ${leader.name}`, leftW - 10),
+        truncateText(ctx, `Leader: ${leader.name}`, leftW - 10),
         stripRect.x + 8,
         stripRect.y + 12,
       );
@@ -2465,10 +2479,10 @@ export class HighwayStage extends BaseArchetypeStage {
       ctx.textBaseline = 'middle';
       const shortTitle =
         track.id === 'fast'
-          ? 'FAST · ≥80% (1R)'
+          ? 'FAST · 80%+ (1 Round)'
           : track.id === 'slow'
-            ? 'SLOW · 60% -> 60% (2R)'
-            : 'SKIP / FALLBACK (60% / 40%)';
+            ? 'SLOW · 60%+ (2 Rounds)'
+            : 'SAFETY · 60% Skip / 40% Split';
       ctx.fillText(truncateText(ctx, shortTitle, innerW * 0.62), tRect.x + 8, ty + 9);
 
       ctx.font = `700 7.2px ${MONO_FONT}`;

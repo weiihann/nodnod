@@ -38,64 +38,64 @@ export const SOLANA_SCENARIOS: readonly ProtocolScenario[] = [
     badge: 'LIVE',
     badgeTone: 'accent',
     summary:
-      'Continuous 400ms Solana slots rotating across 80% Fast Finality, 60% Slow Finality, Skip certificates, and Split Fallbacks.',
+      'Continuous 400ms Solana slots rotating across instant 1-round finality (80%), two-round finality (60%), skipped slots, and split-vote fallbacks.',
     watchFor:
-      'Watch the 4-slot leader window advance as Votor picks Fast (80%) or Slow (60%) BLS certificates.',
+      'Watch the 4-slot leader window advance as validators pick 1-round (80%) or 2-round (60%) finality.',
   },
   {
     id: 'fast-80',
     shortLabel: '80% Fast',
-    name: '1-Round Fast Finality (80%)',
+    name: 'Instant 1-Round Finality (80%)',
     badge: 'FAST',
     badgeTone: 'positive',
     summary:
-      'Leader streams 64 RS shreds, validators decode at 32/64, and >=80% Round 1 NotarizationVote stamps FinalizeFast in ~100-150ms.',
+      'The leader sends 64 data pieces, validators rebuild the block once 32 arrive, and 80%+ Round 1 votes seal instant 1-round finality in ~100–150ms.',
     watchFor:
-      'Round 1 crosses the 80% FAST line immediately, skipping Round 2 altogether.',
+      'Round 1 votes cross the 80% line right away, skipping Round 2 completely.',
   },
   {
     id: 'slow-60',
     shortLabel: '60% Slow',
-    name: '2-Round Slow Finality (60%)',
+    name: '2-Round Finality (60%)',
     badge: 'SLOW',
     badgeTone: 'accent',
     summary:
-      'With ~20% stake delayed, Round 1 reaches 74% (>=60%, <80%) to Notarize, then Round 2 FinalizationVote >=60% seals Finalize in ~150-200ms.',
+      'With ~20% of stake delayed, Round 1 reaches 74% (60%–79%), then 60%+ Round 2 final votes seal the block in ~150–200ms.',
     watchFor:
-      'Round 1 halts between 60% and 80%, activating the Round 2 FinalizationVote meter.',
+      'Round 1 lands between 60% and 80%, activating the Round 2 final vote meter.',
   },
   {
     id: 'skip-cert',
     shortLabel: 'Skip Cert',
-    name: 'Leader Stall & Skip Certificate',
+    name: 'Leader Stall & Skip Proof',
     badge: 'SKIP',
     badgeTone: 'danger',
     summary:
-      'Offline leader delivers only 18/64 shreds (below the 32-shred RS threshold). At DELTA_TIMEOUT (400ms), >=60% SkipVotes mint a Skip cert.',
+      'An offline leader delivers only 18 of 64 data pieces (short of the 32 needed to rebuild the block). At the 400ms timeout, 60%+ skip votes move on.',
     watchFor:
-      'The shred meter stalls under 32/64, triggering SkipVotes and standstill backoff tracking.',
+      'The data piece meter stalls below 32 of 64, triggering skip votes and stall backoff tracking.',
   },
   {
     id: 'split-fallback',
     shortLabel: 'Fallback',
-    name: 'Split Vote & SafeToNotar Fallback',
+    name: 'Split Vote & Fallback Rescue',
     badge: 'FALLBACK',
     badgeTone: 'warning',
     summary:
-      'Equivocating leader splits Round 1 votes (42% Block A, 16% Block B, 24% Skip). Agave SafeToNotar (>=40%) and SafeToSkip (>=40%) rescue progress.',
+      'A double-proposing leader splits Round 1 votes (42% Block A, 16% Block B, 24% Skip). Split-vote fallback rules (40% threshold) rescue progress.',
     watchFor:
-      'Neither 60% Notarize nor 60% Skip clears in Round 1, so fallback votes combine to mint NotarizeFallback.',
+      'Neither 60% approval nor 60% skip clears in Round 1, so fallback votes combine to approve Block A.',
   },
   {
     id: 'rotor-window',
-    shortLabel: '32/64 RS',
-    name: 'Rotor 32-of-64 & 4-Slot Window',
+    shortLabel: '32/64 Pieces',
+    name: '32-of-64 Rebuild & 4-Slot Window',
     badge: 'WINDOW',
     badgeTone: 'positive',
     summary:
-      'Highlights Reed-Solomon slice decoding right at 32 of 64 shreds across a 4-slot consecutive leader window (NUM_CONSECUTIVE_LEADER_SLOTS = 4).',
+      'Shows block reconstruction unlocking the instant 32 of 64 data pieces arrive across a 4-slot consecutive leader window.',
     watchFor:
-      'Slice reconstruction unlocks the instant shred 32 lands, while the 4 footer cells track each slot in the leader window.',
+      'The block rebuilds the moment piece 32 lands, while the 4 footer cells track each slot in the leader window.',
   },
 ];
 
@@ -130,9 +130,9 @@ const FIXED_SCRIPTS: Readonly<Record<Exclude<SolanaScenarioId, 'live-loop'>, Sol
     laggedValidatorIndex: null,
     standstillWindows: 0,
     leaderLatencyMs: 128,
-    calloutProposal: '64 RS shreds out! Sniffing for 32/64 decode!',
-    calloutQuorum: '86% NotarizationVote! 80% FAST path cleared!',
-    calloutFinal: 'FinalizeFast BLS cert sealed in 128ms!',
+    calloutProposal: '64 data pieces out! Waiting for 32 to rebuild the block.',
+    calloutQuorum: '86% Round 1 votes! Over 80% clears instant 1-round finality!',
+    calloutFinal: 'Instant 1-round finality sealed in 128ms!',
   },
   'slow-60': {
     scenarioId: 'slow-60',
@@ -151,9 +151,9 @@ const FIXED_SCRIPTS: Readonly<Record<Exclude<SolanaScenarioId, 'live-loop'>, Sol
     laggedValidatorIndex: 3,
     standstillWindows: 0,
     leaderLatencyMs: 184,
-    calloutProposal: 'One relay lags (~20% stake), 44/64 shreds still decode!',
-    calloutQuorum: '74% Notarize cert (<80% Fast) -> Round 2 FinalizationVote!',
-    calloutFinal: '72% Round 2 Finalize cert sealed in 184ms!',
+    calloutProposal: 'One relay lags (~20% stake), but 44 of 64 pieces still rebuild the block!',
+    calloutQuorum: '74% Round 1 votes (under 80%). Moving to Round 2 final votes!',
+    calloutFinal: '72% Round 2 final votes sealed the slot in 184ms!',
   },
   'skip-cert': {
     scenarioId: 'skip-cert',
@@ -172,9 +172,9 @@ const FIXED_SCRIPTS: Readonly<Record<Exclude<SolanaScenarioId, 'live-loop'>, Sol
     laggedValidatorIndex: null,
     standstillWindows: 2,
     leaderLatencyMs: 400,
-    calloutProposal: 'Leader stalled at 18/64 shreds — below 32 RS floor!',
-    calloutQuorum: 'DELTA_TIMEOUT 400ms hit: 68% SkipVote quorum!',
-    calloutFinal: 'Skip BLS cert stamped! Moving to next slot!',
+    calloutProposal: 'Leader stalled at 18 of 64 pieces. Below the 32 needed to rebuild!',
+    calloutQuorum: '400ms timeout hit! 68% voted to skip this slot.',
+    calloutFinal: 'Skip proof stamped! Moving cleanly to the next slot.',
   },
   'split-fallback': {
     scenarioId: 'split-fallback',
@@ -193,9 +193,9 @@ const FIXED_SCRIPTS: Readonly<Record<Exclude<SolanaScenarioId, 'live-loop'>, Sol
     laggedValidatorIndex: null,
     standstillWindows: 1,
     leaderLatencyMs: 292,
-    calloutProposal: 'Split! Leader equivocated into Block A and Block B!',
-    calloutQuorum: 'SafeToNotar (42%>=40%) & SafeToSkip (40%>=40%) active!',
-    calloutFinal: 'NotarizeFallback cert (66%) rescues the split slot!',
+    calloutProposal: 'Split! Leader sent two competing versions: Block A and Block B.',
+    calloutQuorum: 'Split-vote fallback active (42% on Block A, 40% safety floor met)!',
+    calloutFinal: 'Fallback approval (66%) rescues the split slot!',
   },
   'rotor-window': {
     scenarioId: 'rotor-window',
@@ -214,9 +214,9 @@ const FIXED_SCRIPTS: Readonly<Record<Exclude<SolanaScenarioId, 'live-loop'>, Sol
     laggedValidatorIndex: null,
     standstillWindows: 0,
     leaderLatencyMs: 136,
-    calloutProposal: '4-slot leader window streaming 64 RS shreds per slice!',
-    calloutQuorum: 'Shred 32 landed! Slice decoded -> 84% NotarizationVote!',
-    calloutFinal: 'FinalizeFast cert locked! Next slot in leader window!',
+    calloutProposal: '4-slot leader window streaming 64 data pieces per block slice!',
+    calloutQuorum: 'Piece 32 landed! Block rebuilt and 84% cast Round 1 votes.',
+    calloutFinal: 'Instant 1-round finality locked! Next slot in the leader window.',
   },
 };
 
