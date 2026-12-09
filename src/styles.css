@@ -2002,9 +2002,14 @@ a:focus-visible,
   }
 
   .colophon-sep,
-  .colophon-link {
+  .colophon-link,
+  .colophon-credit {
     flex: none;
     white-space: nowrap;
+  }
+
+  .colophon-credit {
+    display: none;
   }
 
   .guide-quarter-grid {

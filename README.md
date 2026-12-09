@@ -45,3 +45,7 @@ npm run build
 ```
 
 All 7 consensus engines have deterministic Vitest suites under `tests/` (`128` tests across 8 files).
+
+## Credits
+
+Visual direction, hand-inked Canvas2D craft, Bayer dithering, and procedural Web Audio design are inspired by [mempool.fm](https://mempool.fm) ([tensorfish/mempool.fm](https://github.com/tensorfish/mempool.fm)).
