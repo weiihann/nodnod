@@ -16,6 +16,7 @@ import type {
   ProtocolScenario,
 } from '../core/protocol.ts';
 import type { ScenarioId } from '../core/types.ts';
+import { createBrandWordmarkSvg } from './brandLogo.ts';
 import { createChainLogoSvg } from './chainLogos.ts';
 
 export type PlaybackSpeed = 0.5 | 1 | 2;
@@ -199,13 +200,8 @@ export class HudController {
 
     const brand = document.createElement('div');
     brand.className = 'hud-brand';
-    const brandMark = document.createElement('span');
-    brandMark.className = 'hud-brand-mark';
-    brandMark.setAttribute('aria-hidden', 'true');
-    brandMark.textContent = '◆';
-    const brandText = document.createElement('span');
-    brandText.textContent = 'NODNOD';
-    brand.append(brandMark, brandText);
+    brand.title = 'nodnod — Multi-Chain Consensus Visualizer';
+    brand.append(createBrandWordmarkSvg());
 
     const chainTabFragment = document.createDocumentFragment();
     for (const entry of LIVE_CHAINS) {

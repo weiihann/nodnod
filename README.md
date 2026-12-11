@@ -1,4 +1,10 @@
-# nodnod
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="public/nodnod-wordmark-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="public/nodnod-wordmark.svg" />
+    <img alt="nodnod" src="public/nodnod-wordmark.svg" height="44" />
+  </picture>
+</p>
 
 `nodnod` is an interactive multi-chain consensus visualizer built with Vite, strict TypeScript, HTML5 Canvas2D, and procedural Web Audio. Each chain runs a pure TypeScript consensus simulation grounded in its consensus client source code or primary specification, paired with a layout matching how that protocol moves blocks and votes.
 
