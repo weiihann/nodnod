@@ -65,6 +65,8 @@ interface RingNodePlacement {
   readonly cy: number;
   readonly footY: number;
   readonly scale: number;
+  readonly ringR: number;
+  readonly uiScale: number;
   readonly facing: 1 | -1;
   readonly hitRect: Rect;
 }
@@ -415,18 +417,29 @@ export class HubConveyorStage extends BaseArchetypeStage {
     const innerH = Math.max(84, innerBottom - innerTop);
     const innerW = Math.max(180, rect.w - 16);
 
-    const cx = rect.x + rect.w * 0.5;
-    const cy = innerTop + innerH * 0.515;
-    const ry = clamp(innerH * (compact ? 0.31 : 0.32), compact ? 36 : 46, compact ? 58 : 82);
-    const rx = clamp(
-      innerW * (compact ? 0.33 : 0.34),
-      ry * 1.15,
-      Math.min(innerW * 0.38, ry * 2.15),
-    );
-
     const nodeScale = compact
-      ? clamp(Math.min(innerH / 410, innerW / 560), 0.3, 0.42)
-      : clamp(Math.min(innerH / 430, innerW / 800), 0.36, 0.52);
+      ? clamp(Math.min(innerH / 400, innerW / 540), 0.32, 0.42)
+      : clamp(Math.min(innerH / 380, innerW / 800), 0.44, 1.0);
+    const uiScale = compact ? 1 : clamp(nodeScale / 0.56, 0.94, 1.46);
+    const ringR = Math.round(nodeScale * (compact ? 42 : 45));
+
+    const topPad = ringR + (compact ? 11 : Math.round(16 * uiScale));
+    const bottomPad = Math.round(26 * nodeScale + (compact ? 12 : 17 * uiScale));
+    const maxSafeRy = Math.max(compact ? 34 : 52, (innerH - topPad - bottomPad - 4) * 0.5);
+    const ry = compact
+      ? clamp(innerH * 0.35, 34, maxSafeRy)
+      : clamp(maxSafeRy, 52, Math.min(maxSafeRy, innerH * 0.42));
+
+    const cx = rect.x + rect.w * 0.5;
+    const cy = innerTop + topPad + (innerH - topPad - bottomPad) * 0.5;
+
+    const sidePad = Math.max(ringR + 12, compact ? 40 : Math.round(70 * uiScale));
+    const maxSafeRx = Math.max(ry * 1.15, innerW * 0.5 - sidePad);
+    const rx = clamp(
+      innerW * (compact ? 0.36 : 0.4),
+      Math.min(ry * 1.25, maxSafeRx),
+      Math.min(maxSafeRx, ry * (compact ? 2.25 : 2.75)),
+    );
 
     const haloRadius = Math.max(rx, ry) * 1.18;
     const haloGrad = ctx.createRadialGradient(cx, cy, Math.min(rx, ry) * 0.22, cx, cy, haloRadius);
@@ -462,8 +475,8 @@ export class HubConveyorStage extends BaseArchetypeStage {
       const ny = cy + Math.sin(angle) * ry;
       const footY = ny + 26 * nodeScale;
       const facing: 1 | -1 = Math.cos(angle) > 0.15 ? -1 : 1;
-      const hitW = compact ? 64 : 94;
-      const hitH = compact ? 50 : 72;
+      const hitW = Math.max(compact ? 64 : 96, Math.round(ringR * 2.9));
+      const hitH = Math.max(compact ? 50 : 76, Math.round(ringR * 2.6));
       return {
         index,
         producer,
@@ -471,6 +484,8 @@ export class HubConveyorStage extends BaseArchetypeStage {
         cy: ny,
         footY,
         scale: nodeScale,
+        ringR,
+        uiScale,
         facing,
         hitRect: {
           x: nx - hitW * 0.5,
@@ -510,31 +525,38 @@ export class HubConveyorStage extends BaseArchetypeStage {
       ctx.restore();
     }
 
+    const topInnerLimit = cy - ry + Math.round(26 * nodeScale + (compact ? 15 : 19 * uiScale));
+    const bottomInnerLimit = cy + ry - (ringR + (compact ? 14 : Math.round(18 * uiScale)));
+    const innerVerticalGap = Math.max(36, bottomInnerLimit - topInnerLimit);
+    const medCy = (topInnerLimit + bottomInnerLimit) * 0.5;
+    const medW = compact
+      ? clamp(rx * 0.9, 78, 114)
+      : clamp(rx * 0.78, 122, Math.round(192 * uiScale));
+    const medH = compact
+      ? clamp(innerVerticalGap - 8, 34, 46)
+      : clamp(Math.min(innerVerticalGap - 12, innerVerticalGap * 0.78), 44, Math.round(82 * uiScale));
+    this.drawCenterMedallion(ctx, cx, medCy, medW, medH, uiScale, frame, palette, compact);
+
+    for (const node of placements) {
+      this.drawRingValidatorNode(ctx, node, frame, palette, boilFrame, compact);
+    }
+
     if (leaderPlacement !== undefined) {
       this.drawRadialPulses(
         ctx,
         placements,
         leaderPlacement,
         cx,
-        cy,
+        medCy,
+        ringR,
+        medW * 0.5,
+        medH * 0.5,
         normT,
         frame,
         profile,
         palette,
         compact,
       );
-    }
-
-    const medW = compact
-      ? clamp(rx * 0.96, 78, 108)
-      : clamp(rx * 1.05, 106, 152);
-    const medH = compact
-      ? clamp(ry * 0.72, 38, 48)
-      : clamp(ry * 0.68, 48, 62);
-    this.drawCenterMedallion(ctx, cx, cy, medW, medH, frame, palette, compact);
-
-    for (const node of placements) {
-      this.drawRingValidatorNode(ctx, node, frame, palette, boilFrame, compact);
     }
 
     this.drawCommitteeCaption(ctx, rect, footerBandH, frame, palette, compact);
@@ -593,6 +615,9 @@ export class HubConveyorStage extends BaseArchetypeStage {
     leader: RingNodePlacement,
     cx: number,
     cy: number,
+    ringR: number,
+    medHalfW: number,
+    medHalfH: number,
     normT: number,
     frame: ProtocolFrame,
     profile: ChainHubProfile,
@@ -601,6 +626,7 @@ export class HubConveyorStage extends BaseArchetypeStage {
   ): void {
     const leaderColor = getBuilderColor(palette, leader.producer.colorKey);
     const isEquivocating = leader.producer.metricLeft === 'EQUIVOC';
+    const nodeRimOffset = ringR + 4;
 
     if (!leader.producer.isFaulty || isEquivocating) {
       const peers = placements.filter((p) => p.index !== leader.index);
@@ -610,7 +636,13 @@ export class HubConveyorStage extends BaseArchetypeStage {
         const endT = startT + 0.3;
         const p = clamp((normT - startT) / (endT - startT), 0, 1);
         if (p > 0.02 && p < 0.98) {
-          const arcH = peer.cy < leader.cy ? 18 : 12;
+          const dx = peer.cx - leader.cx;
+          const dy = peer.cy - leader.cy;
+          const dist = Math.hypot(dx, dy) || 1;
+          const ux = dx / dist;
+          const uy = dy / dist;
+          const pad = Math.min(nodeRimOffset, dist * 0.28);
+          const arcH = peer.cy < leader.cy ? Math.max(18, ringR * 0.65) : Math.max(12, ringR * 0.45);
           const orbColor = isEquivocating ? palette.vermilion : leaderColor;
           const orbLabel =
             compact
@@ -626,10 +658,10 @@ export class HubConveyorStage extends BaseArchetypeStage {
                   : undefined;
           drawFlyingPulse(
             ctx,
-            leader.cx,
-            leader.cy,
-            peer.cx,
-            peer.cy,
+            leader.cx + ux * pad,
+            leader.cy + uy * pad,
+            peer.cx - ux * pad,
+            peer.cy - uy * pad,
             easeOutCubic(p),
             orbColor,
             palette,
@@ -649,16 +681,31 @@ export class HubConveyorStage extends BaseArchetypeStage {
         continue;
       }
 
+      const dx = cx - node.cx;
+      const dy = cy - node.cy;
+      const dist = Math.hypot(dx, dy) || 1;
+      const ux = dx / dist;
+      const uy = dy / dist;
+      const startPad = Math.min(nodeRimOffset, dist * 0.32);
+      const endPad = Math.min(
+        Math.hypot(ux * medHalfW, uy * medHalfH) + 3,
+        dist * 0.42,
+      );
+      const x0 = node.cx + ux * startPad;
+      const y0 = node.cy + uy * startPad;
+      const x1 = cx - ux * endPad;
+      const y1 = cy - uy * endPad;
+
       const wave1Start = 0.28 + i * 0.045;
       const wave1End = wave1Start + 0.24;
       const p1 = clamp((normT - wave1Start) / (wave1End - wave1Start), 0, 1);
       if (p1 > 0.02 && p1 < 0.98) {
         drawFlyingPulse(
           ctx,
-          node.cx,
-          node.cy,
-          cx,
-          cy,
+          x0,
+          y0,
+          x1,
+          y1,
           easeOutCubic(p1),
           voteColor,
           palette,
@@ -673,10 +720,10 @@ export class HubConveyorStage extends BaseArchetypeStage {
       if (p2 > 0.02 && p2 < 0.98) {
         drawFlyingPulse(
           ctx,
-          node.cx,
-          node.cy,
-          cx,
-          cy,
+          x0,
+          y0,
+          x1,
+          y1,
           easeOutCubic(p2),
           voteColor,
           palette,
@@ -693,6 +740,7 @@ export class HubConveyorStage extends BaseArchetypeStage {
     cy: number,
     w: number,
     h: number,
+    uiScale: number,
     frame: ProtocolFrame,
     palette: ThemePalette,
     compact: boolean,
@@ -708,49 +756,53 @@ export class HubConveyorStage extends BaseArchetypeStage {
     ctx.save();
     ctx.fillStyle = hexToRgba(sealColor, palette.isDark ? 0.16 : 0.12);
     ctx.beginPath();
-    ctx.roundRect(rect.x - 4, rect.y - 4, rect.w + 8, rect.h + 8, Math.min(20, rect.h * 0.5 + 4));
+    ctx.roundRect(rect.x - 4, rect.y - 4, rect.w + 8, rect.h + 8, Math.min(22, rect.h * 0.5 + 4));
     ctx.fill();
 
-    drawInkRoundedRect(ctx, rect.x, rect.y, rect.w, rect.h, Math.min(18, rect.h * 0.45), {
+    drawInkRoundedRect(ctx, rect.x, rect.y, rect.w, rect.h, Math.min(20, rect.h * 0.45), {
       fillStyle: hexToRgba(palette.surface, palette.isDark ? 0.94 : 0.97),
       strokeStyle: sealColor,
-      lineWidth: 2,
+      lineWidth: compact ? 2 : 2.2,
       wobble: 0.4,
       doublePass: false,
       seed: 211,
     });
 
     const roundText = compactRoundText(frame.roundLabel);
-    ctx.font = `700 ${compact ? 7.8 : 8.8}px ${MONO_FONT}`;
+    const roundFont = compact ? 7.8 : Math.round(9.2 * uiScale * 10) / 10;
+    const tagFont = compact ? 8 : Math.round(9.6 * uiScale * 10) / 10;
+    const timeFont = compact ? 7 : Math.round(8.4 * uiScale * 10) / 10;
+
+    ctx.font = `700 ${roundFont}px ${MONO_FONT}`;
     ctx.fillStyle = palette.inkSoft;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(
-      truncateText(ctx, roundText, rect.w - 14),
+      truncateText(ctx, roundText, rect.w - 18),
       cx,
-      rect.y + (compact ? 10 : 12),
+      rect.y + Math.max(compact ? 10 : 12, rect.h * 0.21),
     );
 
-    const statusY = rect.y + rect.h * 0.52;
+    const statusY = rect.y + rect.h * 0.51;
     drawStenciledTag(ctx, cx, statusY, frame.tier3.sealLabel, palette, {
       align: 'center',
-      fontSize: compact ? 8 : 9.2,
-      paddingX: compact ? 6 : 8,
-      paddingY: compact ? 1.5 : 2,
+      fontSize: tagFont,
+      paddingX: compact ? 6 : Math.round(9 * uiScale),
+      paddingY: compact ? 1.5 : Math.round(2.4 * uiScale * 10) / 10,
       chamfer: 3,
       bgColor: sealColor,
       textColor: contrastInkFor(sealColor, palette),
       borderColor: palette.ink,
     });
 
-    ctx.font = `700 ${compact ? 7 : 8}px ${MONO_FONT}`;
+    ctx.font = `700 ${timeFont}px ${MONO_FONT}`;
     ctx.fillStyle = palette.inkMuted;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(
-      truncateText(ctx, frame.realTimeDisplay, rect.w - 14),
+      truncateText(ctx, frame.realTimeDisplay, rect.w - 18),
       cx,
-      rect.y + rect.h - (compact ? 7.5 : 9),
+      rect.y + rect.h - Math.max(compact ? 7.5 : 9, rect.h * 0.17),
     );
     ctx.restore();
 
@@ -765,9 +817,8 @@ export class HubConveyorStage extends BaseArchetypeStage {
     boilFrame: BoilFrame,
     compact: boolean,
   ): void {
-    const { producer, cx, cy, footY, scale, facing } = node;
+    const { producer, cx, cy, footY, scale, ringR, uiScale, facing } = node;
     const nodeAccent = getBuilderColor(palette, producer.colorKey);
-    const ringR = compact ? 17 : 23;
     const pulse = 0.5 + 0.5 * Math.sin(this.elapsedSeconds * 3.4 + node.index * 1.1);
 
     ctx.save();
@@ -862,12 +913,12 @@ export class HubConveyorStage extends BaseArchetypeStage {
             : '✕ STALL'
         : '★ LEADER';
       const crownBg = producer.isFaulty ? palette.vermilion : palette.cobalt;
-      const crownY = cy - ringR - (compact ? 6 : 7);
+      const crownY = cy - ringR - (compact ? 6 : Math.round(8 * uiScale));
       drawStenciledTag(ctx, cx, crownY, crownText, palette, {
         align: 'center',
-        fontSize: compact ? 6.8 : 7.8,
-        paddingX: compact ? 4 : 6,
-        paddingY: 1.5,
+        fontSize: compact ? 6.8 : Math.round(8.2 * uiScale * 10) / 10,
+        paddingX: compact ? 4 : Math.round(6.5 * uiScale),
+        paddingY: compact ? 1.5 : Math.round(1.8 * uiScale * 10) / 10,
         chamfer: 2.5,
         bgColor: crownBg,
         textColor: contrastInkFor(crownBg, palette),
@@ -878,12 +929,12 @@ export class HubConveyorStage extends BaseArchetypeStage {
     const pillText = compact
       ? producer.name.slice(0, 7)
       : `${producer.name.slice(0, 9)} · ${producer.metricLeft}`;
-    const pillY = footY + (compact ? 9 : 11);
+    const pillY = footY + (compact ? 9 : Math.round(12 * uiScale));
     drawStenciledTag(ctx, cx, pillY, pillText, palette, {
       align: 'center',
-      fontSize: compact ? 7 : 8,
-      paddingX: compact ? 4 : 6,
-      paddingY: 1.5,
+      fontSize: compact ? 7 : Math.round(8.4 * uiScale * 10) / 10,
+      paddingX: compact ? 4 : Math.round(6.5 * uiScale),
+      paddingY: compact ? 1.5 : Math.round(1.8 * uiScale * 10) / 10,
       chamfer: 2.5,
       bgColor: hexToRgba(palette.surface, 0.96),
       textColor: producer.isFaulty ? palette.vermilion : palette.ink,
